@@ -9,6 +9,7 @@ class BaseAppBar extends AppBar {
     super.automaticallyImplyLeading,
     super.actions,
     super.bottom,
+    super.flexibleSpace,
     super.centerTitle,
     super.backgroundColor,
     super.foregroundColor,

@@ -1,40 +1,51 @@
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:get/get.dart';
+import 'package:lottie/lottie.dart';
 import 'package:mini_mart_flutter/base/button/base_primary_button.dart';
 import 'package:mini_mart_flutter/base/form/base_text_form_field.dart';
+import 'package:mini_mart_flutter/base/widget/base_widget.dart';
+import 'package:mini_mart_flutter/const/string_value.dart';
 import 'package:mini_mart_flutter/core/theme/app_theme.dart';
+import 'package:mini_mart_flutter/features/login/controller/login_controller.dart';
+import 'package:mini_mart_flutter/src/string_animation.dart';
+import 'package:mini_mart_flutter/src/string_icon.dart';
 
-class LoginPage extends StatefulWidget {
+class LoginPage extends BaseGetWidget<LoginController> {
   const LoginPage({super.key});
 
-  @override
-  State<LoginPage> createState() => _LoginPageState();
-}
-
-class _LoginPageState extends State<LoginPage> {
   static const _maxContentWidth = 420.0;
   static const _horizontalPadding = 22.0;
 
-  final _formKey = GlobalKey<FormState>();
-  bool _obscurePassword = true;
-
   @override
-  Widget build(BuildContext context) {
+  Widget buildWidgets() {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark,
-      child: Scaffold(
-        backgroundColor: AppTheme.canvas,
-        body: SafeArea(
-          bottom: false,
-          child: Column(
-            children: [
-              Expanded(child: _buildBody()),
-              _buildFooter(),
-            ],
-          ),
+      child: buildLoadingOverlay(_buildPage),
+    );
+  }
+
+  Widget _buildPage() {
+    return BaseWidget(
+      appBar: AppBar(
+        title: Row(
+          children: [
+            Image.asset(
+              StringIcon.appLogo,
+              height: 24,
+              width: 24,
+              fit: BoxFit.contain,
+            ),
+            SizedBox(width: 10),
+            Text(StringValue.loginTitle),
+          ],
         ),
+        centerTitle: true,
       ),
+      backgroundColor: AppTheme.canvas,
+      body: _buildBody(),
+      footer: _buildFooter(),
     );
   }
 
@@ -79,11 +90,7 @@ class _LoginPageState extends State<LoginPage> {
           ),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 22),
-            child: Image.asset(
-              'assets/images/login_mascot.png',
-              excludeFromSemantics: true,
-              fit: BoxFit.contain,
-            ),
+            child: _buildAnimation(),
           ),
         ),
       ),
@@ -95,7 +102,7 @@ class _LoginPageState extends State<LoginPage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'SỔ TAY CỬA HÀNG',
+          StringValue.loginStoreHandbook,
           style: TextStyle(
             color: AppTheme.primary,
             fontSize: 10,
@@ -104,7 +111,7 @@ class _LoginPageState extends State<LoginPage> {
         ),
         SizedBox(height: 2),
         Text(
-          'Chào bạn!',
+          StringValue.loginWelcome,
           style: TextStyle(
             color: AppTheme.ink,
             fontSize: 28,
@@ -115,7 +122,7 @@ class _LoginPageState extends State<LoginPage> {
         ),
         SizedBox(height: 4),
         Text(
-          'Đăng nhập để bắt đầu ngày làm việc.',
+          StringValue.loginDescription,
           style: TextStyle(color: AppTheme.muted, fontSize: 13),
         ),
       ],
@@ -126,42 +133,47 @@ class _LoginPageState extends State<LoginPage> {
     return AutofillGroup(
       onDisposeAction: AutofillContextAction.cancel,
       child: Form(
-        key: _formKey,
+        key: controller.formKey,
         child: Column(
           children: [
             BaseTextFormField(
-              label: 'Tên đăng nhập',
-              hintText: 'Nhập tên đăng nhập',
+              controller: controller.username,
+              label: StringValue.loginUsernameLabel,
+              hintText: StringValue.loginUsernameHint,
               autofillHints: const [AutofillHints.username],
               textInputAction: TextInputAction.next,
               validator: (value) => (value == null || value.trim().isEmpty)
-                  ? 'Vui lòng nhập tên đăng nhập.'
+                  ? StringValue.loginUsernameRequired
                   : null,
             ),
             const SizedBox(height: 12),
-            _buildPasswordField(),
+            Obx(() => _buildPasswordField(controller.obscurePassword)),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildPasswordField() {
+  Widget _buildPasswordField(bool obscurePassword) {
     return BaseTextFormField(
-      label: 'Mật khẩu',
-      hintText: 'Nhập mật khẩu',
+      controller: controller.password,
+      label: StringValue.loginPasswordLabel,
+      hintText: StringValue.loginPasswordHint,
       autofillHints: const [AutofillHints.password],
       textInputAction: TextInputAction.done,
-      obscureText: _obscurePassword,
+      obscureText: obscurePassword,
       isSensitive: true,
-      validator: (value) =>
-          (value == null || value.isEmpty) ? 'Vui lòng nhập mật khẩu.' : null,
+      validator: (value) => (value == null || value.isEmpty)
+          ? StringValue.loginPasswordRequired
+          : null,
       onFieldSubmitted: (_) => _submit(),
       suffixIcon: IconButton(
-        tooltip: _obscurePassword ? 'Hiện mật khẩu' : 'Ẩn mật khẩu',
-        onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+        tooltip: obscurePassword
+            ? StringValue.loginShowPassword
+            : StringValue.loginHidePassword,
+        onPressed: controller.togglePasswordVisibility,
         icon: Icon(
-          _obscurePassword ? CupertinoIcons.eye : CupertinoIcons.eye_slash,
+          obscurePassword ? CupertinoIcons.eye : CupertinoIcons.eye_slash,
           size: 16,
         ),
       ),
@@ -183,7 +195,7 @@ class _LoginPageState extends State<LoginPage> {
         SizedBox(width: 6),
         Expanded(
           child: Text(
-            'Chưa có tài khoản? Hỏi quản trị viên.',
+            StringValue.loginAccountHelp,
             style: TextStyle(color: AppTheme.muted, fontSize: 11),
           ),
         ),
@@ -206,10 +218,16 @@ class _LoginPageState extends State<LoginPage> {
           heightFactor: 1,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: _maxContentWidth),
-            child: BasePrimaryButton(
-              label: 'Đăng nhập',
-              trailingIcon: Icons.arrow_forward_rounded,
-              onPressed: _submit,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Obx(_buildError),
+                BasePrimaryButton(
+                  label: StringValue.loginButton,
+                  trailingIcon: Icons.arrow_forward_rounded,
+                  onPressed: _submit,
+                ),
+              ],
             ),
           ),
         ),
@@ -217,14 +235,24 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 
-  void _submit() {
-    FocusScope.of(context).unfocus();
-    if (!_formKey.currentState!.validate()) return;
+  Widget _buildError() {
+    final message = controller.errorMessage.value;
+    if (message == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Text(
+        message,
+        style: TextStyle(color: Get.theme.colorScheme.error),
+      ),
+    );
+  }
 
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(content: Text('Tính năng đăng nhập chưa được kết nối.')),
-      );
+  Widget _buildAnimation() {
+    return Lottie.asset(StringAnimation.login.ecommerce);
+  }
+
+  void _submit() {
+    FocusManager.instance.primaryFocus?.unfocus();
+    controller.login();
   }
 }

@@ -1,4 +1,7 @@
+import 'package:mini_mart_flutter/const/string_value.dart';
+
 abstract class AppPages {
-  static final initial = '/';
-  static final login = "/login";
+  static const initial = StringValue.initialRoute;
+  static const login = StringValue.loginRoute;
+  static const dashboard = StringValue.dashboardRoute;
 }

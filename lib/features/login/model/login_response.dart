@@ -1,0 +1,33 @@
+import 'package:hive_flutter/hive_flutter.dart';
+
+part 'login_response.g.dart';
+
+@HiveType(typeId: 1)
+class LoginResponse {
+  @HiveField(0)
+  final String? accessToken;
+  @HiveField(1)
+  final String? refreshToken;
+  @HiveField(2)
+  final User? user;
+  LoginResponse({this.accessToken, this.refreshToken, this.user});
+  factory LoginResponse.fromJson(Map<String, dynamic> json) {
+    return LoginResponse(
+      accessToken: json['accessToken'] ?? "",
+      refreshToken: json['refreshToken'] ?? "",
+      user: User.fromJson(json['user']),
+    );
+  }
+}
+
+@HiveType(typeId: 2)
+class User {
+  @HiveField(0)
+  final int? id;
+  @HiveField(1)
+  final String? role;
+  User({this.id, this.role});
+  factory User.fromJson(Map<String, dynamic> json) {
+    return User(id: json['id'] ?? 0, role: json['role'] ?? "");
+  }
+}

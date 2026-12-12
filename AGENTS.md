@@ -11,6 +11,8 @@
 - Không suy đoán nghiệp vụ khi thiếu thông tin.
 - Mỗi hàm không quá 40 dòng
 - Hạn chế dùng if-else, hãy dùng if-return
+- Không hardcode ( VD: Text('abc')), nên khai báo các biến vào file riêng
+tránh hardcode ( VD: Text(StringValue.abc))
 
 ## 2. Mandatory Workflow
 
