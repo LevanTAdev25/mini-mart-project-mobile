@@ -21,4 +21,9 @@ class AuthService extends GetxService {
   LoginResponse? getToken() {
     return _authBox.get(StringValue.sessionKey);
   }
+
+  Future<void> clearSession() async {
+    await _authBox.delete(StringValue.sessionKey);
+    isLoggedIn = false;
+  }
 }

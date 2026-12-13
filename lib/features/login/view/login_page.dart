@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:lottie/lottie.dart';
+import 'package:mini_mart_flutter/base/appbar/base_app_bar.dart';
 import 'package:mini_mart_flutter/base/button/base_primary_button.dart';
 import 'package:mini_mart_flutter/base/form/base_text_form_field.dart';
 import 'package:mini_mart_flutter/base/widget/base_widget.dart';
@@ -10,7 +11,6 @@ import 'package:mini_mart_flutter/const/string_value.dart';
 import 'package:mini_mart_flutter/core/theme/app_theme.dart';
 import 'package:mini_mart_flutter/features/login/controller/login_controller.dart';
 import 'package:mini_mart_flutter/src/string_animation.dart';
-import 'package:mini_mart_flutter/src/string_icon.dart';
 
 class LoginPage extends BaseGetWidget<LoginController> {
   const LoginPage({super.key});
@@ -28,20 +28,10 @@ class LoginPage extends BaseGetWidget<LoginController> {
 
   Widget _buildPage() {
     return BaseWidget(
-      appBar: AppBar(
-        title: Row(
-          children: [
-            Image.asset(
-              StringIcon.appLogo,
-              height: 24,
-              width: 24,
-              fit: BoxFit.contain,
-            ),
-            SizedBox(width: 10),
-            Text(StringValue.loginTitle),
-          ],
-        ),
-        centerTitle: true,
+      appBar: BaseAppBar(
+        title: StringValue.loginTitle,
+        centerTitle: false,
+        showAccountMenu: false,
       ),
       backgroundColor: AppTheme.canvas,
       body: _buildBody(),

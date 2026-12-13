@@ -13,6 +13,7 @@
 - Hạn chế dùng if-else, hãy dùng if-return
 - Không hardcode ( VD: Text('abc')), nên khai báo các biến vào file riêng
 tránh hardcode ( VD: Text(StringValue.abc))
+- Tất cả các widget, class phải dùng base, nếu chưa có thì sẽ phải tạo thêm
 
 ## 2. Mandatory Workflow
 

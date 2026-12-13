@@ -1,5 +1,6 @@
 import 'package:get/get.dart';
 import 'package:mini_mart_flutter/core/routes/app_pages.dart';
+import 'package:mini_mart_flutter/features/dashboard/binding/dashboard_binding.dart';
 import 'package:mini_mart_flutter/features/dashboard/view/dashboard.dart';
 import 'package:mini_mart_flutter/features/login/binding/login_binding.dart';
 import 'package:mini_mart_flutter/features/login/view/login_page.dart';
@@ -19,6 +20,10 @@ class AppRoutes {
       page: () => const LoginPage(),
       binding: LoginBinding(),
     ),
-    GetPage(name: AppPages.dashboard, page: () => const DashboardPage()),
+    GetPage(
+      name: AppPages.dashboard,
+      page: () => const DashboardPage(),
+      binding: DashboardBinding(),
+    ),
   ];
 }
