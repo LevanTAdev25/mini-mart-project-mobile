@@ -1,31 +1,26 @@
 import 'package:flutter/material.dart';
+import 'package:mini_mart_flutter/const/base_color.dart';
 
 abstract final class AppTheme {
-  static const primary = Color(0xFF5425B9);
-  static const ink = Color(0xFF261D38);
-  static const muted = Color(0xFF625572);
-  static const canvas = Color(0xFFF8F6F4);
-  static const outline = Color(0xFFE7DFF0);
-
   static final light = ThemeData(
-    colorScheme: ColorScheme.fromSeed(seedColor: primary).copyWith(
-      primary: primary,
-      onPrimary: Colors.white,
-      onSurface: ink,
-      onSurfaceVariant: muted,
-      outline: outline,
+    colorScheme: ColorScheme.fromSeed(seedColor: BaseColor.primary).copyWith(
+      primary: BaseColor.primary,
+      onPrimary: BaseColor.white,
+      onSurface: BaseColor.ink,
+      onSurfaceVariant: BaseColor.muted,
+      outline: BaseColor.outline,
     ),
     inputDecorationTheme: InputDecorationThemeData(
       filled: true,
-      fillColor: const Color(0xFFFDFCFD),
+      fillColor: BaseColor.surface,
       isDense: true,
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-      hintStyle: const TextStyle(fontSize: 13, color: muted),
-      suffixIconColor: muted,
+      hintStyle: const TextStyle(fontSize: 13, color: BaseColor.muted),
+      suffixIconColor: BaseColor.muted,
       suffixIconConstraints: const BoxConstraints(minWidth: 40, minHeight: 40),
-      border: _fieldBorder(outline),
-      enabledBorder: _fieldBorder(outline),
-      focusedBorder: _fieldBorder(primary),
+      border: _fieldBorder(BaseColor.outline),
+      enabledBorder: _fieldBorder(BaseColor.outline),
+      focusedBorder: _fieldBorder(BaseColor.primary),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(

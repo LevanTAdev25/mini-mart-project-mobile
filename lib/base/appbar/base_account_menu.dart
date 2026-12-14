@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import 'package:mini_mart_flutter/const/string_value.dart';
 import 'package:mini_mart_flutter/core/routes/app_pages.dart';
 import 'package:mini_mart_flutter/core/service/auth_service.dart';
+import 'package:mini_mart_flutter/core/service/session_guard.dart';
 
 enum _AccountAction { profile, logout }
 
@@ -40,6 +41,7 @@ class _BaseAccountMenuState extends State<BaseAccountMenu> {
   }
 
   Future<void> _showAccount() async {
+    if (!Get.find<SessionGuard>().allowAction()) return;
     final user = Get.find<AuthService>().getToken()?.user;
     final id = user?.id;
     final role = user?.role?.trim();

@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:mini_mart_flutter/core/routes/app_pages.dart';
 import 'package:mini_mart_flutter/core/routes/app_routes.dart';
 import 'package:mini_mart_flutter/core/service/auth_service.dart';
+import 'package:mini_mart_flutter/core/service/session_guard.dart';
 import 'package:mini_mart_flutter/core/theme/app_theme.dart';
 import 'package:mini_mart_flutter/features/login/model/login_response.dart';
 
@@ -11,7 +13,8 @@ void main() async {
   await Hive.initFlutter();
   Hive.registerAdapter(LoginResponseAdapter());
   Hive.registerAdapter(UserAdapter());
-  await Get.putAsync(() => AuthService().init());
+  final authService = await Get.putAsync(() => AuthService().init());
+  Get.put(SessionGuard(authService));
   runApp(const MyApp());
 }
 
@@ -25,6 +28,11 @@ class MyApp extends StatelessWidget {
       theme: AppTheme.light,
       initialRoute: AppRoutes.initial,
       getPages: AppRoutes.pages,
+      routingCallback: (routing) {
+        if (routing?.current == AppPages.dashboard && routing?.isBack == true) {
+          Get.find<SessionGuard>().allowAction();
+        }
+      },
     );
   }
 }

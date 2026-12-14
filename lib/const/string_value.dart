@@ -4,6 +4,7 @@ abstract final class StringValue {
   static const initialRoute = '/';
   static const loginRoute = '/login';
   static const dashboardRoute = '/dashboard';
+  static const employeeAccountRoute = '/employee-account';
 
   static const splashTitle = 'Mini mart';
   static const splashLoginButton = 'sang man login';
@@ -28,6 +29,9 @@ abstract final class StringValue {
   static const loginConnectionError = 'Không thể kết nối. Vui lòng thử lại.';
   static const sessionBox = 'session';
   static const sessionKey = 'access_token';
+  static const sessionExpiredTitle = 'Phiên đăng nhập hết hạn';
+  static const sessionExpiredMessage = 'Vui lòng đăng nhập lại để tiếp tục.';
+  static const sessionSignInAgain = 'Đăng nhập lại';
   static const loginAnimationAsset = 'assets/animations/ecommerce.json';
 
   static const accountMenu = 'Menu tài khoản';
@@ -70,9 +74,33 @@ abstract final class StringValue {
   static const dashboardViewReport = 'Xem báo cáo';
   static const dashboardUnavailable = 'Màn này chưa khả dụng.';
 
+  static const employeeAccountEyebrow = 'QUẢN TRỊ VIÊN';
+  static const employeeAccountTitle = 'Thêm nhân viên';
+  static const employeeAccountDescription =
+      'Tạo thông tin đăng nhập và chọn quyền phù hợp.';
+  static const employeeNameLabel = 'Tên đầy đủ (tùy chọn)';
+  static const employeeNameHint = 'Nguyễn Văn An';
+  static const employeeNameTooLong = 'Tên đầy đủ tối đa 100 ký tự.';
+  static const employeeUsernameHint = 'thu_ngan_01';
+  static const employeeUsernameTooLong = 'Tên đăng nhập tối đa 50 ký tự.';
+  static const employeeUsernameTaken = 'Tên đăng nhập đã tồn tại.';
+  static const employeePasswordHint = 'Nhập ít nhất 8 ký tự';
+  static const employeePasswordTooShort = 'Mật khẩu phải có ít nhất 8 ký tự.';
+  static const employeePasswordTooLong = 'Mật khẩu tối đa 72 byte UTF-8.';
+  static const employeeCashier = 'Thu ngân';
+  static const employeeCashierDescription = 'Bán hàng, mở và đóng ca';
+  static const employeeManager = 'Quản lý';
+  static const employeeManagerDescription =
+      'Bán hàng, quản lý sản phẩm và nhập kho';
+  static const employeeAccountSubmit = 'Tạo tài khoản';
+  static const employeeAccountSuccess = 'Đã tạo tài khoản nhân viên.';
+  static const employeeAccountFailure =
+      'Không thể tạo tài khoản. Vui lòng thử lại.';
+
   static const apiLoginPath = '/api/auth/login';
   static const apiRefreshPath = '/api/auth/refresh';
   static const apiCurrentShiftPath = '/api/shifts/current';
+  static const apiCreateUserPath = '/api/users';
   static const apiBadRequest = 'Vui lòng kiểm tra lại dữ liệu đã nhập.';
   static const apiMissingAccessToken = 'Vui lòng đăng nhập để tiếp tục.';
   static const apiUnauthorized = 'Yêu cầu xác thực thất bại.';

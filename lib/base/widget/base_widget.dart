@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:mini_mart_flutter/base/controller/base_getx_controller.dart';
-import 'package:mini_mart_flutter/core/theme/app_theme.dart';
+import 'package:mini_mart_flutter/const/base_color.dart';
 
 abstract class BaseGetWidget<T extends BaseGetxController> extends GetView<T> {
   const BaseGetWidget({super.key});
@@ -22,7 +22,10 @@ abstract class BaseGetWidget<T extends BaseGetxController> extends GetView<T> {
           child(),
           if (controller.isLoadingOverlay.value) ...[
             const Positioned.fill(
-              child: ModalBarrier(color: Colors.black26, dismissible: false),
+              child: ModalBarrier(
+                color: BaseColor.loadingScrim,
+                dismissible: false,
+              ),
             ),
             Positioned.fill(
               child: Center(
@@ -56,7 +59,7 @@ abstract class BaseGetWidget<T extends BaseGetxController> extends GetView<T> {
       width: double.infinity,
       height: height ?? kToolbarHeight,
       decoration: BoxDecoration(
-        color: AppTheme.primary,
+        color: BaseColor.primary,
         borderRadius: borderBottom
             ? const BorderRadius.vertical(bottom: Radius.circular(16))
             : null,

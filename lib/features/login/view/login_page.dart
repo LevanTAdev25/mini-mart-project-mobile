@@ -7,16 +7,15 @@ import 'package:mini_mart_flutter/base/appbar/base_app_bar.dart';
 import 'package:mini_mart_flutter/base/button/base_primary_button.dart';
 import 'package:mini_mart_flutter/base/form/base_text_form_field.dart';
 import 'package:mini_mart_flutter/base/widget/base_widget.dart';
+import 'package:mini_mart_flutter/const/base_color.dart';
+import 'package:mini_mart_flutter/const/base_size.dart';
+import 'package:mini_mart_flutter/const/base_spacing.dart';
 import 'package:mini_mart_flutter/const/string_value.dart';
-import 'package:mini_mart_flutter/core/theme/app_theme.dart';
 import 'package:mini_mart_flutter/features/login/controller/login_controller.dart';
 import 'package:mini_mart_flutter/src/string_animation.dart';
 
 class LoginPage extends BaseGetWidget<LoginController> {
   const LoginPage({super.key});
-
-  static const _maxContentWidth = 420.0;
-  static const _horizontalPadding = 22.0;
 
   @override
   Widget buildWidgets() {
@@ -33,7 +32,7 @@ class LoginPage extends BaseGetWidget<LoginController> {
         centerTitle: false,
         showAccountMenu: false,
       ),
-      backgroundColor: AppTheme.canvas,
+      backgroundColor: BaseColor.canvas,
       body: _buildBody(),
       footer: _buildFooter(),
     );
@@ -42,24 +41,21 @@ class LoginPage extends BaseGetWidget<LoginController> {
   Widget _buildBody() {
     return SingleChildScrollView(
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      padding: const EdgeInsets.fromLTRB(
-        _horizontalPadding,
-        11,
-        _horizontalPadding,
-        20,
-      ),
+      padding: BaseSpacing.loginBody,
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: _maxContentWidth),
+          constraints: const BoxConstraints(
+            maxWidth: BaseSize.loginContentMaxWidth,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _buildIllustration(),
-              const SizedBox(height: 13),
+              const SizedBox(height: BaseSpacing.space13),
               _buildWelcome(),
-              const SizedBox(height: 12),
+              const SizedBox(height: BaseSpacing.space12),
               _buildForm(),
-              const SizedBox(height: 12),
+              const SizedBox(height: BaseSpacing.space12),
               _buildAccountHelp(),
             ],
           ),
@@ -70,16 +66,16 @@ class LoginPage extends BaseGetWidget<LoginController> {
 
   Widget _buildIllustration() {
     return LimitedBox(
-      maxHeight: 220,
+      maxHeight: BaseSize.loginIllustrationMaxHeight,
       child: AspectRatio(
-        aspectRatio: 287 / 199,
+        aspectRatio: BaseSize.loginIllustrationAspectRatio,
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: const Color(0xFFE4F5BF),
-            borderRadius: BorderRadius.circular(22),
+            color: BaseColor.limeAccent,
+            borderRadius: BorderRadius.circular(BaseSize.radius22),
           ),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 22),
+            padding: BaseSpacing.loginIllustration,
             child: _buildAnimation(),
           ),
         ),
@@ -94,26 +90,29 @@ class LoginPage extends BaseGetWidget<LoginController> {
         Text(
           StringValue.loginStoreHandbook,
           style: TextStyle(
-            color: AppTheme.primary,
-            fontSize: 10,
+            color: BaseColor.primary,
+            fontSize: BaseSize.loginEyebrowFont,
             fontWeight: FontWeight.w800,
           ),
         ),
-        SizedBox(height: 2),
+        SizedBox(height: BaseSpacing.space2),
         Text(
           StringValue.loginWelcome,
           style: TextStyle(
-            color: AppTheme.ink,
-            fontSize: 28,
+            color: BaseColor.ink,
+            fontSize: BaseSize.loginTitleFont,
             fontWeight: FontWeight.w800,
-            height: 1.18,
-            letterSpacing: -0.5,
+            height: BaseSize.loginTitleLineHeight,
+            letterSpacing: BaseSize.loginTitleLetterSpacing,
           ),
         ),
-        SizedBox(height: 4),
+        SizedBox(height: BaseSpacing.space4),
         Text(
           StringValue.loginDescription,
-          style: TextStyle(color: AppTheme.muted, fontSize: 13),
+          style: TextStyle(
+            color: BaseColor.muted,
+            fontSize: BaseSize.loginDescriptionFont,
+          ),
         ),
       ],
     );
@@ -136,7 +135,7 @@ class LoginPage extends BaseGetWidget<LoginController> {
                   ? StringValue.loginUsernameRequired
                   : null,
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: BaseSpacing.space12),
             Obx(() => _buildPasswordField(controller.obscurePassword)),
           ],
         ),
@@ -164,7 +163,7 @@ class LoginPage extends BaseGetWidget<LoginController> {
         onPressed: controller.togglePasswordVisibility,
         icon: Icon(
           obscurePassword ? CupertinoIcons.eye : CupertinoIcons.eye_slash,
-          size: 16,
+          size: BaseSize.icon16,
         ),
       ),
     );
@@ -175,18 +174,21 @@ class LoginPage extends BaseGetWidget<LoginController> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: EdgeInsets.only(top: 1),
+          padding: BaseSpacing.loginHelpIcon,
           child: Icon(
             CupertinoIcons.checkmark_shield,
-            size: 13,
-            color: AppTheme.muted,
+            size: BaseSize.icon13,
+            color: BaseColor.muted,
           ),
         ),
-        SizedBox(width: 6),
+        SizedBox(width: BaseSpacing.space6),
         Expanded(
           child: Text(
             StringValue.loginAccountHelp,
-            style: TextStyle(color: AppTheme.muted, fontSize: 11),
+            style: TextStyle(
+              color: BaseColor.muted,
+              fontSize: BaseSize.loginHelpFont,
+            ),
           ),
         ),
       ],
@@ -195,19 +197,16 @@ class LoginPage extends BaseGetWidget<LoginController> {
 
   Widget _buildFooter() {
     return ColoredBox(
-      color: Colors.white,
+      color: BaseColor.white,
       child: SafeArea(
         top: false,
-        minimum: const EdgeInsets.fromLTRB(
-          _horizontalPadding,
-          12,
-          _horizontalPadding,
-          12,
-        ),
+        minimum: BaseSpacing.loginFooter,
         child: Center(
           heightFactor: 1,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: _maxContentWidth),
+            constraints: const BoxConstraints(
+              maxWidth: BaseSize.loginContentMaxWidth,
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -229,7 +228,7 @@ class LoginPage extends BaseGetWidget<LoginController> {
     final message = controller.errorMessage.value;
     if (message == null) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.only(bottom: BaseSpacing.space8),
       child: Text(
         message,
         style: TextStyle(color: Get.theme.colorScheme.error),

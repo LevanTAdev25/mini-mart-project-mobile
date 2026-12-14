@@ -9,12 +9,16 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:lottie/lottie.dart';
 import 'package:mini_mart_flutter/base/api/base_api.dart';
 import 'package:mini_mart_flutter/base/appbar/base_app_bar.dart';
+import 'package:mini_mart_flutter/base/dialog/base_dialog.dart';
 import 'package:mini_mart_flutter/base/widget/base_widget.dart';
 import 'package:mini_mart_flutter/const/string_value.dart';
 import 'package:mini_mart_flutter/core/routes/app_pages.dart';
 import 'package:mini_mart_flutter/core/routes/app_routes.dart';
 import 'package:mini_mart_flutter/core/service/auth_service.dart';
+import 'package:mini_mart_flutter/core/service/session_guard.dart';
+import 'package:mini_mart_flutter/core/theme/app_theme.dart';
 import 'package:mini_mart_flutter/features/dashboard/view/dashboard.dart';
+import 'package:mini_mart_flutter/features/employee_account/view/employee_account_page.dart';
 import 'package:mini_mart_flutter/features/login/controller/login_controller.dart';
 import 'package:mini_mart_flutter/features/login/model/login_response.dart';
 import 'package:mini_mart_flutter/features/login/view/login_page.dart';
@@ -29,8 +33,38 @@ void main() {
     _testBaseAppBar,
   );
   test('Hive restores the saved login and user', _testSession);
+  testWidgets(
+    'Expired session on startup requires sign-in',
+    _testExpiredStartup,
+  );
+  testWidgets(
+    'Expired session blocks dashboard shortcuts',
+    _testExpiredShortcut,
+  );
+  testWidgets(
+    'Expired session blocks protected API calls',
+    _testExpiredRequests,
+  );
+  testWidgets('Expired session blocks protected routes', _testExpiredRoute);
+  testWidgets(
+    'Concurrent protected 401 responses show one dialog',
+    _testUnauthorizedRequests,
+  );
   testWidgets('Account menu shows the user and signs out', _testAccountMenu);
   testWidgets('Cashier sees sales and shifts, with no import', _testCashier);
+  testWidgets(
+    'Admin can validate and create an employee account',
+    _testEmployeeAccount,
+  );
+  testWidgets('Cashier cannot open the employee account route', (tester) async {
+    final adapter = await _openDashboard(tester, 'CASHIER');
+    Get.toNamed<void>(AppPages.employeeAccount);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(EmployeeAccountPage), findsNothing);
+    expect(find.byType(DashboardPage), findsOneWidget);
+    expect(adapter.employeeRequests, isEmpty);
+  });
   testWidgets('Admin sees reports and accounts without loading a shift', (
     tester,
   ) async {
@@ -145,6 +179,187 @@ Future<void> _testCashier(WidgetTester tester) async {
   expect(tester.takeException(), isNull);
 }
 
+Future<void> _testEmployeeAccount(WidgetTester tester) async {
+  final adapter = await _openDashboard(tester, 'ADMIN');
+  final shortcut = find.text(StringValue.dashboardAccounts);
+  await tester.ensureVisible(shortcut);
+  await tester.tap(shortcut);
+  await tester.pumpAndSettle();
+  expect(find.byType(EmployeeAccountPage), findsOneWidget);
+  expect(find.text(StringValue.employeeAccountTitle), findsOneWidget);
+  final submit = find.widgetWithText(
+    FilledButton,
+    StringValue.employeeAccountSubmit,
+  );
+  final fields = find.byType(EditableText);
+  await tester.tap(submit);
+  await tester.pumpAndSettle();
+  expect(find.text(StringValue.loginUsernameRequired), findsOneWidget);
+  expect(find.text(StringValue.loginPasswordRequired), findsOneWidget);
+  expect(adapter.employeeRequests, isEmpty);
+
+  await tester.enterText(fields.at(1), '  new_staff  ');
+  await tester.enterText(fields.last, List.filled(25, 'ệ').join());
+  await tester.tap(submit);
+  await tester.pumpAndSettle();
+  expect(find.text(StringValue.employeePasswordTooLong), findsOneWidget);
+  expect(adapter.employeeRequests, isEmpty);
+
+  await tester.enterText(fields.last, ' matkhau ');
+  await tester.tap(find.byTooltip(StringValue.loginShowPassword));
+  await tester.pumpAndSettle();
+  expect(tester.widget<EditableText>(fields.last).obscureText, isFalse);
+  await tester.tap(submit);
+  await tester.pumpAndSettle();
+  expect(find.text(StringValue.employeeUsernameTaken), findsOneWidget);
+  expect(adapter.employeeRequests.single, {
+    'username': 'new_staff',
+    'password': ' matkhau ',
+    'role': 'CASHIER',
+  });
+
+  await _createManager(tester, adapter, submit);
+}
+
+Future<void> _createManager(
+  WidgetTester tester,
+  _LoginAdapter adapter,
+  Finder submit,
+) async {
+  final fields = find.byType(EditableText);
+  await tester.enterText(fields.first, '  Nguyễn Văn An  ');
+  await tester.enterText(fields.at(1), 'new_manager');
+  final manager = find.text(StringValue.employeeManager);
+  await tester.ensureVisible(manager);
+  await tester.tap(manager);
+  await tester.tap(submit);
+  await tester.pumpAndSettle();
+
+  expect(adapter.employeeRequests, hasLength(2));
+  expect(adapter.employeeRequests.last, {
+    'username': 'new_manager',
+    'password': ' matkhau ',
+    'fullName': 'Nguyễn Văn An',
+    'role': 'MANAGER',
+  });
+  expect(find.byType(EmployeeAccountPage), findsNothing);
+  expect(find.byType(DashboardPage), findsOneWidget);
+  expect(find.text(StringValue.employeeAccountSuccess), findsOneWidget);
+  expect(Get.find<AuthService>().getToken()?.user?.role, 'ADMIN');
+  expect(tester.takeException(), isNull);
+}
+
+Future<void> _testExpiredStartup(WidgetTester tester) async {
+  final auth = _TestAuthService()
+    ..saved = LoginResponse(accessToken: _expiredAccessToken)
+    ..isLoggedIn = true;
+  _registerAuth(auth);
+  expect(auth.isAccessTokenValid(_testAccessToken), isTrue);
+  expect(auth.isAccessTokenValid(_expiredAccessToken), isFalse);
+  expect(auth.isAccessTokenValid('invalid'), isFalse);
+  expect(auth.isAccessTokenValid('eyJhbGciOiJIUzI1NiJ9.e30.test'), isFalse);
+
+  await _finishSplash(tester, leavesSplash: false);
+  expect(find.byType(DashboardPage), findsNothing);
+  expect(find.byType(BaseDialog), findsOneWidget);
+  await _confirmSessionExpiry(tester);
+  expect(auth.getToken(), isNull);
+}
+
+Future<void> _testExpiredShortcut(WidgetTester tester) async {
+  final adapter = await _openDashboard(tester, 'ADMIN');
+  final auth = Get.find<AuthService>() as _TestAuthService;
+  auth.saved = LoginResponse(accessToken: _expiredAccessToken);
+  final shortcut = find.text(StringValue.dashboardAccounts);
+  await tester.ensureVisible(shortcut);
+  await tester.tap(shortcut);
+  await tester.pumpAndSettle();
+
+  expect(find.byType(EmployeeAccountPage), findsNothing);
+  expect(adapter.employeeRequests, isEmpty);
+  await _confirmSessionExpiry(tester);
+}
+
+Future<void> _testExpiredRequests(WidgetTester tester) async {
+  final adapter = await _openDashboard(tester, 'ADMIN');
+  final auth = Get.find<AuthService>() as _TestAuthService;
+  auth.saved = LoginResponse(accessToken: _expiredAccessToken);
+  await _sendProtectedRequests(tester);
+  expect(adapter.shiftCalls, 0);
+  await _confirmSessionExpiry(tester);
+}
+
+Future<void> _testExpiredRoute(WidgetTester tester) async {
+  await _openDashboard(tester, 'ADMIN');
+  final auth = Get.find<AuthService>() as _TestAuthService;
+  auth.saved = LoginResponse(accessToken: _expiredAccessToken);
+  Get.toNamed<void>(AppPages.employeeAccount);
+  await tester.pumpAndSettle();
+
+  expect(find.byType(EmployeeAccountPage), findsNothing);
+  expect(find.byType(BaseDialog), findsOneWidget);
+  await _confirmSessionExpiry(tester);
+}
+
+Future<void> _testUnauthorizedRequests(WidgetTester tester) async {
+  final adapter = await _openDashboard(
+    tester,
+    'ADMIN',
+    responses: [(401, '{}'), (401, '{}')],
+  );
+  await _sendProtectedRequests(tester, statusCode: 401);
+  expect(adapter.shiftCalls, 2);
+  await _confirmSessionExpiry(tester);
+}
+
+Future<void> _sendProtectedRequests(
+  WidgetTester tester, {
+  int? statusCode,
+}) async {
+  final dio = BaseApi().dio;
+  final uri = Uri.parse(
+    dio.options.baseUrl,
+  ).resolve(StringValue.apiCurrentShiftPath);
+  final failure = throwsA(
+    isA<DioException>().having(
+      (error) => error.response?.statusCode,
+      'status',
+      statusCode,
+    ),
+  );
+  final requests = [
+    expectLater(dio.getUri<Object?>(uri), failure),
+    expectLater(dio.getUri<Object?>(uri), failure),
+  ];
+  await tester.pumpAndSettle();
+  await Future.wait(requests);
+  if (statusCode == 401) {
+    expect(
+      Get.find<SessionGuard>().canUseAccessToken(_testAccessToken),
+      isFalse,
+    );
+  }
+  await tester.pumpAndSettle();
+  expect(find.byType(BaseDialog), findsOneWidget);
+  expect(find.text(StringValue.sessionExpiredTitle), findsOneWidget);
+}
+
+Future<void> _confirmSessionExpiry(WidgetTester tester) async {
+  await tester.tap(find.text(StringValue.sessionSignInAgain));
+  await _finishTransition(tester);
+  expect(find.byType(LoginPage), findsOneWidget);
+  expect(find.byType(DashboardPage), findsNothing);
+  expect(find.byType(BaseDialog), findsNothing);
+  expect(Get.find<AuthService>().getToken(), isNull);
+  expect(Get.key.currentState?.canPop(), isFalse);
+}
+
+void _registerAuth(_TestAuthService auth) {
+  Get.put<AuthService>(auth);
+  Get.put(SessionGuard(auth));
+  addTearDown(() => Get.reset());
+}
+
 Future<_LoginAdapter> _openDashboard(
   WidgetTester tester,
   String? role, {
@@ -157,19 +372,22 @@ Future<_LoginAdapter> _openDashboard(
 
   final auth = _TestAuthService()
     ..saved = LoginResponse(
-      accessToken: 'test-access',
+      accessToken: _testAccessToken,
       user: User(id: 1, role: role),
     )
     ..isLoggedIn = true;
-  Get.put<AuthService>(auth);
-  addTearDown(() => Get.reset());
+  _registerAuth(auth);
   final dio = BaseApi().dio;
   final original = dio.httpClientAdapter;
   final adapter = _LoginAdapter(shiftResponses: responses);
   dio.httpClientAdapter = adapter;
   addTearDown(() => dio.httpClientAdapter = original);
   await tester.pumpWidget(
-    GetMaterialApp(initialRoute: AppPages.dashboard, getPages: AppRoutes.pages),
+    GetMaterialApp(
+      theme: AppTheme.light,
+      initialRoute: AppPages.dashboard,
+      getPages: AppRoutes.pages,
+    ),
   );
   await tester.pumpAndSettle();
   expect(tester.takeException(), isNull);
@@ -183,8 +401,7 @@ Future<void> _testLogin(WidgetTester tester) async {
   addTearDown(tester.view.resetPhysicalSize);
 
   final auth = _TestAuthService();
-  Get.put<AuthService>(auth);
-  addTearDown(() => Get.reset());
+  _registerAuth(auth);
   final dio = BaseApi().dio;
   final original = dio.httpClientAdapter;
   final adapter = _LoginAdapter();
@@ -250,7 +467,10 @@ Future<void> _submitLogin(
   expect(tester.takeException(), isNull);
 }
 
-Future<void> _finishSplash(WidgetTester tester) async {
+Future<void> _finishSplash(
+  WidgetTester tester, {
+  bool leavesSplash = true,
+}) async {
   await tester.pumpWidget(const MyApp());
   final progress = find.byType(LinearProgressIndicator);
   expect(tester.widget<LinearProgressIndicator>(progress).value, 0);
@@ -267,7 +487,7 @@ Future<void> _finishSplash(WidgetTester tester) async {
   await tester.pump(halfDuration);
   await tester.pump(const Duration(milliseconds: 16));
   await _finishTransition(tester);
-  expect(progress, findsNothing);
+  expect(progress, leavesSplash ? findsNothing : findsOneWidget);
 }
 
 class _TestAuthService extends AuthService {
@@ -292,6 +512,7 @@ class _LoginAdapter implements HttpClientAdapter {
   _LoginAdapter({this.shiftResponses = const [(200, 'null')]});
 
   final List<(int, String)> shiftResponses;
+  final employeeRequests = <Object?>[];
   int calls = 0;
   int shiftCalls = 0;
 
@@ -302,10 +523,18 @@ class _LoginAdapter implements HttpClientAdapter {
     Future<void>? cancelFuture,
   ) async {
     if (options.uri.path == StringValue.apiCurrentShiftPath) {
-      expect(options.method, 'GET');
-      expect(options.headers['Authorization'], 'Bearer test-access');
+      expectSync(options.method, 'GET');
+      expectSync(options.headers['Authorization'], 'Bearer $_testAccessToken');
       final (code, body) = shiftResponses[shiftCalls++];
       return _jsonResponse(code, body);
+    }
+    if (options.uri.path == StringValue.apiCreateUserPath) {
+      expect(options.method, 'POST');
+      expect(options.headers['Authorization'], 'Bearer $_testAccessToken');
+      employeeRequests.add(options.data);
+      return employeeRequests.length == 1
+          ? _jsonResponse(409, '{}')
+          : _jsonResponse(201, '{"id":2}');
     }
     expect(options.uri.path, StringValue.apiLoginPath);
     expect(options.method, 'POST');
@@ -332,8 +561,10 @@ class _LoginAdapter implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
+const _testAccessToken = 'eyJhbGciOiJIUzI1NiJ9.eyJleHAiOjQxMDI0NDQ4MDB9.test';
+const _expiredAccessToken = 'eyJhbGciOiJIUzI1NiJ9.eyJleHAiOjk0NjY4NDgwMH0.test';
 const _sessionJson =
-    '{"accessToken":"test-access","refreshToken":"test-refresh",'
+    '{"accessToken":"$_testAccessToken","refreshToken":"test-refresh",'
     '"user":{"id":1,"role":"MANAGER"}}';
 
 Future<void> _testSession() async {

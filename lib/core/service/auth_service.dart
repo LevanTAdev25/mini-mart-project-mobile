@@ -1,5 +1,6 @@
 import 'package:get/get.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:jwt_decoder/jwt_decoder.dart';
 import 'package:mini_mart_flutter/const/string_value.dart';
 import 'package:mini_mart_flutter/features/login/model/login_response.dart';
 
@@ -20,6 +21,18 @@ class AuthService extends GetxService {
 
   LoginResponse? getToken() {
     return _authBox.get(StringValue.sessionKey);
+  }
+
+  String? get accessToken {
+    final token = getToken()?.accessToken?.trim();
+    return token == null || token.isEmpty ? null : token;
+  }
+
+  bool isAccessTokenValid(String token) {
+    final expiresAt = JwtDecoder.tryDecode(token)?['exp'];
+    if (expiresAt is! num || !expiresAt.isFinite) return false;
+    return expiresAt * Duration.millisecondsPerSecond >
+        DateTime.now().millisecondsSinceEpoch;
   }
 
   Future<void> clearSession() async {

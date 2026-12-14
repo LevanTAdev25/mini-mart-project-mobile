@@ -5,7 +5,9 @@ import 'package:mini_mart_flutter/features/splash/repository/splash_repository.d
 class SplashBinding extends Bindings {
   @override
   void dependencies() {
-    Get.lazyPut<SplashRepository>(() => SplashRepository(Get.find()));
+    Get.lazyPut<SplashRepository>(
+      () => SplashRepository(Get.find(), Get.find()),
+    );
     Get.put<SplashController>(SplashController(Get.find()));
   }
 }

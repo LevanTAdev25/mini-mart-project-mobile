@@ -38,7 +38,6 @@ class LoginController extends BaseGetxController {
         password: password.text,
       );
       final session = await _repository.login(credentials);
-      debugPrint(session.accessToken);
       if (isClosed) return;
       await _authService.saveSession(session);
     } on BaseErrorResponse catch (error) {

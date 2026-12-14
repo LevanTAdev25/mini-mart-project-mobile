@@ -1,7 +1,10 @@
 import 'package:get/get.dart';
 import 'package:mini_mart_flutter/core/routes/app_pages.dart';
+import 'package:mini_mart_flutter/core/routes/session_middleware.dart';
 import 'package:mini_mart_flutter/features/dashboard/binding/dashboard_binding.dart';
 import 'package:mini_mart_flutter/features/dashboard/view/dashboard.dart';
+import 'package:mini_mart_flutter/features/employee_account/binding/employee_account_binding.dart';
+import 'package:mini_mart_flutter/features/employee_account/view/employee_account_page.dart';
 import 'package:mini_mart_flutter/features/login/binding/login_binding.dart';
 import 'package:mini_mart_flutter/features/login/view/login_page.dart';
 import 'package:mini_mart_flutter/features/splash/binding/spash_binding.dart';
@@ -24,6 +27,13 @@ class AppRoutes {
       name: AppPages.dashboard,
       page: () => const DashboardPage(),
       binding: DashboardBinding(),
+      middlewares: [SessionMiddleware()],
+    ),
+    GetPage(
+      name: AppPages.employeeAccount,
+      page: () => const EmployeeAccountPage(),
+      binding: EmployeeAccountBinding(),
+      middlewares: [EmployeeAccountMiddleware()],
     ),
   ];
 }
