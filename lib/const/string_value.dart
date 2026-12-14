@@ -5,6 +5,9 @@ abstract final class StringValue {
   static const loginRoute = '/login';
   static const dashboardRoute = '/dashboard';
   static const employeeAccountRoute = '/employee-account';
+  static const shiftsRoute = '/shifts';
+  static const shiftHistoryRoute = '/shift-history';
+  static const shiftApprovalRoute = '/shift-approval';
 
   static const splashTitle = 'Mini mart';
   static const splashLoginButton = 'sang man login';
@@ -74,6 +77,108 @@ abstract final class StringValue {
   static const dashboardViewReport = 'Xem báo cáo';
   static const dashboardUnavailable = 'Màn này chưa khả dụng.';
 
+  static const shiftOpeningTitle = 'Mở ca bán hàng';
+  static const shiftOpeningEyebrow = 'BẮT ĐẦU CA LÀM';
+  static const shiftReadyTitle = 'Sẵn sàng bán hàng?';
+  static const shiftOpeningDescription =
+      'Đếm tiền mặt trong ngăn kéo trước khi mở ca.';
+  static const shiftOpeningCash = 'Tiền mặt đầu ca';
+  static const shiftQuickAmounts = 'Chọn nhanh';
+  static const shiftOpeningHint = '0';
+  static const shiftOpeningInfo =
+      'Tiền đầu ca dùng để đối chiếu với tiền mặt thực tế khi đóng ca.';
+  static const shiftActiveTitle = 'Bạn có ca đang mở';
+  static const shiftActiveEyebrow = 'CA BÁN HÀNG';
+  static const shiftActiveDescription =
+      'Tiếp tục ca này để ghi nhận đơn hàng mới.';
+  static const shiftStartedAt = 'Bắt đầu lúc';
+  static const shiftClosingTitle = 'Đóng ca';
+  static const shiftClosingSubtitle = 'Chốt tiền cuối ca';
+  static const shiftClosingEyebrow = 'KIỂM KÊ';
+  static const shiftClosingDescription = 'Đếm toàn bộ tiền mặt trong ngăn kéo.';
+  static const shiftClosingShortcut = 'Kiểm đếm tiền mặt cuối ca';
+  static const shiftActiveStatus = 'Đang mở';
+  static const shiftActualCash = 'Tiền mặt thực đếm';
+  static const shiftActualCashHint = 'Ví dụ: 120.000';
+  static const shiftNote = 'Giải trình chênh lệch';
+  static const shiftNoteHint = 'Ví dụ: Quên ghi nhận tiền lẻ…';
+  static const shiftClosingInfo =
+      'Nếu có chênh lệch, cần gửi giải trình để quản lý duyệt ca.';
+  static const shiftConfirmClose = 'Xác nhận đóng ca';
+  static const shiftResultTitle = 'Kết quả đóng ca';
+  static const shiftBalanced = 'Ca đã cân tiền!';
+  static const shiftBalancedDescription =
+      'Tiền mặt thực đếm khớp với hệ thống.';
+  static const shiftClosed = 'ĐÓNG XONG';
+  static const shiftAwaitingApproval = 'Ca đang chờ duyệt';
+  static const shiftAwaitingDescription =
+      'Đã gửi số tiền kiểm đếm và giải trình chênh lệch.';
+  static const shiftCashVariance = 'CHÊNH LỆCH TIỀN MẶT';
+  static const shiftCashShort = 'Tiền thực đếm thấp hơn tiền dự kiến.';
+  static const shiftCashOver = 'Tiền thực đếm cao hơn tiền dự kiến.';
+  static const shiftReconcile = 'Đối soát tiền mặt';
+  static const shiftExpectedCash = 'Tiền mặt dự kiến';
+  static const shiftVariance = 'Chênh lệch';
+  static const shiftCashOnly =
+      'Chỉ các khoản thanh toán tiền mặt được tính vào tiền ca.';
+  static const shiftNoteSent = 'Giải trình đã gửi';
+  static const shiftBackToDashboard = 'Về tổng quan';
+  static const shiftCode = 'Ca';
+  static const shiftCurrency = '₫';
+  static const shiftPendingTitle = 'Ca chờ duyệt';
+  static const shiftPendingDescription =
+      'Xem giải trình của thu ngân trước khi duyệt ca.';
+  static const shiftApprovalShortcut = 'Xem giải trình và duyệt ca lệch tiền';
+  static const shiftPendingCount = 'ca đang chờ';
+  static const shiftPendingEmpty = 'Danh sách đã trống';
+  static const shiftPendingEmptyDescription =
+      'Ca có chênh lệch tiền sẽ xuất hiện tại đây.';
+  static const shiftApprovalTitle = 'Duyệt ca';
+  static const shiftReview = 'Kiểm tra ca';
+  static const shiftApprovalNote = 'Giải trình của thu ngân';
+  static const shiftClosedAt = 'Đóng ca lúc';
+  static const shiftApprovalConfirm = 'Xác nhận duyệt';
+  static const shiftApprove = 'Duyệt và đóng ca';
+  static const shiftApprovePrompt =
+      'Ca sẽ chuyển sang trạng thái Đã đóng sau khi duyệt.';
+  static const shiftApprovalResult = 'Kết quả duyệt ca';
+  static const shiftApproved = 'Đã duyệt ca';
+  static const shiftApprovedDescription =
+      'Ca đã chuyển sang trạng thái Đã đóng.';
+  static const shiftApprovedStatus = 'ĐÃ ĐÓNG';
+  static const shiftPendingStatus = 'CHỜ DUYỆT';
+  static const shiftPendingChanged = 'Ca không còn chờ duyệt';
+  static const shiftPendingChangedDescription =
+      'Trạng thái ca đã thay đổi từ khi bạn mở chi tiết.';
+  static const shiftReloadPendingTitle = 'Cần tải lại danh sách';
+  static const shiftReloadPendingDescription =
+      'Tải lại để xem những ca hiện còn chờ duyệt.';
+  static const shiftReloadPending = 'Tải lại danh sách';
+  static const shiftSeePending = 'Xem danh sách ca';
+  static const shiftIdLabel = 'Mã ca';
+  static const shiftShortLabel = 'Thiếu';
+  static const shiftOverLabel = 'Thừa';
+  static const shiftUnknownCashier = 'Không có thông tin thu ngân';
+  static const shiftHistoryTitle = 'Lịch sử ca của tôi';
+  static const shiftHistoryDescription =
+      'Xem trạng thái và đối soát các ca của bạn.';
+  static const shiftHistoryAll = 'Tất cả';
+  static const shiftHistoryClosed = 'Đã đóng';
+  static const shiftHistoryPending = 'Chờ duyệt';
+  static const shiftHistoryEmpty = 'Chưa có ca phù hợp.';
+  static const shiftHistoryLoadMore = 'Tải thêm';
+  static const shiftHistoryError =
+      'Không tải được lịch sử ca. Vui lòng thử lại.';
+  static const shiftHistoryAccountMissing =
+      'Không xác định được tài khoản. Vui lòng đăng nhập lại để xem lịch sử ca.';
+  static const shiftInvalidCash =
+      'Nhập số tiền từ 0 đến 9.999.999.999.999,99 ₫.';
+  static const shiftNoteRequired = 'Vui lòng giải trình khoản tiền chênh lệch.';
+  static const shiftOpenError = 'Không thể mở ca. Vui lòng thử lại.';
+  static const shiftCloseError = 'Không thể đóng ca. Vui lòng thử lại.';
+  static const shiftPendingError = 'Không tải được danh sách ca chờ duyệt.';
+  static const shiftApproveError = 'Không thể duyệt ca. Vui lòng thử lại.';
+
   static const employeeAccountEyebrow = 'QUẢN TRỊ VIÊN';
   static const employeeAccountTitle = 'Thêm nhân viên';
   static const employeeAccountDescription =
@@ -100,6 +205,11 @@ abstract final class StringValue {
   static const apiLoginPath = '/api/auth/login';
   static const apiRefreshPath = '/api/auth/refresh';
   static const apiCurrentShiftPath = '/api/shifts/current';
+  static const apiShiftHistoryPath = '/api/shifts/history';
+  static const apiOpenShiftPath = '/api/shifts/open';
+  static const apiCloseShiftPath = '/api/shifts/close';
+  static const apiPendingShiftsPath = '/api/shifts/pending';
+  static const apiApproveShiftPath = '/api/shifts/approve';
   static const apiCreateUserPath = '/api/users';
   static const apiBadRequest = 'Vui lòng kiểm tra lại dữ liệu đã nhập.';
   static const apiMissingAccessToken = 'Vui lòng đăng nhập để tiếp tục.';

@@ -7,6 +7,9 @@ import 'package:mini_mart_flutter/features/employee_account/binding/employee_acc
 import 'package:mini_mart_flutter/features/employee_account/view/employee_account_page.dart';
 import 'package:mini_mart_flutter/features/login/binding/login_binding.dart';
 import 'package:mini_mart_flutter/features/login/view/login_page.dart';
+import 'package:mini_mart_flutter/features/shift/binding/shift_binding.dart';
+import 'package:mini_mart_flutter/features/shift/view/shift_history_page.dart';
+import 'package:mini_mart_flutter/features/shift/view/shift_page.dart';
 import 'package:mini_mart_flutter/features/splash/binding/spash_binding.dart';
 import 'package:mini_mart_flutter/features/splash/view/splash_page.dart';
 
@@ -34,6 +37,24 @@ class AppRoutes {
       page: () => const EmployeeAccountPage(),
       binding: EmployeeAccountBinding(),
       middlewares: [EmployeeAccountMiddleware()],
+    ),
+    GetPage(
+      name: AppPages.shifts,
+      page: () => const ShiftPage(),
+      binding: ShiftBinding(),
+      middlewares: [ShiftMiddleware()],
+    ),
+    GetPage(
+      name: AppPages.shiftHistory,
+      page: () => const ShiftHistoryPage(),
+      binding: ShiftHistoryBinding(),
+      middlewares: [ShiftMiddleware()],
+    ),
+    GetPage(
+      name: AppPages.shiftApproval,
+      page: () => const ShiftPage(approvalOnly: true),
+      binding: ShiftBinding(approvalOnly: true),
+      middlewares: [ShiftMiddleware(approvalOnly: true)],
     ),
   ];
 }

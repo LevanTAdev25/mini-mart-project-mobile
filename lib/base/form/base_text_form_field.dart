@@ -12,6 +12,9 @@ class BaseTextFormField extends StatelessWidget {
     this.keyboardType,
     this.autofillHints,
     this.suffixIcon,
+    this.maxLines = 1,
+    this.labelColor,
+    this.inputStyle,
     this.obscureText = false,
     this.isSensitive = false,
   });
@@ -25,6 +28,9 @@ class BaseTextFormField extends StatelessWidget {
   final TextInputType? keyboardType;
   final Iterable<String>? autofillHints;
   final Widget? suffixIcon;
+  final int maxLines;
+  final Color? labelColor;
+  final TextStyle? inputStyle;
   final bool obscureText;
   final bool isSensitive;
 
@@ -38,7 +44,7 @@ class BaseTextFormField extends StatelessWidget {
           child: Text(
             label,
             style: TextStyle(
-              color: colors.onSurface,
+              color: labelColor ?? colors.onSurface,
               fontSize: 12,
               fontWeight: FontWeight.w700,
             ),
@@ -61,9 +67,10 @@ class BaseTextFormField extends StatelessWidget {
         keyboardType: keyboardType,
         autofillHints: autofillHints,
         obscureText: obscureText,
+        maxLines: maxLines,
         autocorrect: !isSensitive,
         enableSuggestions: !isSensitive,
-        style: TextStyle(fontSize: 13, color: colors.onSurface),
+        style: inputStyle ?? TextStyle(fontSize: 13, color: colors.onSurface),
         decoration: InputDecoration(hintText: hintText, suffixIcon: suffixIcon),
       ),
     );

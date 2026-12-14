@@ -28,9 +28,12 @@ Các yêu cầu `POST` gửi JSON với `Content-Type: application/json`. Các A
 | `PATCH /api/products/{productId}/units/{unitId}` | `ADMIN`, `MANAGER` | `200` |
 | `POST /api/inventory/import` | `ADMIN`, `MANAGER` | `201` |
 | `GET /api/shifts/current` | `CASHIER`, `MANAGER` | `200` |
+| `GET /api/shifts/history` | `CASHIER`, `MANAGER` | `200` |
 | `POST /api/shifts/open` | `CASHIER`, `MANAGER` | `201` |
 | `POST /api/pos/checkout` | `CASHIER`, `MANAGER` | `201` |
 | `POST /api/shifts/close` | `CASHIER`, `MANAGER` | `200` |
+| `GET /api/shifts/pending` | `MANAGER` | `200` |
+| `POST /api/shifts/approve` | `MANAGER` | `200` |
 | `GET /api/reports/sales` | `ADMIN` | `200` |
 
 ### Đăng nhập
@@ -232,7 +235,25 @@ Phản hồi `200`
 { "expected": 120000, "actual": 120000, "variance": 0 }
 ```
 
-`variance = actual - expected`. Khi có chênh lệch, gửi thêm `note` có nội dung giải trình. API trả `400` nếu thiếu ghi chú. Có ghi chú thì ca chuyển sang `PENDING_APPROVAL`. Khi `variance` bằng `0`, ca chuyển sang `CLOSED`. Trạng thái không nằm trong JSON phản hồi và hiện chưa có API duyệt ca.
+`variance = actual - expected`. Khi có chênh lệch, gửi thêm `note` có nội dung giải trình. API trả `400` nếu thiếu ghi chú. Có ghi chú thì ca chuyển sang `PENDING_APPROVAL`. Khi `variance` bằng `0`, ca chuyển sang `CLOSED`. App dùng `variance` trong phản hồi để hiển thị kết quả đóng ca.
+
+### Xem lịch sử ca làm
+
+`GET /api/shifts/history?status=PENDING_APPROVAL&page=1&pageSize=20`
+
+`CASHIER` xem ca của mình. `MANAGER` xem ca của mọi tài khoản và có thể lọc theo `cashierId`, ví dụ `?cashierId=14&status=CLOSED`. Nếu `CASHIER` gửi mã tài khoản khác, API trả `403`.
+
+Bộ lọc `status` nhận `OPEN`, `CLOSED` hoặc `PENDING_APPROVAL`. Bỏ qua `status` để xem cả ba trạng thái. Danh sách sắp xếp theo thời điểm mở ca mới nhất. Mặc định API trả trang `1` với tối đa `20` ca. `pageSize` tối đa là `100`.
+
+Phản hồi gồm `rows`, `page`, `pageSize` và `hasMore`. Nếu `hasMore` là `true`, gọi cùng bộ lọc với `page` tăng thêm `1`. Khi không có ca phù hợp, `rows` là `[]`.
+
+Mỗi ca có mã ca, tài khoản thu ngân, trạng thái, thời điểm mở và đóng, tiền đầu ca, tiền dự kiến, tiền thực tế, chênh lệch và ghi chú. Các khoản tiền là chuỗi thập phân. Với ca `OPEN`, `expected`, `actual`, `variance`, `note` và `closedAt` là `null` vì chưa đối soát.
+
+### Duyệt ca lệch tiền
+
+`GET /api/shifts/pending` trả về danh sách ca chờ duyệt cho `MANAGER`, gồm mã ca, tài khoản thu ngân, tiền dự kiến, tiền thực tế, chênh lệch, ghi chú và thời điểm kết ca. `expected`, `actual` và `variance` là chuỗi thập phân. Khi không có ca chờ duyệt, API trả `[]`.
+
+Sau khi xem giải trình, quản lý gọi `POST /api/shifts/approve` với body `{"shiftId":7}`. Phản hồi `200` là `{"shiftId":7,"status":"CLOSED"}`. API trả `404` nếu mã ca không tồn tại hoặc `409` nếu ca đang mở hay đã đóng. Nếu nhận `409`, tải lại danh sách ca chờ duyệt.
 
 ### Báo cáo doanh thu và lợi nhuận
 

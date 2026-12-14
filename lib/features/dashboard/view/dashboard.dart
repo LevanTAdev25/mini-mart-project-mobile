@@ -36,25 +36,34 @@ class DashboardPage extends GetView<DashboardController> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _buildGreeting(context),
-                if (access != DashboardAccess.unknown) ...[
-                  const SizedBox(height: BaseSpacing.space16),
-                  _buildHero(context),
-                  const SizedBox(height: BaseSpacing.space16),
-                  Text(
-                    StringValue.dashboardShortcuts,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  const SizedBox(height: BaseSpacing.space12),
-                  _buildShortcuts(context, access.shortcuts),
-                ],
+                if (access != DashboardAccess.unknown)
+                  ..._buildTools(context, access),
               ],
             ),
           ),
         ),
       ),
     );
+  }
+
+  List<Widget> _buildTools(BuildContext context, DashboardAccess access) {
+    return [
+      const SizedBox(height: BaseSpacing.space16),
+      _buildHero(context),
+      if (access == DashboardAccess.manager) ...[
+        const SizedBox(height: BaseSpacing.space12),
+        _buildApprovalShortcut(),
+      ],
+      const SizedBox(height: BaseSpacing.space16),
+      Text(
+        StringValue.dashboardShortcuts,
+        style: Theme.of(
+          context,
+        ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+      ),
+      const SizedBox(height: BaseSpacing.space12),
+      _buildShortcuts(context, access.shortcuts),
+    ];
   }
 
   Widget _buildGreeting(BuildContext context) {
@@ -93,6 +102,36 @@ class DashboardPage extends GetView<DashboardController> {
       );
     }
     return Obx(() => _buildShiftHero(context, controller.shiftStatus));
+  }
+
+  Widget _buildApprovalShortcut() {
+    return Card(
+      margin: EdgeInsets.zero,
+      elevation: 0,
+      color: BaseColor.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(BaseSize.radius13),
+        side: const BorderSide(color: BaseColor.outline),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: ListTile(
+        leading: const Icon(
+          Icons.fact_check_outlined,
+          color: BaseColor.primary,
+        ),
+        title: const Text(StringValue.shiftPendingTitle),
+        subtitle: const Text(StringValue.shiftApprovalShortcut),
+        trailing: const Icon(
+          Icons.chevron_right_rounded,
+          color: BaseColor.primary,
+        ),
+        onTap: () {
+          if (Get.find<SessionGuard>().allowAction()) {
+            Get.toNamed<void>(AppPages.shiftApproval);
+          }
+        },
+      ),
+    );
   }
 
   Widget _buildShiftHero(BuildContext context, DashboardShiftStatus status) {
@@ -195,6 +234,11 @@ class DashboardPage extends GetView<DashboardController> {
   void _open(BuildContext context, DashboardDestination destination) {
     if (!Get.find<SessionGuard>().allowAction()) return;
     if (destination == DashboardDestination.overview) return;
+    if (destination == DashboardDestination.shifts &&
+        controller.access.canManageShifts) {
+      _openShifts();
+      return;
+    }
     if (destination == DashboardDestination.accounts &&
         controller.access == DashboardAccess.admin) {
       Get.toNamed<void>(AppPages.employeeAccount);
@@ -206,6 +250,12 @@ class DashboardPage extends GetView<DashboardController> {
       ..showSnackBar(
         const SnackBar(content: Text(StringValue.dashboardUnavailable)),
       );
+  }
+
+  Future<void> _openShifts() async {
+    final dashboard = controller;
+    await Get.toNamed<void>(AppPages.shifts);
+    if (!dashboard.isClosed) await dashboard.loadShift();
   }
 }
 

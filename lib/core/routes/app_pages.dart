@@ -5,4 +5,7 @@ abstract class AppPages {
   static const login = StringValue.loginRoute;
   static const dashboard = StringValue.dashboardRoute;
   static const employeeAccount = StringValue.employeeAccountRoute;
+  static const shifts = StringValue.shiftsRoute;
+  static const shiftHistory = StringValue.shiftHistoryRoute;
+  static const shiftApproval = StringValue.shiftApprovalRoute;
 }
