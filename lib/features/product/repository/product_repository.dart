@@ -1,0 +1,71 @@
+import 'package:dio/dio.dart';
+import 'package:mini_mart_flutter/const/string_value.dart';
+import 'package:mini_mart_flutter/features/product/model/product.dart';
+
+class ProductRepository {
+  const ProductRepository(this._dio);
+
+  final Dio _dio;
+
+  Future<List<Product>> activeProducts() async {
+    final response = await _dio.getUri<Object?>(
+      _uri(StringValue.apiProductsPath),
+    );
+    if (response.data case final List<Object?> products) {
+      return products.map(Product.fromJson).toList(growable: false);
+    }
+    throw const FormatException();
+  }
+
+  Future<Product> findBarcode(String barcode) async {
+    final path =
+        '${StringValue.apiProductBarcodePath}/${Uri.encodeComponent(barcode)}';
+    final response = await _dio.getUri<Object?>(_uri(path));
+    if (response.data case {'unit': final Object unit}) {
+      return Product.fromJson(
+        response.data,
+        units: [ProductUnit.fromJson(unit)],
+      );
+    }
+    throw const FormatException();
+  }
+
+  Future<Product> create(Map<String, Object> input) async {
+    final response = await _dio.postUri<Object?>(
+      _uri(StringValue.apiProductsPath),
+      data: input,
+    );
+    return Product.fromJson(response.data);
+  }
+
+  Future<Product> update(Product product, Map<String, Object> input) async {
+    final response = await _dio.patchUri<Object?>(
+      _uri(_productPath(product.id)),
+      data: input,
+    );
+    return Product.fromJson(response.data, units: product.units);
+  }
+
+  Future<ProductUnit> updateUnit(
+    int productId,
+    int unitId,
+    Map<String, Object?> input,
+  ) async {
+    final path =
+        '${_productPath(productId)}/${StringValue.apiProductUnitsSegment}/$unitId';
+    final response = await _dio.patchUri<Object?>(_uri(path), data: input);
+    return ProductUnit.fromJson(response.data);
+  }
+
+  Future<int> importBatch(Map<String, Object> input) async {
+    final response = await _dio.postUri<Object?>(
+      _uri(StringValue.apiInventoryImportPath),
+      data: input,
+    );
+    if (response.data case {'batchId': final int id}) return id;
+    throw const FormatException();
+  }
+
+  String _productPath(int id) => '${StringValue.apiProductsPath}/$id';
+  Uri _uri(String path) => Uri.parse(_dio.options.baseUrl).resolve(path);
+}

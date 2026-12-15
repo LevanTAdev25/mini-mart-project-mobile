@@ -22,6 +22,7 @@ enum DashboardAccess {
   };
 
   bool get canManageShifts => this == cashier || this == manager;
+  bool get canManageProducts => this == admin || this == manager;
 
   List<DashboardDestination> get shortcuts => switch (this) {
     cashier => const [

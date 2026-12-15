@@ -10,7 +10,7 @@ class BaseApi {
   BaseApi._internal()
     : dio = Dio(
         BaseOptions(
-          baseUrl: "http://127.0.0.1:3000",
+          baseUrl: "http://localhost:3000",
           connectTimeout: Duration(seconds: 5),
           receiveTimeout: Duration(seconds: 5),
         ),

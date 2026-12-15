@@ -3,6 +3,7 @@ abstract final class ShiftCash {
   static const _maximum = 999999999999999;
   static const quickAmounts = [0, 10000000, 20000000];
   static const defaultOpening = 10000000;
+  static bool isValidAmount(int amount) => amount >= 0 && amount <= _maximum;
   static final _input = RegExp(r'^(\d+|\d{1,3}(?:\.\d{3})+)(?:,(\d{1,2}))?$');
   static final _keyboardDecimal = RegExp(r'^(\d+)\.(\d{1,2})$');
   static final _decimal = RegExp(r'^(-?)(\d+)(?:\.(\d{1,2}))?$');

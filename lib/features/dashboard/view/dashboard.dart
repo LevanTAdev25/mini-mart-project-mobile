@@ -24,7 +24,11 @@ class DashboardPage extends GetView<DashboardController> {
         backgroundColor: BaseColor.canvas,
       ),
       backgroundColor: BaseColor.canvas,
-      footer: _buildFooter(context, access.tabs),
+      footer: DashboardNavigation(
+        tabs: access.tabs,
+        selected: DashboardDestination.overview,
+        onSelected: (destination) => _open(context, destination),
+      ),
       body: SingleChildScrollView(
         padding: BaseSpacing.dashboardBody,
         child: Center(
@@ -203,37 +207,23 @@ class DashboardPage extends GetView<DashboardController> {
     );
   }
 
-  Widget _buildFooter(BuildContext context, List<DashboardDestination> tabs) {
-    return Material(
-      color: BaseColor.surface,
-      child: SafeArea(
-        top: false,
-        child: Center(
-          heightFactor: 1,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              maxWidth: BaseSize.dashboardFooterMaxWidth,
-            ),
-            child: Row(
-              children: [
-                for (final tab in tabs)
-                  Expanded(
-                    child: _DashboardTab(
-                      destination: tab,
-                      onTap: () => _open(context, tab),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   void _open(BuildContext context, DashboardDestination destination) {
     if (!Get.find<SessionGuard>().allowAction()) return;
     if (destination == DashboardDestination.overview) return;
+    if (destination == DashboardDestination.catalog) {
+      Get.toNamed<void>(AppPages.catalog);
+      return;
+    }
+    if (destination == DashboardDestination.sales &&
+        controller.access.canManageShifts) {
+      _openSales();
+      return;
+    }
+    if (destination == DashboardDestination.inventoryImport &&
+        controller.access.canManageProducts) {
+      Get.toNamed<void>(AppPages.inventoryImport);
+      return;
+    }
     if (destination == DashboardDestination.shifts &&
         controller.access.canManageShifts) {
       _openShifts();
@@ -256,6 +246,55 @@ class DashboardPage extends GetView<DashboardController> {
     final dashboard = controller;
     await Get.toNamed<void>(AppPages.shifts);
     if (!dashboard.isClosed) await dashboard.loadShift();
+  }
+
+  Future<void> _openSales() async {
+    final dashboard = controller;
+    await Get.toNamed<void>(AppPages.sales);
+    if (!dashboard.isClosed) await dashboard.loadShift();
+  }
+}
+
+class DashboardNavigation extends StatelessWidget {
+  const DashboardNavigation({
+    super.key,
+    required this.tabs,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final List<DashboardDestination> tabs;
+  final DashboardDestination selected;
+  final ValueChanged<DashboardDestination> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: BaseColor.surface,
+      child: SafeArea(
+        top: false,
+        child: Center(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              maxWidth: BaseSize.dashboardFooterMaxWidth,
+            ),
+            child: Row(
+              children: [
+                for (final tab in tabs)
+                  Expanded(
+                    child: _DashboardTab(
+                      destination: tab,
+                      selected: tab == selected,
+                      onTap: () => onSelected(tab),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -445,7 +484,13 @@ class _ShortcutCard extends StatelessWidget {
 }
 
 class _DashboardTab extends StatelessWidget {
-  const _DashboardTab({required this.destination, required this.onTap});
+  const _DashboardTab({
+    required this.destination,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final bool selected;
 
   final DashboardDestination destination;
   final VoidCallback onTap;
@@ -453,7 +498,6 @@ class _DashboardTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (label, _, icon) = destination.presentation;
-    final selected = destination == DashboardDestination.overview;
     final color = selected ? BaseColor.primary : BaseColor.muted;
     return Semantics(
       selected: selected,

@@ -7,6 +7,11 @@ import 'package:mini_mart_flutter/features/employee_account/binding/employee_acc
 import 'package:mini_mart_flutter/features/employee_account/view/employee_account_page.dart';
 import 'package:mini_mart_flutter/features/login/binding/login_binding.dart';
 import 'package:mini_mart_flutter/features/login/view/login_page.dart';
+import 'package:mini_mart_flutter/features/product/binding/product_binding.dart';
+import 'package:mini_mart_flutter/features/product/view/catalog_page.dart';
+import 'package:mini_mart_flutter/features/product/view/inventory_import_page.dart';
+import 'package:mini_mart_flutter/features/sales/binding/sales_binding.dart';
+import 'package:mini_mart_flutter/features/sales/view/sales_page.dart';
 import 'package:mini_mart_flutter/features/shift/binding/shift_binding.dart';
 import 'package:mini_mart_flutter/features/shift/view/shift_history_page.dart';
 import 'package:mini_mart_flutter/features/shift/view/shift_page.dart';
@@ -37,6 +42,24 @@ class AppRoutes {
       page: () => const EmployeeAccountPage(),
       binding: EmployeeAccountBinding(),
       middlewares: [EmployeeAccountMiddleware()],
+    ),
+    GetPage(
+      name: AppPages.catalog,
+      page: () => const CatalogPage(),
+      binding: ProductBinding(),
+      middlewares: [SessionMiddleware()],
+    ),
+    GetPage(
+      name: AppPages.sales,
+      page: () => const SalesPage(),
+      binding: SalesBinding(),
+      middlewares: [SalesMiddleware()],
+    ),
+    GetPage(
+      name: AppPages.inventoryImport,
+      page: () => const InventoryImportPage(),
+      binding: ProductBinding(tag: AppPages.inventoryImport),
+      middlewares: [InventoryImportMiddleware()],
     ),
     GetPage(
       name: AppPages.shifts,

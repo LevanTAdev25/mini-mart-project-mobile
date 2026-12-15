@@ -8,6 +8,9 @@ abstract final class StringValue {
   static const shiftsRoute = '/shifts';
   static const shiftHistoryRoute = '/shift-history';
   static const shiftApprovalRoute = '/shift-approval';
+  static const catalogRoute = '/catalog';
+  static const salesRoute = '/sales';
+  static const inventoryImportRoute = '/inventory-import';
 
   static const splashTitle = 'Mini mart';
   static const splashLoginButton = 'sang man login';
@@ -211,6 +214,13 @@ abstract final class StringValue {
   static const apiPendingShiftsPath = '/api/shifts/pending';
   static const apiApproveShiftPath = '/api/shifts/approve';
   static const apiCreateUserPath = '/api/users';
+  static const apiProductsPath = '/api/products';
+  static const apiCheckoutPath = '/api/pos/checkout';
+  static const idempotencyHeader = 'Idempotency-Key';
+  static const pendingSalesBox = 'pending_sales';
+  static const apiProductBarcodePath = '$apiProductsPath/barcode';
+  static const apiProductUnitsSegment = 'units';
+  static const apiInventoryImportPath = '/api/inventory/import';
   static const apiBadRequest = 'Vui lòng kiểm tra lại dữ liệu đã nhập.';
   static const apiMissingAccessToken = 'Vui lòng đăng nhập để tiếp tục.';
   static const apiUnauthorized = 'Yêu cầu xác thực thất bại.';

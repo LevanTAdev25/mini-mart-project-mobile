@@ -1,0 +1,238 @@
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+import 'package:mini_mart_flutter/base/api/base_error_response.dart';
+import 'package:mini_mart_flutter/base/widget/base_widget.dart';
+import 'package:mini_mart_flutter/const/base_color.dart';
+import 'package:mini_mart_flutter/const/base_spacing.dart';
+import 'package:mini_mart_flutter/const/product_strings.dart';
+import 'package:mini_mart_flutter/const/string_value.dart';
+import 'package:mini_mart_flutter/core/routes/app_pages.dart';
+import 'package:mini_mart_flutter/features/dashboard/model/dashboard_access.dart';
+import 'package:mini_mart_flutter/features/dashboard/view/dashboard.dart';
+import 'package:mini_mart_flutter/features/product/controller/product_controller.dart';
+import 'package:mini_mart_flutter/features/product/model/product.dart';
+import 'package:mini_mart_flutter/features/product/model/product_input.dart';
+import 'package:mini_mart_flutter/features/product/view/create_product_page.dart';
+import 'package:mini_mart_flutter/features/product/view/product_detail_page.dart';
+import 'package:mini_mart_flutter/features/product/view/product_scanner_page.dart';
+import 'package:mini_mart_flutter/features/product/view/product_widgets.dart';
+
+class CatalogPage extends BaseGetWidget<ProductController> {
+  const CatalogPage({super.key});
+
+  @override
+  Widget buildWidgets() => Builder(
+    builder: (context) => ProductLayout(
+      title: StringValue.dashboardCatalog,
+      footer: DashboardNavigation(
+        tabs: controller.access.tabs,
+        selected: DashboardDestination.catalog,
+        onSelected: (destination) => _navigate(context, destination),
+      ),
+      body: buildLoadingOverlay(() => _content(context)),
+    ),
+  );
+
+  Widget _content(BuildContext context) {
+    final loading = controller.isShowLoading.value;
+    final failure = controller.loadError.value;
+    final matches = controller.visibleProducts;
+    return ListView(
+      padding: BaseSpacing.employeeAccountBody,
+      children: [
+        const ProductHeading(
+          eyebrow: ProductStrings.catalogEyebrow,
+          title: ProductStrings.catalogTitle,
+          subtitle: ProductStrings.catalogHint,
+        ),
+        const SizedBox(height: BaseSpacing.space12),
+        _search(context, enabled: !loading),
+        const SizedBox(height: BaseSpacing.space12),
+        if (loading)
+          Center(child: BaseWidget.buildLoading())
+        else if (failure != null)
+          _loadFailure(failure)
+        else
+          ..._results(context, matches),
+      ],
+    );
+  }
+
+  Widget _search(BuildContext context, {required bool enabled}) => TextField(
+    onChanged: (value) => controller.query.value = value,
+    decoration: InputDecoration(
+      hintText: ProductStrings.searchHint,
+      prefixIcon: const Icon(Icons.search),
+      suffixIcon: IconButton(
+        tooltip: ProductStrings.scan,
+        onPressed: enabled ? () => _scan(context) : null,
+        icon: const Icon(Icons.qr_code_scanner, color: BaseColor.primary),
+      ),
+    ),
+  );
+
+  List<Widget> _results(BuildContext context, List<Product> matches) => [
+    ProductSection(
+      title: ProductStrings.products,
+      trailing: '${matches.length} ${ProductStrings.productCount}',
+    ),
+    const SizedBox(height: BaseSpacing.space8),
+    if (matches.isEmpty)
+      ProductPanel(
+        child: Text(
+          controller.products.isEmpty
+              ? ProductStrings.empty
+              : ProductStrings.noResults,
+        ),
+      ),
+    for (final product in matches)
+      _productTile(product, () => _detail(context, product)),
+    if (controller.canManage) ...[
+      const SizedBox(height: BaseSpacing.space8),
+      FilledButton.tonalIcon(
+        style: FilledButton.styleFrom(
+          backgroundColor: BaseColor.lavender,
+          foregroundColor: BaseColor.primary,
+        ),
+        onPressed: () => _create(context),
+        icon: const Icon(Icons.add),
+        label: const Text(ProductStrings.add),
+      ),
+    ],
+    Align(
+      alignment: Alignment.centerRight,
+      child: IconButton(
+        tooltip: StringValue.dashboardRetry,
+        icon: const Icon(Icons.refresh),
+        onPressed: controller.load,
+      ),
+    ),
+  ];
+
+  Widget _loadFailure(String failure) => ProductPanel(
+    child: Column(
+      children: [
+        Text(failure),
+        TextButton(
+          onPressed: controller.load,
+          child: const Text(ProductStrings.retry),
+        ),
+      ],
+    ),
+  );
+
+  Widget _productTile(Product product, VoidCallback onTap) {
+    final unit =
+        product.units.firstWhereOrNull((unit) => unit.rate == 1) ??
+        product.units.firstOrNull;
+    final price = unit == null
+        ? ProductStrings.emptyValue
+        : '${ProductInput.displayMoney(unit.price)} ${ProductStrings.currency}';
+    return Card(
+      color: BaseColor.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(BaseSpacing.space14),
+        side: const BorderSide(color: BaseColor.outline),
+      ),
+      margin: const EdgeInsets.only(bottom: BaseSpacing.space8),
+      child: ListTile(
+        leading: const CircleAvatar(
+          backgroundColor: BaseColor.lavender,
+          foregroundColor: BaseColor.primary,
+          child: Icon(Icons.inventory_2_outlined),
+        ),
+        title: Text(
+          product.name,
+          style: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+        subtitle: Text(
+          '${product.sku} · ${product.units.length} ${ProductStrings.unitCount}',
+        ),
+        trailing: Text(
+          price,
+          style: const TextStyle(
+            color: BaseColor.primary,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        onTap: onTap,
+      ),
+    );
+  }
+
+  Future<void> _create(BuildContext context) async {
+    if (!controller.hasSession) return;
+    final created = await Navigator.of(context).push<Product>(
+      MaterialPageRoute(
+        builder: (_) => CreateProductPage(products: controller),
+      ),
+    );
+    if (!context.mounted || created == null) return;
+    showProductMessage(context, ProductStrings.saved);
+  }
+
+  Future<void> _detail(BuildContext context, Product product) async {
+    if (!controller.hasSession) return;
+    final deactivated = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) =>
+            ProductDetailPage(products: controller, product: product),
+      ),
+    );
+    if (!context.mounted || deactivated != true) return;
+    showProductMessage(context, ProductStrings.deactivated);
+  }
+
+  Future<void> _scan(BuildContext context) async {
+    final products = controller;
+    if (!products.hasSession) return;
+    if (!ProductScannerPage.supported) {
+      showProductMessage(context, ProductStrings.scanError);
+      return;
+    }
+    FocusScope.of(context).unfocus();
+    final code = await Navigator.of(context).push<String>(
+      MaterialPageRoute(builder: (_) => const ProductScannerPage()),
+    );
+    if (!context.mounted || code == null || !products.hasSession) return;
+    await _lookup(context, products, code);
+  }
+
+  Future<void> _lookup(
+    BuildContext context,
+    ProductController products,
+    String code,
+  ) async {
+    products.isLoadingOverlay.value = true;
+    Product? match;
+    try {
+      match = await products.lookup(code);
+    } catch (error) {
+      if (context.mounted) {
+        final message = error is BaseErrorResponse && error.statusCode == 404
+            ? ProductStrings.lookupError
+            : ProductController.messageFor(error, ProductStrings.loadError);
+        showProductMessage(context, message);
+      }
+    } finally {
+      if (!products.isClosed) products.isLoadingOverlay.value = false;
+    }
+    if (context.mounted && match != null) await _detail(context, match);
+  }
+
+  void _navigate(BuildContext context, DashboardDestination destination) {
+    if (!controller.hasSession || controller.isLoadingOverlay.value) return;
+    switch (destination) {
+      case DashboardDestination.catalog:
+        return;
+      case DashboardDestination.overview:
+        Navigator.of(context).maybePop();
+      case DashboardDestination.shifts:
+        Get.toNamed<void>(AppPages.shifts);
+      case DashboardDestination.sales:
+        Get.toNamed<void>(AppPages.sales);
+      default:
+        showProductMessage(context, StringValue.dashboardUnavailable);
+    }
+  }
+}

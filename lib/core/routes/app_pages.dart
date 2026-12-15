@@ -8,4 +8,7 @@ abstract class AppPages {
   static const shifts = StringValue.shiftsRoute;
   static const shiftHistory = StringValue.shiftHistoryRoute;
   static const shiftApproval = StringValue.shiftApprovalRoute;
+  static const catalog = StringValue.catalogRoute;
+  static const sales = StringValue.salesRoute;
+  static const inventoryImport = StringValue.inventoryImportRoute;
 }
