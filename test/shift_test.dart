@@ -22,7 +22,7 @@ const _current = {
   'openingCash': 100000,
   'openedAt': '2026-12-08T02:00:00.000Z',
 };
-const _closeBalanced = {'expected': 120000, 'actual': 120000, 'variance': 0};
+const _closeBalanced = {'expected': 155000, 'actual': 155000, 'variance': 0};
 const _closeShort = {'expected': 120000, 'actual': 115000, 'variance': -5000};
 const _pending = {
   'shiftId': 7,
@@ -78,6 +78,7 @@ Future<void> _testBalanced(WidgetTester tester) async {
       (200, null),
       (200, null),
       (200, _current),
+      (200, {..._current, 'expectedCash': 155000}),
       (200, null),
     ],
     StringValue.apiOpenShiftPath: [
@@ -93,11 +94,20 @@ Future<void> _testBalanced(WidgetTester tester) async {
   expect(api.lastBody(StringValue.apiOpenShiftPath), {'openingCash': 200000});
   expect(find.text(StringValue.shiftActiveTitle), findsOneWidget);
   expect(find.textContaining('09:00 · 08/12/2026'), findsOneWidget);
-  await _startClosing(tester, '120.000');
+  await _tap(tester, find.text(StringValue.shiftClosingTitle));
+  expect(
+    find.textContaining('${StringValue.shiftOpeningCash}: 100.000 ₫'),
+    findsOneWidget,
+  );
+  expect(find.text(StringValue.shiftExpectedCash), findsOneWidget);
+  expect(find.text('155.000 ₫'), findsOneWidget);
+  final cashField = find.byType(EditableText).first;
+  expect(tester.widget<EditableText>(cashField).controller.text, isEmpty);
+  await tester.enterText(cashField, '155.000');
   await _tap(tester, _button(StringValue.shiftConfirmClose));
   expect(api.lastBody(StringValue.apiCloseShiftPath), {
     'shiftId': 1,
-    'actualCash': 120000,
+    'actualCash': 155000,
   });
   expect(find.text(StringValue.shiftBalanced), findsOneWidget);
   await _tap(tester, _button(StringValue.shiftBackToDashboard));
@@ -149,7 +159,11 @@ Future<void> _testOpenConflict(WidgetTester tester) async {
 
 Future<void> _testVariance(WidgetTester tester) async {
   final api = await _dashboard(tester, 'CASHIER', {
-    StringValue.apiCurrentShiftPath: [(200, _current), (200, _current)],
+    StringValue.apiCurrentShiftPath: [
+      (200, _current),
+      (200, _current),
+      (200, _current),
+    ],
     StringValue.apiCloseShiftPath: [
       (400, {'message': StringValue.shiftNoteRequired}),
       (200, _closeShort),
@@ -157,6 +171,7 @@ Future<void> _testVariance(WidgetTester tester) async {
   });
   await _tap(tester, find.text(StringValue.dashboardShifts).last);
   await _startClosing(tester, '115.000');
+  expect(find.text(StringValue.shiftExpectedCash), findsNothing);
   await _tap(tester, _button(StringValue.shiftConfirmClose));
   expect(find.text(StringValue.shiftNoteRequired), findsOneWidget);
   final fields = find.byType(EditableText);
@@ -271,10 +286,16 @@ Future<void> _testHistory(WidgetTester tester) async {
   await _tap(tester, find.text(StringValue.shiftHistoryTitle));
   expect(api.historyQueries.single, {'page': '1'});
   expect(find.text('Ca #01'), findsOneWidget);
+  await _tap(tester, find.text('Ca #01'));
+  expect(find.text('Mở ca lúc 09:00 · 08/12/2026'), findsOneWidget);
+  expect(find.textContaining(StringValue.shiftClosedAt), findsNothing);
+  await _tap(tester, find.text('Ca #01'));
   await _tap(tester, _button(StringValue.shiftHistoryLoadMore));
   expect(api.historyQueries.last, {'page': '2'});
   expect(find.text('Ca #01'), findsOneWidget);
   await _tap(tester, find.text('Ca #07'));
+  expect(find.text('Mở ca lúc 09:00 · 07/12/2026'), findsOneWidget);
+  expect(find.text('Đóng ca lúc 17:00 · 08/12/2026'), findsOneWidget);
   expect(find.text('−5.000 ₫'), findsOneWidget);
   expect(find.text(_pending['note']! as String), findsOneWidget);
   await _tap(

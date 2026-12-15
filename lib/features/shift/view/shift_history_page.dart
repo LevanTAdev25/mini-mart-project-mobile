@@ -134,10 +134,10 @@ class ShiftHistoryPage extends BaseGetWidget<ShiftHistoryController> {
 
   List<Widget> _entryDetails(BuildContext context, ShiftHistoryEntry entry) {
     return [
-      if (entry.closedAt case final closedAt?) ...[
+      Text('${StringValue.shiftOpenedAt} ${shiftTime(entry.openedAt)}'),
+      if (entry.closedAt case final closedAt?)
         Text('${StringValue.shiftClosedAt} ${shiftTime(closedAt)}'),
-        const SizedBox(height: BaseSpacing.space8),
-      ],
+      const SizedBox(height: BaseSpacing.space8),
       shiftCashRow(context, StringValue.shiftOpeningCash, entry.openingCash),
       for (final (label, amount) in [
         (StringValue.shiftExpectedCash, entry.expected),

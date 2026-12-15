@@ -282,6 +282,14 @@ class ShiftPage extends BaseGetWidget<ShiftController> {
         '${StringValue.shiftOpeningCash}: ${shiftMoney(shift.openingCash)}',
         icon: Icons.schedule_rounded,
       ),
+      if (controller.closingExpectedCash case final expectedCash?)
+        shiftCard(
+          child: shiftCashRow(
+            context,
+            StringValue.shiftExpectedCash,
+            expectedCash,
+          ),
+        ),
       BaseTextFormField(
         label: StringValue.shiftActualCash,
         hintText: StringValue.shiftActualCashHint,

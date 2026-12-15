@@ -139,6 +139,7 @@ abstract final class StringValue {
   static const shiftApprovalTitle = 'Duyệt ca';
   static const shiftReview = 'Kiểm tra ca';
   static const shiftApprovalNote = 'Giải trình của thu ngân';
+  static const shiftOpenedAt = 'Mở ca lúc';
   static const shiftClosedAt = 'Đóng ca lúc';
   static const shiftApprovalConfirm = 'Xác nhận duyệt';
   static const shiftApprove = 'Duyệt và đóng ca';

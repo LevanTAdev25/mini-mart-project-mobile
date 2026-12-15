@@ -1,7 +1,12 @@
 import 'package:mini_mart_flutter/features/shift/model/shift_cash.dart';
 
 final class OpenShift {
-  const OpenShift({required this.id, required this.openingCash, this.openedAt});
+  const OpenShift({
+    required this.id,
+    required this.openingCash,
+    this.openedAt,
+    this.expectedCash,
+  });
 
   factory OpenShift.fromJson(Object? data) {
     if (data case {
@@ -9,10 +14,14 @@ final class OpenShift {
       'openingCash': final Object cash,
       'openedAt': final String openedAt,
     }) {
+      final expectedCash = data['expectedCash'];
       return OpenShift(
         id: id,
         openingCash: ShiftCash.fromJson(cash),
         openedAt: DateTime.parse(openedAt),
+        expectedCash: expectedCash == null
+            ? null
+            : ShiftCash.fromJson(expectedCash),
       );
     }
     throw const FormatException();
@@ -21,6 +30,7 @@ final class OpenShift {
   final int id;
   final int openingCash;
   final DateTime? openedAt;
+  final int? expectedCash;
 }
 
 final class ShiftReconciliation {

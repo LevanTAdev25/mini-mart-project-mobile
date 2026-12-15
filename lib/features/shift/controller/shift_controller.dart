@@ -45,6 +45,7 @@ class ShiftController extends BaseGetxController {
   final openingSelection = RxnInt(ShiftCash.defaultOpening);
 
   OpenShift? current;
+  int? closingExpectedCash;
   ShiftReconciliation? result;
   String submittedNote = StringValue.empty;
   List<PendingShift>? pending;
@@ -136,9 +137,23 @@ class ShiftController extends BaseGetxController {
     }
   }
 
-  void beginClosing() {
-    error.value = null;
+  Future<void> beginClosing() async {
+    final shift = current;
+    if (busy || shift == null || screen.value != ShiftScreen.active) return;
+    closingExpectedCash = null;
     screen.value = ShiftScreen.closing;
+    await _submit(StringValue.dashboardShiftError, () async {
+      final latest = await _repository.current();
+      if (isClosed) return;
+      if (latest == null || latest.id != shift.id) {
+        actualCash.clear();
+        note.clear();
+        _showCurrent(latest);
+        return;
+      }
+      current = latest;
+      closingExpectedCash = latest.expectedCash;
+    });
   }
 
   Future<void> close() async {
