@@ -26,6 +26,7 @@ abstract final class SalesStrings {
   static const intoCart = 'vào giỏ';
   static const addOne = 'Thêm 1';
   static const scan = 'Quét mã vạch';
+  static const addedToCart = 'Đã thêm vào giỏ';
   static const cameraUnavailable = 'Camera không khả dụng. Hãy nhập mã vạch.';
   static const plus = 'Thêm một đơn vị';
   static const minus = 'Bớt một đơn vị';

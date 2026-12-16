@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart' hide Response;
@@ -45,6 +46,10 @@ void main() {
   testWidgets(
     'Barcode lookup shows a missing code and adds the matched unit',
     _testLookup,
+  );
+  testWidgets(
+    'Scanning adds the matched unit immediately and updates the cart',
+    _testScanToCart,
   );
 
   test(
@@ -183,6 +188,40 @@ Future<void> _testLookup(WidgetTester tester) async {
   await tester.tap(find.textContaining('Giỏ hàng · 1'));
   await tester.pumpAndSettle();
   expect(find.text(SalesStrings.payment), findsOneWidget);
+}
+
+Future<void> _testScanToCart(WidgetTester tester) async {
+  final api = _SalesApi();
+  await tester.runAsync(() => api.repository.pending(1));
+  final sales = Get.put(api.controller());
+  addTearDown(() => Get.reset());
+  await tester.pumpWidget(const MaterialApp(home: SalesPage()));
+  await tester.pumpAndSettle();
+
+  await _returnScannedCode(tester, '8931234567890');
+  expect(sales.cart[3]?.quantity, 1);
+  expect(find.textContaining(SalesStrings.addedToCart), findsOneWidget);
+
+  await _returnScannedCode(tester, '8931234567890');
+  expect(sales.cart[3]?.quantity, 2);
+  expect(sales.cart[4], isNull);
+
+  await tester.tap(find.textContaining('${SalesStrings.cart} · 2'));
+  await tester.pumpAndSettle();
+  expect(find.text(SalesStrings.payment), findsOneWidget);
+}
+
+Future<void> _returnScannedCode(WidgetTester tester, String code) async {
+  debugDefaultTargetPlatformOverride = TargetPlatform.android;
+  try {
+    await tester.tap(find.widgetWithText(FilledButton, SalesStrings.scan));
+    await tester.pump();
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    navigator.pop(code);
+    await tester.pumpAndSettle();
+  } finally {
+    debugDefaultTargetPlatformOverride = null;
+  }
 }
 
 Future<void> _addScannedUnits(SalesController sales) async {

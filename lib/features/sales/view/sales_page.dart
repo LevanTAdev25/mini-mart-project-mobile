@@ -111,6 +111,11 @@ class _SalesPageState extends State<SalesPage> {
         title: SalesStrings.addTitle,
         subtitle: SalesStrings.addHint,
       ),
+      BasePrimaryButton(
+        label: SalesStrings.scan,
+        trailingIcon: Icons.qr_code_scanner,
+        onPressed: () => _openLookup(scanOnOpen: true),
+      ),
       TextField(
         controller: _search,
         onChanged: (query) => _sales.query.value = query,
@@ -211,14 +216,22 @@ class _SalesPageState extends State<SalesPage> {
     if (mounted) await _sales.load();
   }
 
-  Future<void> _openLookup() async {
+  Future<void> _openLookup({bool scanOnOpen = false}) async {
     if (!_sales.canAct) return;
     final product = await Navigator.of(context).push<Product>(
-      MaterialPageRoute(builder: (_) => SaleLookupPage(sales: _sales)),
+      MaterialPageRoute(
+        builder: (_) => SaleLookupPage(sales: _sales, scanOnOpen: scanOnOpen),
+      ),
     );
     if (!mounted || product == null) return;
     final unit = product.units.single;
     setState(() => _selection[product.id] = unit.id);
+    final quantity = _sales.cart[unit.id]?.quantity;
+    if (quantity == null) return;
+    showProductMessage(
+      context,
+      '${SalesStrings.addedToCart}: ${product.name} · $quantity ${unit.name}',
+    );
   }
 
   Future<void> _openCheckout() async {
