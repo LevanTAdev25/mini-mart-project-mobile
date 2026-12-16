@@ -236,6 +236,11 @@ class DashboardPage extends GetView<DashboardController> {
       _openShifts();
       return;
     }
+    if (destination == DashboardDestination.reports &&
+        controller.access == DashboardAccess.admin) {
+      Get.toNamed<void>(AppPages.salesReport);
+      return;
+    }
     if (destination == DashboardDestination.accounts &&
         controller.access == DashboardAccess.admin) {
       Get.toNamed<void>(AppPages.employeeAccount);

@@ -12,6 +12,7 @@ abstract final class StringValue {
   static const salesRoute = '/sales';
   static const invoicesRoute = '/invoices';
   static const invoiceDetailRoute = '/invoice-detail';
+  static const salesReportRoute = '/sales-report';
   static const inventoryImportRoute = '/inventory-import';
 
   static const splashTitle = 'Mini mart';
@@ -220,6 +221,7 @@ abstract final class StringValue {
   static const apiProductsPath = '/api/products';
   static const apiCheckoutPath = '/api/pos/checkout';
   static const apiOrdersPath = '/api/orders';
+  static const apiSalesReportPath = '/api/reports/sales';
   static const idempotencyHeader = 'Idempotency-Key';
   static const pendingSalesBox = 'pending_sales';
   static const apiProductBarcodePath = '$apiProductsPath/barcode';

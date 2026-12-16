@@ -15,6 +15,8 @@ import 'package:mini_mart_flutter/features/product/view/catalog_page.dart';
 import 'package:mini_mart_flutter/features/product/view/inventory_import_page.dart';
 import 'package:mini_mart_flutter/features/sales/binding/sales_binding.dart';
 import 'package:mini_mart_flutter/features/sales/view/sales_page.dart';
+import 'package:mini_mart_flutter/features/sales_report/binding/sales_report_binding.dart';
+import 'package:mini_mart_flutter/features/sales_report/view/sales_report_page.dart';
 import 'package:mini_mart_flutter/features/shift/binding/shift_binding.dart';
 import 'package:mini_mart_flutter/features/shift/view/shift_history_page.dart';
 import 'package:mini_mart_flutter/features/shift/view/shift_page.dart';
@@ -63,6 +65,12 @@ class AppRoutes {
       page: () => const InvoiceDetailPage(),
       binding: InvoiceBinding(detail: true),
       middlewares: [InvoiceMiddleware()],
+    ),
+    GetPage(
+      name: AppPages.salesReport,
+      page: () => const SalesReportPage(),
+      binding: SalesReportBinding(),
+      middlewares: [EmployeeAccountMiddleware()],
     ),
     GetPage(
       name: AppPages.sales,

@@ -12,6 +12,7 @@ import 'package:mini_mart_flutter/base/appbar/base_app_bar.dart';
 import 'package:mini_mart_flutter/base/dialog/base_dialog.dart';
 import 'package:mini_mart_flutter/base/widget/base_widget.dart';
 import 'package:mini_mart_flutter/const/product_strings.dart';
+import 'package:mini_mart_flutter/const/sales_report_strings.dart';
 import 'package:mini_mart_flutter/const/string_value.dart';
 import 'package:mini_mart_flutter/core/routes/app_pages.dart';
 import 'package:mini_mart_flutter/core/routes/app_routes.dart';
@@ -41,6 +42,18 @@ void main() {
     'Manager can filter inactive products and return to sales',
     _testInactive,
   );
+  testWidgets('Admin filters sales by shift without dates', _testReport);
+  testWidgets(
+    'Admin retries report and discards unsubmitted filters',
+    _retryReport,
+  );
+  testWidgets('Cashier cannot request sales reports', (tester) async {
+    final adapter = await _openDashboard(tester, 'CASHIER');
+    Get.toNamed<void>(AppPages.salesReport);
+    await tester.pumpAndSettle();
+    expect(find.byType(DashboardPage), findsOneWidget);
+    expect(adapter.reports, isEmpty);
+  });
   testWidgets(
     'Cashier can search products but cannot import',
     _testProductReadOnly,
@@ -227,6 +240,53 @@ Future<void> _testInactive(WidgetTester tester) async {
   await tester.pumpAndSettle();
   expect(find.text('Nước suối 500 ml'), findsOneWidget);
   expect(find.text('Nước cam'), findsNothing);
+}
+
+Future<void> _retryReport(WidgetTester tester) async {
+  final adapter = await _openDashboard(tester, 'ADMIN');
+  adapter.failReport = true;
+  await tester.tap(find.text(StringValue.dashboardReports).last);
+  await tester.pumpAndSettle();
+  expect(find.text(StringValue.apiServerError), findsOneWidget);
+  adapter.failReport = false;
+  await tester.tap(find.text(StringValue.dashboardRetry));
+  await tester.pumpAndSettle();
+  expect(find.text('55.000 ₫'), findsOneWidget);
+  await tester.tap(find.text(ReportStrings.filters));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(ReportStrings.month));
+  await tester.pageBack();
+  await tester.pumpAndSettle();
+  expect(adapter.reports, hasLength(2));
+  expect(find.text(ReportStrings.results(ReportStrings.day)), findsOneWidget);
+}
+
+Future<void> _testReport(WidgetTester tester) async {
+  final adapter = await _openDashboard(tester, 'ADMIN');
+  final action = find.text(StringValue.dashboardViewReport);
+  await tester.ensureVisible(action);
+  await tester.tap(action);
+  await tester.pumpAndSettle();
+  expect(adapter.reports.single['groupBy'], 'day');
+  expect(find.text('55.000 ₫'), findsOneWidget);
+  await tester.drag(find.byType(ListView), const Offset(0, -450));
+  await tester.pumpAndSettle();
+  expect(find.text(ReportStrings.missing(1)), findsOneWidget);
+  await tester.tap(find.text(ReportStrings.change));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(ReportStrings.shift));
+  await tester.tap(find.byIcon(Icons.close).first);
+  await tester.pump();
+  await tester.tap(find.text(ReportStrings.apply));
+  await tester.pump();
+  expect(find.text(ReportStrings.invalidDates), findsOneWidget);
+  await tester.tap(find.byIcon(Icons.close));
+  await tester.enterText(find.byType(TextFormField), '01');
+  await tester.tap(find.text(ReportStrings.apply));
+  await tester.pumpAndSettle();
+  expect(adapter.reports.last, {'groupBy': 'shift', 'shiftId': '1'});
+  expect(find.text(ReportStrings.empty), findsOneWidget);
+  expect(find.text('55.000 ₫'), findsNothing);
 }
 
 Future<void> _testProductReadOnly(WidgetTester tester) async {
@@ -808,6 +868,8 @@ class _LoginAdapter implements HttpClientAdapter {
 
   final List<(int, String)> shiftResponses;
   final employeeRequests = <Object?>[];
+  final reports = <Map<String, String>>[];
+  bool failReport = false;
   final productWrites = <RequestOptions>[];
   int inactiveRequests = 0;
   bool failRestore = false;
@@ -824,6 +886,19 @@ class _LoginAdapter implements HttpClientAdapter {
     final productResponse = _productResponse(options);
     if (options.uri.path.startsWith(StringValue.apiOrdersPath)) {
       return _invoices(options);
+    }
+    if (options.uri.path == StringValue.apiSalesReportPath) {
+      expect(options.method, 'GET');
+      expect(options.headers['Authorization'], 'Bearer $_testAccessToken');
+      reports.add(options.uri.queryParameters);
+      if (failReport) return _jsonResponse(500, '{}');
+      if (options.uri.queryParameters['groupBy'] == 'shift') {
+        return _jsonResponse(200, '{"groupBy":"shift","rows":[]}');
+      }
+      return _jsonResponse(200, '''{"groupBy":"day","rows":[
+        {"bucket":"2026-12-09","orderCount":2,"revenue":"30000.00","cogs":"20000","grossProfit":"10000","ordersWithoutCost":0},
+        {"bucket":"2026-12-08","orderCount":1,"revenue":"25000","cogs":null,"grossProfit":null,"ordersWithoutCost":1}
+      ]}''');
     }
     if (productResponse != null) return productResponse;
     if (options.uri.path == StringValue.apiCurrentShiftPath) {

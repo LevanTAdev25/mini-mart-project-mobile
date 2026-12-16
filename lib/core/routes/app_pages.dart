@@ -12,5 +12,6 @@ abstract class AppPages {
   static const sales = StringValue.salesRoute;
   static const invoices = StringValue.invoicesRoute;
   static const invoiceDetail = StringValue.invoiceDetailRoute;
+  static const salesReport = StringValue.salesReportRoute;
   static const inventoryImport = StringValue.inventoryImportRoute;
 }

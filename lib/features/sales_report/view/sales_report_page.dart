@@ -1,0 +1,285 @@
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+import 'package:mini_mart_flutter/base/appbar/base_app_bar.dart';
+import 'package:mini_mart_flutter/base/button/base_primary_button.dart';
+import 'package:mini_mart_flutter/base/form/base_text_form_field.dart';
+import 'package:mini_mart_flutter/base/widget/base_widget.dart';
+import 'package:mini_mart_flutter/const/base_color.dart';
+import 'package:mini_mart_flutter/const/base_size.dart';
+import 'package:mini_mart_flutter/const/base_spacing.dart';
+import 'package:mini_mart_flutter/const/sales_report_strings.dart';
+import 'package:mini_mart_flutter/const/string_value.dart';
+import '../controller/sales_report_controller.dart';
+import '../model/sales_report.dart';
+
+part 'sales_report_filter_page.dart';
+
+const _bold = TextStyle(fontWeight: FontWeight.w800, color: BaseColor.ink);
+const _muted = TextStyle(fontSize: 13, color: BaseColor.muted);
+const _badge = TextStyle(
+  fontSize: 10,
+  fontWeight: FontWeight.w800,
+  color: BaseColor.primary,
+);
+const _gap = SizedBox(height: BaseSpacing.space12);
+
+abstract class _ReportPage extends BaseGetWidget<SalesReportController> {
+  const _ReportPage({super.key});
+
+  Widget layout(String title, Widget body, Widget button) {
+    return BaseWidget(
+      backgroundColor: BaseColor.canvas,
+      appBar: BaseAppBar(
+        title: title,
+        showAccountMenu: false,
+        showLogo: false,
+        centerTitle: false,
+        backgroundColor: BaseColor.canvas,
+        foregroundColor: BaseColor.ink,
+        leading: Padding(
+          padding: const EdgeInsets.only(left: BaseSpacing.space12),
+          child: Center(
+            child: BackButton(
+              style: IconButton.styleFrom(
+                backgroundColor: BaseColor.paleLavender,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(BaseSize.radius13),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+      body: _constrain(body),
+      footer: ColoredBox(
+        color: BaseColor.surface,
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: BaseSpacing.employeeAccountFooter,
+            child: _constrain(button),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _constrain(Widget child) => Center(
+    heightFactor: 1,
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: BaseSize.contentMaxWidth),
+      child: child,
+    ),
+  );
+
+  Widget header(String badge, String title, String description) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    spacing: BaseSpacing.space4,
+    children: [
+      Text(badge, style: _badge),
+      Text(
+        title,
+        style: _bold.copyWith(
+          fontSize: BaseSize.loginTitleFont,
+          height: BaseSize.loginTitleLineHeight,
+          letterSpacing: BaseSize.loginTitleLetterSpacing,
+        ),
+      ),
+      Text(description, style: _muted),
+    ],
+  );
+}
+
+class SalesReportPage extends _ReportPage {
+  const SalesReportPage({super.key});
+
+  @override
+  Widget buildWidgets() => layout(
+    StringValue.dashboardReportCard,
+    Obx(_body),
+    Obx(
+      () => BasePrimaryButton(
+        label: ReportStrings.change,
+        onPressed: controller.isShowLoading.value ? null : _openFilters,
+      ),
+    ),
+  );
+
+  void _openFilters() {
+    controller.edit();
+    Get.to<void>(() => const _ReportFilterPage());
+  }
+
+  Widget _body() {
+    final report = controller.report.value;
+    final count = report?.rows.length ?? 0;
+    return ListView.builder(
+      padding: BaseSpacing.dashboardBody,
+      itemCount: count + 1,
+      itemBuilder: (context, index) {
+        if (index == 0) return Obx(() => _overview(report));
+        return Padding(
+          padding: const EdgeInsets.only(top: BaseSpacing.space8),
+          child: _row(report!.rows[index - 1]),
+        );
+      },
+    );
+  }
+
+  Widget _overview(SalesReport? report) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      header(
+        StringValue.employeeAccountEyebrow,
+        ReportStrings.title,
+        ReportStrings.description,
+      ),
+      _gap,
+      _filter(),
+      _gap,
+      if (controller.isShowLoading.value)
+        Center(child: BaseWidget.buildLoading())
+      else if (controller.error.value case final String error)
+        _card([
+          Text(error),
+          TextButton(
+            onPressed: controller.load,
+            child: const Text(StringValue.dashboardRetry),
+          ),
+        ])
+      else if (report == null || report.rows.isEmpty)
+        _empty()
+      else ...[
+        _summary(report),
+        _gap,
+        Text(
+          ReportStrings.results(controller.filter.value.group.label),
+          style: _bold.copyWith(fontSize: 16),
+        ),
+      ],
+    ],
+  );
+
+  Widget _filter() => Material(
+    color: BaseColor.surface,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(BaseSize.radius12),
+      side: const BorderSide(color: BaseColor.outline),
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(
+      onTap: controller.isShowLoading.value ? null : _openFilters,
+      child: Padding(
+        padding: const EdgeInsets.all(BaseSpacing.space12),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(ReportStrings.filters, style: _bold),
+                  Text(controller.filter.value.summary, style: _muted),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right, color: BaseColor.primary),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  Widget _summary(SalesReport report) => Container(
+    padding: const EdgeInsets.all(BaseSpacing.space16),
+    decoration: BoxDecoration(
+      color: BaseColor.deepPurple,
+      borderRadius: BorderRadius.circular(BaseSize.radius18),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: BaseSpacing.space4,
+      children: [
+        Text(
+          ReportStrings.total,
+          style: _badge.copyWith(color: BaseColor.white),
+        ),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            reportMoney(report.revenue),
+            style: _bold.copyWith(color: BaseColor.white, fontSize: 32),
+          ),
+        ),
+        Text(
+          ReportStrings.completed(report.orders),
+          style: _muted.copyWith(color: BaseColor.lavender),
+        ),
+      ],
+    ),
+  );
+
+  Widget _empty() => _card([
+    Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: BaseSpacing.space8,
+        vertical: BaseSpacing.space4,
+      ),
+      decoration: BoxDecoration(
+        color: BaseColor.lavender,
+        borderRadius: BorderRadius.circular(BaseSize.radius12),
+      ),
+      child: Text(ReportStrings.completed(0).toUpperCase(), style: _badge),
+    ),
+    Text(ReportStrings.empty, style: _bold.copyWith(fontSize: 18)),
+    const Text(ReportStrings.suggestion, style: _muted),
+  ]);
+
+  Widget _card(List<Widget> children) => Container(
+    padding: const EdgeInsets.symmetric(
+      horizontal: BaseSpacing.space14,
+      vertical: BaseSpacing.space10,
+    ),
+    decoration: BoxDecoration(
+      color: BaseColor.surface,
+      borderRadius: BorderRadius.circular(BaseSize.radius18),
+      border: Border.all(color: BaseColor.outline),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: BaseSpacing.space4,
+      children: children,
+    ),
+  );
+
+  Widget _row(ReportRow row) => _card([
+    Text(ReportStrings.row(row.bucket, row.orders), style: _bold),
+    _amount(ReportStrings.revenue, reportMoney(row.revenue)),
+    if (row.missing > 0) ...[
+      _amount(
+        '${ReportStrings.cost} / ${ReportStrings.profit}',
+        ReportStrings.unavailable,
+      ),
+      Text(
+        ReportStrings.missing(row.missing),
+        style: _badge.copyWith(color: Colors.brown.shade800, fontSize: 12),
+      ),
+    ] else ...[
+      _amount(ReportStrings.cost, reportMoney(row.cost!)),
+      _amount(ReportStrings.profit, reportMoney(row.profit!)),
+    ],
+  ]);
+
+  Widget _amount(String label, String value) => Row(
+    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    children: [
+      Flexible(child: Text(label, style: _muted)),
+      Flexible(
+        child: Text(
+          value,
+          style: _bold.copyWith(fontSize: 13),
+          textAlign: TextAlign.end,
+        ),
+      ),
+    ],
+  );
+}
