@@ -6,6 +6,9 @@ import 'package:mini_mart_flutter/features/dashboard/view/dashboard.dart';
 import 'package:mini_mart_flutter/features/employee_account/binding/employee_account_binding.dart';
 import 'package:mini_mart_flutter/features/employee_account/view/employee_account_page.dart';
 import 'package:mini_mart_flutter/features/login/binding/login_binding.dart';
+import 'package:mini_mart_flutter/features/invoice/binding/invoice_binding.dart';
+import 'package:mini_mart_flutter/features/invoice/view/invoice_detail_page.dart';
+import 'package:mini_mart_flutter/features/invoice/view/invoice_history_page.dart';
 import 'package:mini_mart_flutter/features/login/view/login_page.dart';
 import 'package:mini_mart_flutter/features/product/binding/product_binding.dart';
 import 'package:mini_mart_flutter/features/product/view/catalog_page.dart';
@@ -48,6 +51,18 @@ class AppRoutes {
       page: () => const CatalogPage(),
       binding: ProductBinding(),
       middlewares: [SessionMiddleware()],
+    ),
+    GetPage(
+      name: AppPages.invoices,
+      page: () => const InvoiceHistoryPage(),
+      binding: InvoiceBinding(),
+      middlewares: [InvoiceMiddleware()],
+    ),
+    GetPage(
+      name: AppPages.invoiceDetail,
+      page: () => const InvoiceDetailPage(),
+      binding: InvoiceBinding(detail: true),
+      middlewares: [InvoiceMiddleware()],
     ),
     GetPage(
       name: AppPages.sales,

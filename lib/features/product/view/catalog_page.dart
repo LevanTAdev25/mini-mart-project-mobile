@@ -40,13 +40,19 @@ class CatalogPage extends BaseGetWidget<ProductController> {
     return ListView(
       padding: BaseSpacing.employeeAccountBody,
       children: [
-        const ProductHeading(
-          eyebrow: ProductStrings.catalogEyebrow,
+        ProductHeading(
+          eyebrow: controller.canManage
+              ? ProductStrings.detailEyebrow
+              : ProductStrings.catalogEyebrow,
           title: ProductStrings.catalogTitle,
           subtitle: ProductStrings.catalogHint,
         ),
         const SizedBox(height: BaseSpacing.space12),
-        _search(context, enabled: !loading),
+        if (controller.canManage) ...[
+          _statusTabs(loading),
+          const SizedBox(height: BaseSpacing.space12),
+        ],
+        _search(context, enabled: !loading && failure == null),
         const SizedBox(height: BaseSpacing.space12),
         if (loading)
           Center(child: BaseWidget.buildLoading())
@@ -57,6 +63,18 @@ class CatalogPage extends BaseGetWidget<ProductController> {
       ],
     );
   }
+
+  Widget _statusTabs(bool loading) => SegmentedButton<bool>(
+    showSelectedIcon: false,
+    segments: const [
+      ButtonSegment(value: false, label: Text(ProductStrings.selling)),
+      ButtonSegment(value: true, label: Text(ProductStrings.inactive)),
+    ],
+    selected: {controller.inactive.value},
+    onSelectionChanged: loading
+        ? null
+        : (values) => controller.selectStatus(values.single),
+  );
 
   Widget _search(BuildContext context, {required bool enabled}) => TextField(
     onChanged: (value) => controller.query.value = value,
@@ -71,23 +89,25 @@ class CatalogPage extends BaseGetWidget<ProductController> {
     ),
   );
 
+  String get _emptyMessage {
+    if (controller.products.isNotEmpty) return ProductStrings.noResults;
+    return controller.inactive.value
+        ? ProductStrings.emptyInactive
+        : ProductStrings.empty;
+  }
+
   List<Widget> _results(BuildContext context, List<Product> matches) => [
     ProductSection(
       title: ProductStrings.products,
       trailing: '${matches.length} ${ProductStrings.productCount}',
     ),
     const SizedBox(height: BaseSpacing.space8),
-    if (matches.isEmpty)
-      ProductPanel(
-        child: Text(
-          controller.products.isEmpty
-              ? ProductStrings.empty
-              : ProductStrings.noResults,
-        ),
-      ),
+    if (matches.isEmpty) ProductPanel(child: Text(_emptyMessage)),
     for (final product in matches)
-      _productTile(product, () => _detail(context, product)),
-    if (controller.canManage) ...[
+      controller.inactive.value
+          ? _inactiveTile(context, product)
+          : _productTile(product, () => _detail(context, product)),
+    if (controller.canManage && !controller.inactive.value) ...[
       const SizedBox(height: BaseSpacing.space8),
       FilledButton.tonalIcon(
         style: FilledButton.styleFrom(
@@ -108,6 +128,15 @@ class CatalogPage extends BaseGetWidget<ProductController> {
       ),
     ),
   ];
+
+  Widget _inactiveTile(BuildContext context, Product product) => ListTile(
+    title: Text(product.name),
+    subtitle: Text(product.sku),
+    trailing: TextButton(
+      onPressed: () => _restore(context, product),
+      child: const Text(ProductStrings.restore),
+    ),
+  );
 
   Widget _loadFailure(String failure) => ProductPanel(
     child: Column(
@@ -160,15 +189,37 @@ class CatalogPage extends BaseGetWidget<ProductController> {
     );
   }
 
+  Future<void> _restore(BuildContext context, Product product) async {
+    final products = controller;
+    if (!products.canManage || !products.hasSession) return;
+    if (!await confirmRestore(context, product) || !context.mounted) return;
+    products.isLoadingOverlay.value = true;
+    try {
+      await products.restore(product);
+      if (context.mounted) showProductMessage(context, ProductStrings.restored);
+    } catch (error) {
+      if (!context.mounted) return;
+      showProductMessage(
+        context,
+        ProductController.messageFor(error, ProductStrings.restoreError),
+      );
+    } finally {
+      if (!products.isClosed) products.isLoadingOverlay.value = false;
+    }
+  }
+
   Future<void> _create(BuildContext context) async {
     if (!controller.hasSession) return;
-    final created = await Navigator.of(context).push<Product>(
+    final restored = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         builder: (_) => CreateProductPage(products: controller),
       ),
     );
-    if (!context.mounted || created == null) return;
-    showProductMessage(context, ProductStrings.saved);
+    if (!context.mounted || restored == null) return;
+    showProductMessage(
+      context,
+      restored ? ProductStrings.restored : ProductStrings.saved,
+    );
   }
 
   Future<void> _detail(BuildContext context, Product product) async {
@@ -195,6 +246,15 @@ class CatalogPage extends BaseGetWidget<ProductController> {
       MaterialPageRoute(builder: (_) => const ProductScannerPage()),
     );
     if (!context.mounted || code == null || !products.hasSession) return;
+    if (products.inactive.value) {
+      final match = products.inactiveBarcode(code);
+      if (match == null) {
+        showProductMessage(context, ProductStrings.inactiveLookupError);
+        return;
+      }
+      await _restore(context, match);
+      return;
+    }
     await _lookup(context, products, code);
   }
 

@@ -8,6 +8,7 @@ import 'package:mini_mart_flutter/const/base_spacing.dart';
 import 'package:mini_mart_flutter/const/product_strings.dart';
 import 'package:mini_mart_flutter/const/string_value.dart';
 import 'package:mini_mart_flutter/features/product/controller/product_controller.dart';
+import 'package:mini_mart_flutter/features/product/model/product.dart';
 
 class ProductLayout extends StatelessWidget {
   const ProductLayout({
@@ -105,6 +106,7 @@ class ProductField extends BaseTextFormField {
     required TextEditingController super.controller,
     super.validator,
     super.keyboardType,
+    super.suffixIcon,
   }) : super(hintText: StringValue.empty);
 }
 
@@ -157,6 +159,37 @@ class ProductSection extends StatelessWidget {
         ),
     ],
   );
+}
+
+Future<bool> confirmRestore(
+  BuildContext context,
+  Product product, {
+  bool duplicate = false,
+}) async {
+  final hint = duplicate
+      ? ProductStrings.duplicateHint
+      : ProductStrings.restoreHint;
+  return await showDialog<bool>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+          scrollable: true,
+          title: Text(
+            duplicate ? ProductStrings.duplicate : ProductStrings.restore,
+          ),
+          content: Text('${product.name} · ${product.sku}\n\n$hint'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialog, false),
+              child: const Text(ProductStrings.cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialog, true),
+              child: const Text(ProductStrings.restore),
+            ),
+          ],
+        ),
+      ) ??
+      false;
 }
 
 void showProductMessage(BuildContext context, String message) {

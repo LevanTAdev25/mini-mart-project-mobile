@@ -5,11 +5,14 @@ import 'package:mini_mart_flutter/base/widget/base_widget.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
 import 'package:mini_mart_flutter/const/base_size.dart';
 import 'package:mini_mart_flutter/const/base_spacing.dart';
+import 'package:mini_mart_flutter/const/product_strings.dart';
+import 'package:mini_mart_flutter/const/invoice_strings.dart';
 import 'package:mini_mart_flutter/const/string_value.dart';
 import 'package:mini_mart_flutter/core/routes/app_pages.dart';
 import 'package:mini_mart_flutter/core/service/session_guard.dart';
 import 'package:mini_mart_flutter/features/dashboard/controller/dashboard_controller.dart';
 import 'package:mini_mart_flutter/features/dashboard/model/dashboard_access.dart';
+import 'package:mini_mart_flutter/features/product/view/product_widgets.dart';
 import 'package:mini_mart_flutter/src/string_icon.dart';
 
 class DashboardPage extends GetView<DashboardController> {
@@ -210,6 +213,10 @@ class DashboardPage extends GetView<DashboardController> {
   void _open(BuildContext context, DashboardDestination destination) {
     if (!Get.find<SessionGuard>().allowAction()) return;
     if (destination == DashboardDestination.overview) return;
+    if (destination == DashboardDestination.invoices) {
+      Get.toNamed<void>(AppPages.invoices);
+      return;
+    }
     if (destination == DashboardDestination.catalog) {
       Get.toNamed<void>(AppPages.catalog);
       return;
@@ -221,7 +228,7 @@ class DashboardPage extends GetView<DashboardController> {
     }
     if (destination == DashboardDestination.inventoryImport &&
         controller.access.canManageProducts) {
-      Get.toNamed<void>(AppPages.inventoryImport);
+      _openImport(context);
       return;
     }
     if (destination == DashboardDestination.shifts &&
@@ -246,6 +253,12 @@ class DashboardPage extends GetView<DashboardController> {
     final dashboard = controller;
     await Get.toNamed<void>(AppPages.shifts);
     if (!dashboard.isClosed) await dashboard.loadShift();
+  }
+
+  Future<void> _openImport(BuildContext context) async {
+    final batchId = await Get.toNamed(AppPages.inventoryImport);
+    if (!context.mounted || batchId is! int) return;
+    showProductMessage(context, '${ProductStrings.imported} #$batchId');
   }
 
   Future<void> _openSales() async {
@@ -570,6 +583,11 @@ extension on DashboardDestination {
       StringValue.dashboardReportsDescription,
       Icons.bar_chart_rounded,
     ),
+    DashboardDestination.invoices => (
+      InvoiceStrings.title,
+      InvoiceStrings.description,
+      Icons.receipt_long_outlined,
+    ),
     DashboardDestination.accounts => (
       StringValue.dashboardAccounts,
       StringValue.dashboardAccountsDescription,
@@ -578,6 +596,7 @@ extension on DashboardDestination {
   };
 
   Color get cardColor => switch (this) {
+    DashboardDestination.invoices ||
     DashboardDestination.catalog => BaseColor.lime,
     DashboardDestination.inventoryImport => BaseColor.peach,
     DashboardDestination.shifts ||

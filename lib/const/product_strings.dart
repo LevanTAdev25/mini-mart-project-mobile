@@ -32,6 +32,18 @@ abstract final class ProductStrings {
   static const saveDetails = 'Lưu thông tin sản phẩm';
   static const saveUnit = 'Lưu đơn vị bán';
   static const status = 'Trạng thái bán';
+  static const selling = 'Đang bán';
+  static const inactive = 'Đã ngừng bán';
+  static const emptyInactive = 'Chưa có sản phẩm ngừng bán.';
+  static const restore = 'Khôi phục';
+  static const restored = 'Đã mở bán lại sản phẩm.';
+  static const restoreError = 'Không thể khôi phục sản phẩm.';
+  static const inactiveLookupError =
+      'Không tìm thấy mã trong danh sách ngừng bán.';
+  static const duplicate = 'Sản phẩm đã tồn tại';
+  static const restoreHint = 'Mở bán lại sản phẩm này với thông tin đã lưu?';
+  static const duplicateHint =
+      'Sản phẩm này đang ngừng bán. Khôi phục sẽ giữ thông tin cũ và bỏ nội dung vừa nhập.';
   static const active = 'ĐANG BÁN';
   static const deactivate = 'Ngừng bán sản phẩm';
   static const deactivateHint =
@@ -43,8 +55,10 @@ abstract final class ProductStrings {
   static const loadError = 'Không thể tải danh mục sản phẩm.';
   static const saveError = 'Không thể lưu thay đổi.';
   static const scan = 'Quét mã vạch';
+  static const invalidBarcode =
+      'Mã không hợp lệ. Vui lòng quét mã vạch sản phẩm.';
   static const scanError =
-      'Không mở được camera. Bạn có thể nhập mã vạch trong ô tìm kiếm.';
+      'Không mở được camera. Bạn có thể nhập mã vạch thủ công.';
   static const lookupError =
       'Không tìm thấy sản phẩm đang bán với mã vạch này.';
   static const saved = 'Đã lưu sản phẩm.';

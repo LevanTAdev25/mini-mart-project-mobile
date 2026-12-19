@@ -8,6 +8,29 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 class ProductScannerPage extends StatefulWidget {
   const ProductScannerPage({super.key});
 
+  static const _formats = {
+    BarcodeFormat.ean13,
+    BarcodeFormat.ean8,
+    BarcodeFormat.upcA,
+    BarcodeFormat.upcE,
+    BarcodeFormat.code128,
+    BarcodeFormat.code39,
+    BarcodeFormat.code93,
+    BarcodeFormat.itf14,
+    BarcodeFormat.itf2of5,
+    BarcodeFormat.itf2of5WithChecksum,
+    BarcodeFormat.codabar,
+  };
+
+  static String? productCode(Iterable<Barcode> barcodes) {
+    for (final barcode in barcodes) {
+      if (!_formats.contains(barcode.format)) continue;
+      final value = barcode.rawValue?.trim();
+      if (value != null && value.isNotEmpty) return value;
+    }
+    return null;
+  }
+
   static bool get supported =>
       kIsWeb ||
       defaultTargetPlatform == TargetPlatform.android ||
@@ -19,10 +42,20 @@ class ProductScannerPage extends StatefulWidget {
 
 class _ProductScannerPageState extends State<ProductScannerPage> {
   bool _closed = false;
+  bool _warned = false;
 
   @override
   Widget build(BuildContext context) => ProductLayout(
     title: ProductStrings.scan,
+    footer: _warned
+        ? const Padding(
+            padding: BaseSpacing.employeeAccountBody,
+            child: Text(
+              ProductStrings.invalidBarcode,
+              textAlign: TextAlign.center,
+            ),
+          )
+        : null,
     body: MobileScanner(
       onDetect: _detect,
       errorBuilder: (_, _) => const Center(
@@ -38,12 +71,13 @@ class _ProductScannerPageState extends State<ProductScannerPage> {
     if (!mounted || _closed || ModalRoute.of(context)?.isCurrent != true) {
       return;
     }
-    for (final barcode in capture.barcodes) {
-      final value = barcode.rawValue?.trim();
-      if (value == null || value.isEmpty) continue;
-      _closed = true;
-      Navigator.of(context).pop(value);
+    final value = ProductScannerPage.productCode(capture.barcodes);
+    if (value == null) {
+      if (_warned || capture.barcodes.isEmpty) return;
+      setState(() => _warned = true);
       return;
     }
+    _closed = true;
+    Navigator.of(context).pop(value);
   }
 }

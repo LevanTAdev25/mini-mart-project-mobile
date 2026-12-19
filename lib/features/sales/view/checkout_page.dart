@@ -3,6 +3,8 @@ import 'package:get/get.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
 import 'package:mini_mart_flutter/const/base_spacing.dart';
 import 'package:mini_mart_flutter/const/sales_strings.dart';
+import 'package:mini_mart_flutter/const/invoice_strings.dart';
+import 'package:mini_mart_flutter/core/routes/app_pages.dart';
 import 'package:mini_mart_flutter/features/product/view/product_widgets.dart';
 import 'package:mini_mart_flutter/features/sales/controller/sales_controller.dart';
 import 'package:mini_mart_flutter/features/sales/model/sale.dart';
@@ -236,7 +238,16 @@ class _CheckoutPageState extends State<CheckoutPage> {
             trailing: saleMoney(receipt.total),
           ),
         ),
+        const SizedBox(height: BaseSpacing.space12),
+        _viewInvoice(receipt),
       ],
     ),
+  );
+
+  Widget _viewInvoice(SaleReceipt receipt) => OutlinedButton.icon(
+    onPressed: () =>
+        Get.toNamed<void>(AppPages.invoiceDetail, arguments: receipt.id),
+    icon: const Icon(Icons.receipt_long_outlined),
+    label: const Text(InvoiceStrings.view),
   );
 }

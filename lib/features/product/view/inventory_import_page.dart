@@ -194,6 +194,7 @@ class _InventoryImportPageState extends BaseProductForm<InventoryImportPage> {
   );
 
   Future<void> _pick(DateTime? date, ValueChanged<DateTime?> update) async {
+    FocusManager.instance.primaryFocus?.unfocus();
     final picked = await showDatePicker(
       context: context,
       initialDate: date,
@@ -219,20 +220,8 @@ class _InventoryImportPageState extends BaseProductForm<InventoryImportPage> {
         production: production,
         expiry: expiry,
       ),
-      _onImported,
+      (batchId) => Navigator.of(context).pop(batchId),
       fallback: ProductStrings.importingError,
     );
-  }
-
-  void _onImported(int batchId) {
-    formKey.currentState?.reset();
-    _code.clear();
-    _qty.clear();
-    _price.clear();
-    setState(() {
-      _production = null;
-      _expiry = null;
-    });
-    showProductMessage(context, '${ProductStrings.imported} #$batchId');
   }
 }

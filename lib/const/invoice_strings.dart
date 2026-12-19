@@ -1,0 +1,48 @@
+import 'package:mini_mart_flutter/const/sales_strings.dart';
+import 'package:mini_mart_flutter/features/invoice/model/invoice.dart';
+import 'package:mini_mart_flutter/features/shift/model/shift_cash.dart';
+
+abstract final class InvoiceStrings {
+  static String status(String value) =>
+      value == 'COMPLETED' ? completed : value;
+  static String quantity(InvoiceItem item) =>
+      '${item.qty} ${item.unit} × ${ShiftCash.format(item.price)} ${SalesStrings.currency}';
+  static const more = 'Tải thêm';
+  static const apply = 'Áp dụng';
+  static String staff(int id, int shiftId) =>
+      '$cashier #$id · $shift #$shiftId';
+  static const title = 'Hóa đơn';
+  static const history = 'Lịch sử hóa đơn';
+  static const description = 'Tra cứu đơn đã bán';
+  static const detail = 'Hóa đơn bán hàng';
+  static const view = 'Xem hóa đơn';
+  static const filter = 'Lọc theo ngày';
+  static const clear = 'Bỏ lọc';
+  static const empty = 'Chưa có hóa đơn trong khoảng thời gian này.';
+  static const unavailable =
+      'Không tìm thấy hóa đơn hoặc bạn không có quyền xem.';
+  static const error = 'Không tải được hóa đơn. Vui lòng thử lại.';
+  static const subtotal = 'Tạm tính';
+  static const discount = 'Giảm giá';
+  static const cashier = 'Thu ngân';
+  static const shift = 'Ca';
+  static const completed = 'Đã hoàn tất';
+  static const save = 'Lưu PDF';
+  static const saveError = 'Không lưu được PDF. Vui lòng thử lại.';
+  static const saved = 'Đã lưu hóa đơn PDF.';
+  static String method(String method) => switch (method) {
+    'CASH' => SalesStrings.cash,
+    'BANK' => SalesStrings.bank,
+    'MIXED' => SalesStrings.split,
+    _ => method,
+  };
+  static String date(DateTime d) => '${_two(d.day)}/${_two(d.month)}/${d.year}';
+  static DateTime vietnam(DateTime instant) =>
+      instant.toUtc().add(const Duration(hours: 7));
+  static String time(DateTime instant) {
+    final d = vietnam(instant);
+    return '${date(d)} · ${_two(d.hour)}:${_two(d.minute)}';
+  }
+
+  static String _two(int n) => n.toString().padLeft(2, '0');
+}

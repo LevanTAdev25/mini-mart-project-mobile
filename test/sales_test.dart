@@ -8,6 +8,9 @@ import 'package:get/get.dart' hide Response;
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:mini_mart_flutter/base/api/base_error_response.dart';
 import 'package:mini_mart_flutter/const/sales_strings.dart';
+import 'package:mini_mart_flutter/const/invoice_strings.dart';
+import 'package:mini_mart_flutter/core/routes/app_pages.dart';
+import 'package:mini_mart_flutter/features/sales/view/checkout_page.dart';
 import 'package:mini_mart_flutter/const/string_value.dart';
 import 'package:mini_mart_flutter/core/service/auth_service.dart';
 import 'package:mini_mart_flutter/core/service/session_guard.dart';
@@ -58,11 +61,49 @@ void main() {
   );
 
   test('Sale units share the same stock limit', _testSharedStock);
+  testWidgets(
+    'Confirmed checkout opens invoice without resubmitting',
+    _invoiceLink,
+  );
   test('Zero stock prevents adding from a barcode lookup', _testZeroStock);
   test(
     'Checkout conflict refreshes stock and keeps the cart',
     _testStockConflict,
   );
+}
+
+Future<void> _invoiceLink(WidgetTester tester) async {
+  final api = _SalesApi();
+  final sales = api.controller();
+  addTearDown(() => Get.reset());
+  await tester.runAsync(() async {
+    await sales.load();
+    await _addScannedUnits(sales);
+    await sales.submit(SalePayment.cash);
+  });
+  await tester.pumpWidget(
+    GetMaterialApp(
+      home: CheckoutPage(sales: sales),
+      getPages: [
+        GetPage(
+          name: AppPages.invoiceDetail,
+          page: () => Scaffold(body: Text(Get.arguments as String)),
+        ),
+      ],
+    ),
+  );
+  await tester.pumpAndSettle();
+  await tester.runAsync(() async {
+    final cleared = sales.pending.stream.firstWhere((value) => value == null);
+    await tester.tap(find.text(SalesStrings.pendingRetry));
+    await cleared.timeout(const Duration(seconds: 3));
+  });
+  await tester.pumpAndSettle();
+  expect(find.text(SalesStrings.success), findsOneWidget);
+  await tester.tap(find.text(InvoiceStrings.view));
+  await tester.pumpAndSettle();
+  expect(find.text('7'), findsOneWidget);
+  expect(api.attempts, hasLength(2));
 }
 
 Future<void> _testSharedStock() async {

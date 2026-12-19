@@ -7,9 +7,15 @@ class ProductRepository {
 
   final Dio _dio;
 
-  Future<List<Product>> activeProducts() async {
+  Future<List<Product>> activeProducts() => _products(false);
+
+  Future<List<Product>> inactiveProducts() => _products(true);
+
+  Future<List<Product>> _products(bool inactive) async {
     final response = await _dio.getUri<Object?>(
-      _uri(StringValue.apiProductsPath),
+      _uri(StringValue.apiProductsPath).replace(
+        queryParameters: inactive ? const {'is_active': 'false'} : null,
+      ),
     );
     if (response.data case final List<Object?> products) {
       return products.map(Product.fromJson).toList(growable: false);
@@ -43,8 +49,14 @@ class ProductRepository {
       _uri(_productPath(product.id)),
       data: input,
     );
+    if (input['is_active'] == true && !_isRestored(response.data, product.id)) {
+      throw const FormatException();
+    }
     return Product.fromJson(response.data, units: product.units);
   }
+
+  bool _isRestored(Object? data, int id) =>
+      data is Map && data['id'] == id && data['is_active'] == true;
 
   Future<ProductUnit> updateUnit(
     int productId,
