@@ -4,6 +4,7 @@ import 'package:mini_mart_flutter/const/base_spacing.dart';
 import 'package:mini_mart_flutter/const/product_strings.dart';
 import 'package:mini_mart_flutter/features/product/controller/product_controller.dart';
 import 'package:mini_mart_flutter/features/product/model/product_input.dart';
+import 'package:mini_mart_flutter/features/product/view/product_scanner_page.dart';
 import 'package:mini_mart_flutter/features/product/view/product_widgets.dart';
 
 class CreateProductPage extends StatefulWidget {
@@ -130,9 +131,30 @@ class _CreateProductPageState extends BaseProductForm<CreateProductPage> {
         validator: ProductInput.money,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
       ),
-      ProductField(label: ProductStrings.barcode, controller: unit.barcode),
+      ProductField(
+        label: ProductStrings.barcode,
+        controller: unit.barcode,
+        suffixIcon: IconButton(
+          tooltip: ProductStrings.scan,
+          onPressed: saving ? null : () => _scan(unit),
+          icon: const Icon(Icons.qr_code_scanner),
+        ),
+      ),
     ],
   );
+
+  Future<void> _scan(_UnitFields unit) async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    if (!ProductScannerPage.supported) {
+      showProductMessage(context, ProductStrings.scanError);
+      return;
+    }
+    final code = await Navigator.of(context).push<String>(
+      MaterialPageRoute(builder: (_) => const ProductScannerPage()),
+    );
+    if (!mounted || code == null || !_units.contains(unit)) return;
+    unit.barcode.text = code;
+  }
 
   Widget _conversionPreview(_UnitFields unit) => ListenableBuilder(
     listenable: Listenable.merge([unit.name, unit.rate, _base]),
@@ -156,13 +178,16 @@ class _CreateProductPageState extends BaseProductForm<CreateProductPage> {
   }
 
   Future<void> _create() => submit(
-    () => products.create(
+    () => products.createOrRestore(
       _name.text.trim(),
       _sku.text.trim(),
       _base.text.trim(),
       [for (final unit in _units) unit.toJson()],
+      (product) => mounted
+          ? confirmRestore(context, product, duplicate: true)
+          : Future.value(false),
     ),
-    (product) => Navigator.of(context).pop(product),
+    (restored) => Navigator.of(context).pop(restored),
   );
 }
 

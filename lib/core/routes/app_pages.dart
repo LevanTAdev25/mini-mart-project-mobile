@@ -10,5 +10,7 @@ abstract class AppPages {
   static const shiftApproval = StringValue.shiftApprovalRoute;
   static const catalog = StringValue.catalogRoute;
   static const sales = StringValue.salesRoute;
+  static const invoices = StringValue.invoicesRoute;
+  static const invoiceDetail = StringValue.invoiceDetailRoute;
   static const inventoryImport = StringValue.inventoryImportRoute;
 }

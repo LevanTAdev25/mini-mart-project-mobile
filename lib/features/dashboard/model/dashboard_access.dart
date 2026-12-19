@@ -6,6 +6,7 @@ enum DashboardDestination {
   inventoryImport,
   reports,
   accounts,
+  invoices,
 }
 
 enum DashboardAccess {
@@ -29,18 +30,21 @@ enum DashboardAccess {
       DashboardDestination.sales,
       DashboardDestination.catalog,
       DashboardDestination.shifts,
+      DashboardDestination.invoices,
     ],
     manager => const [
       DashboardDestination.sales,
       DashboardDestination.catalog,
       DashboardDestination.inventoryImport,
       DashboardDestination.shifts,
+      DashboardDestination.invoices,
     ],
     admin => const [
       DashboardDestination.catalog,
       DashboardDestination.inventoryImport,
       DashboardDestination.reports,
       DashboardDestination.accounts,
+      DashboardDestination.invoices,
     ],
     unknown => const [],
   };

@@ -17,6 +17,7 @@ class ProductController extends BaseGetxController {
   final products = <Product>[].obs;
   final loadError = RxnString();
   final query = ''.obs;
+  final inactive = false.obs;
 
   bool get canManage => access.canManageProducts;
   bool get hasSession => _session.allowAction();
@@ -40,12 +41,22 @@ class ProductController extends BaseGetxController {
     load();
   }
 
+  Future<void> selectStatus(bool value) async {
+    if (!canManage || isShowLoading.value || inactive.value == value) return;
+    if (!hasSession || isLoadingOverlay.value) return;
+    inactive.value = value;
+    products.clear();
+    await load();
+  }
+
   Future<void> load() async {
     if (isShowLoading.value || !hasSession) return;
     isShowLoading.value = true;
     loadError.value = null;
     try {
-      final data = await _repository.activeProducts();
+      final data = inactive.value
+          ? await _repository.inactiveProducts()
+          : await _repository.activeProducts();
       if (!isClosed) products.assignAll(data);
     } catch (error) {
       if (!isClosed) {
@@ -70,20 +81,66 @@ class ProductController extends BaseGetxController {
     return data.firstWhereOrNull((product) => product.id == match.id) ?? match;
   }
 
-  Future<Product> create(
+  Future<bool> createOrRestore(
     String name,
     String sku,
     String baseUnit,
     List<Map<String, Object?>> units,
+    Future<bool> Function(Product) confirm,
   ) async {
-    final product = await _repository.create({
-      'name': name,
-      'sku': sku,
-      'base_unit': baseUnit,
-      'units': units,
-    });
-    if (!isClosed) products.add(product);
-    return product;
+    try {
+      final product = await _repository.create({
+        'name': name,
+        'sku': sku,
+        'base_unit': baseUnit,
+        'units': units,
+      });
+      if (!isClosed) products.add(product);
+      return false;
+    } on BaseErrorResponse catch (error) {
+      if (error.statusCode != 409 || !canManage || !hasSession) rethrow;
+      final match = await _findConflict(sku, units);
+      if (match == null || isClosed || !await confirm(match)) rethrow;
+      await restore(match);
+      return true;
+    }
+  }
+
+  Future<Product?> _findConflict(
+    String sku,
+    List<Map<String, Object?>> units,
+  ) async {
+    final codes = units
+        .map((unit) => unit['barcode'])
+        .whereType<String>()
+        .toSet();
+    try {
+      final stopped = await _repository.inactiveProducts();
+      final candidate = uniqueConflict(stopped, sku, codes);
+      if (candidate == null || isClosed) return null;
+      final active = await _repository.activeProducts();
+      return uniqueConflict([...stopped, ...active], sku, codes);
+    } catch (_) {
+      // Preserve the original conflict if the lookup cannot be verified.
+      return null;
+    }
+  }
+
+  static Product? uniqueConflict(
+    Iterable<Product> items,
+    String sku,
+    Set<String> codes,
+  ) {
+    Product? match;
+    for (final product in items) {
+      if (product.sku.toLowerCase() != sku.toLowerCase() &&
+          !product.units.any((unit) => codes.contains(unit.barcode))) {
+        continue;
+      }
+      if (match != null) return null;
+      match = product;
+    }
+    return match;
   }
 
   Future<Product> saveDetails(Product product, String name, String sku) async {
@@ -92,6 +149,20 @@ class ProductController extends BaseGetxController {
       if (sku != product.sku) 'sku': sku,
     });
     return _replace(updated);
+  }
+
+  Product? inactiveBarcode(String code) => products.firstWhereOrNull(
+    (product) => product.units.any((unit) => unit.barcode == code),
+  );
+
+  Future<void> restore(Product product) async {
+    if (isClosed || !canManage || !hasSession) {
+      throw StateError(ProductStrings.restoreError);
+    }
+    final restored = await _repository.update(product, {'is_active': true});
+    if (isClosed) return;
+    products.removeWhere((item) => item.id == product.id);
+    if (!inactive.value) products.add(restored);
   }
 
   Future<void> deactivate(Product product) async {

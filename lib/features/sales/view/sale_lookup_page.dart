@@ -11,9 +11,14 @@ import 'package:mini_mart_flutter/features/sales/controller/sales_controller.dar
 import 'package:mini_mart_flutter/features/sales/view/sales_widgets.dart';
 
 class SaleLookupPage extends StatefulWidget {
-  const SaleLookupPage({super.key, required this.sales});
+  const SaleLookupPage({
+    super.key,
+    required this.sales,
+    this.scanOnOpen = false,
+  });
 
   final SalesController sales;
+  final bool scanOnOpen;
 
   @override
   State<SaleLookupPage> createState() => _SaleLookupPageState();
@@ -26,6 +31,15 @@ class _SaleLookupPageState extends State<SaleLookupPage> {
   String? _error;
   bool _notFound = false;
   bool _loading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!widget.scanOnOpen) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _scan();
+    });
+  }
 
   @override
   void dispose() {
@@ -152,7 +166,7 @@ class _SaleLookupPageState extends State<SaleLookupPage> {
     );
   }
 
-  Future<void> _lookup() async {
+  Future<void> _lookup({bool addToCart = false}) async {
     final code = _input.text.trim();
     if (code.isEmpty || _loading || !widget.sales.canAct) return;
     _focus.unfocus();
@@ -162,7 +176,12 @@ class _SaleLookupPageState extends State<SaleLookupPage> {
     });
     try {
       final product = await widget.sales.lookup(code);
-      if (mounted) setState(() => _match = product);
+      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+      if (addToCart) {
+        _addProduct(product);
+        return;
+      }
+      setState(() => _match = product);
     } catch (failure) {
       if (mounted) {
         setState(() {
@@ -191,6 +210,7 @@ class _SaleLookupPageState extends State<SaleLookupPage> {
   }
 
   Future<void> _scan() async {
+    if (_loading || ModalRoute.of(context)?.isCurrent != true) return;
     if (!ProductScannerPage.supported) {
       showProductMessage(context, SalesStrings.cameraUnavailable);
       return;
@@ -201,14 +221,22 @@ class _SaleLookupPageState extends State<SaleLookupPage> {
     );
     if (!mounted || code == null) return;
     _input.text = code;
-    await _lookup();
+    await _lookup(addToCart: true);
   }
 
   void _add() {
     final product = _match;
     if (product == null) return;
+    _addProduct(product);
+  }
+
+  void _addProduct(Product product) {
     final error = widget.sales.add(product, product.units.single);
     if (error != null) {
+      if (_match == null) {
+        setState(() => _error = error);
+        return;
+      }
       showProductMessage(context, error);
       return;
     }

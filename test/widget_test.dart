@@ -26,11 +26,21 @@ import 'package:mini_mart_flutter/features/login/view/login_page.dart';
 import 'package:mini_mart_flutter/features/product/view/inventory_import_page.dart';
 import 'package:mini_mart_flutter/features/product/view/product_widgets.dart';
 import 'package:mini_mart_flutter/features/sales/view/sales_page.dart';
+import 'package:mini_mart_flutter/const/invoice_strings.dart';
 import 'package:mini_mart_flutter/features/splash/controller/splash_controller.dart';
 import 'package:mini_mart_flutter/main.dart';
 import 'package:mini_mart_flutter/src/string_icon.dart';
 
 void main() {
+  testWidgets(
+    'Duplicate barcode offers restore without overwriting saved fields',
+    _testDuplicateRestore,
+  );
+  testWidgets('Restore requires confirmation and allows retry', _testRestore);
+  testWidgets(
+    'Manager can filter inactive products and return to sales',
+    _testInactive,
+  );
   testWidgets(
     'Cashier can search products but cannot import',
     _testProductReadOnly,
@@ -68,6 +78,25 @@ void main() {
   );
   testWidgets('Account menu shows the user and signs out', _testAccountMenu);
   testWidgets('Cashier sees sales and shifts, with no import', _testCashier);
+  for (final role in ['ADMIN', 'CASHIER', 'MANAGER']) {
+    testWidgets('$role can open invoices without an active shift', (
+      tester,
+    ) async {
+      await _openDashboard(tester, role);
+      final link = find.text(InvoiceStrings.title);
+      await tester.ensureVisible(link);
+      await tester.tap(link);
+      await tester.pumpAndSettle();
+      expect(find.text(InvoiceStrings.history), findsOneWidget);
+      await tester.tap(find.text('ORD42'));
+      await tester.pumpAndSettle();
+      expect(find.text(InvoiceStrings.detail), findsOneWidget);
+      expect(find.text('Nước suối'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('ORD42'), findsOneWidget);
+    });
+  }
   testWidgets(
     'Admin can validate and create an employee account',
     _testEmployeeAccount,
@@ -111,10 +140,101 @@ void main() {
   }
 }
 
+Future<void> _testDuplicateRestore(WidgetTester tester) async {
+  final adapter = await _openDashboard(tester, 'ADMIN');
+  tester.view.physicalSize = const Size(390, 850);
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(StringValue.dashboardCatalog).last);
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(ProductStrings.add));
+  await tester.pumpAndSettle();
+  await tester.enterText(_productInput(ProductStrings.name), 'Cam mới');
+  await tester.enterText(_productInput(ProductStrings.sku), 'NEW');
+  await tester.enterText(_productInput(ProductStrings.baseUnit), 'chai');
+  await tester.enterText(_productInput(ProductStrings.unitName), 'chai');
+  await tester.enterText(_productInput(ProductStrings.price), '10000');
+  await tester.enterText(_productInput(ProductStrings.barcode), '0123456');
+  await tester.tap(find.text(ProductStrings.save));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 350));
+  expect(find.text(ProductStrings.duplicate), findsOneWidget);
+  expect(find.textContaining('CAM01'), findsOneWidget);
+  await tester.tap(find.text(ProductStrings.cancel));
+  await tester.pumpAndSettle();
+  expect(find.text('Cam mới'), findsOneWidget);
+  expect(adapter.productWrites, hasLength(1));
+  await tester.tap(find.text(ProductStrings.save));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 350));
+  await tester.tap(find.text(ProductStrings.restore));
+  await tester.pumpAndSettle();
+  expect(adapter.productWrites.last.data, {'is_active': true});
+  expect(find.text('Nước cam'), findsOneWidget);
+  expect(find.text(ProductStrings.restored), findsOneWidget);
+}
+
+Future<void> _testRestore(WidgetTester tester) async {
+  final adapter = await _openDashboard(tester, 'ADMIN');
+  tester.view.physicalSize = const Size(390, 850);
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(StringValue.dashboardCatalog).last);
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(ProductStrings.inactive));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(ProductStrings.restore));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(ProductStrings.cancel));
+  await tester.pumpAndSettle();
+  expect(adapter.productWrites, isEmpty);
+  adapter.failRestore = true;
+  await _confirmRestore(tester);
+  expect(find.text(ProductStrings.restore), findsOneWidget);
+  expect(find.byType(SnackBar), findsOneWidget);
+  adapter.failRestore = false;
+  await _confirmRestore(tester);
+  expect(adapter.productWrites.last.data, {'is_active': true});
+  expect(find.text(ProductStrings.emptyInactive), findsOneWidget);
+  expect(find.text(ProductStrings.restored), findsOneWidget);
+  await tester.tap(find.text(ProductStrings.selling));
+  await tester.pumpAndSettle();
+  expect(find.text('Nước cam'), findsOneWidget);
+}
+
+Future<void> _confirmRestore(WidgetTester tester) async {
+  await tester.tap(find.text(ProductStrings.restore));
+  await tester.pumpAndSettle();
+  await tester.tap(find.widgetWithText(FilledButton, ProductStrings.restore));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _testInactive(WidgetTester tester) async {
+  final adapter = await _openDashboard(tester, 'MANAGER');
+  await tester.tap(find.text(StringValue.dashboardCatalog).last);
+  await tester.pumpAndSettle();
+  expect(adapter.inactiveRequests, 0);
+  await tester.tap(find.text(ProductStrings.inactive));
+  await tester.pumpAndSettle();
+  expect(adapter.inactiveRequests, 1);
+  expect(find.text('Nước suối 500 ml'), findsNothing);
+  expect(find.text(ProductStrings.add), findsNothing);
+  for (final term in ['cam', 'CAM01', '0123456']) {
+    await tester.enterText(find.byType(TextField), term);
+    await tester.pumpAndSettle();
+    expect(find.text('Nước cam'), findsOneWidget);
+  }
+  await tester.enterText(find.byType(TextField), '');
+  await tester.tap(find.text(ProductStrings.selling));
+  await tester.pumpAndSettle();
+  expect(find.text('Nước suối 500 ml'), findsOneWidget);
+  expect(find.text('Nước cam'), findsNothing);
+}
+
 Future<void> _testProductReadOnly(WidgetTester tester) async {
   final adapter = await _openDashboard(tester, 'CASHIER');
   await tester.tap(find.text(StringValue.dashboardCatalog).last);
   await tester.pumpAndSettle();
+  expect(find.text(ProductStrings.inactive), findsNothing);
+  expect(adapter.inactiveRequests, 0);
   await tester.enterText(find.byType(TextField), 'missing');
   await tester.pumpAndSettle();
   expect(find.text(ProductStrings.noResults), findsOneWidget);
@@ -167,9 +287,28 @@ Future<void> _submitTestBatch(WidgetTester tester) async {
   await tester.enterText(_productInput(ProductStrings.batchCode), ' LO-001 ');
   await tester.enterText(_productInput('Số lượng (chai)'), '10');
   await tester.enterText(_productInput(ProductStrings.importPrice), '8.000');
+  await _checkDateFocus(tester, ProductStrings.productionDate);
+  await _checkDateFocus(tester, ProductStrings.expiryDate);
   await tester.tap(find.text(ProductStrings.confirmImport));
   await tester.pumpAndSettle();
+  expect(find.byType(DashboardPage), findsOneWidget);
+  expect(find.byType(InventoryImportPage), findsNothing);
   expect(find.text('${ProductStrings.imported} #5'), findsOneWidget);
+}
+
+Future<void> _checkDateFocus(WidgetTester tester, String label) async {
+  await tester.showKeyboard(_productInput(ProductStrings.importPrice));
+  final calendar = find.byTooltip(label);
+  await tester.ensureVisible(calendar);
+  await tester.pumpAndSettle();
+  await tester.tap(calendar);
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('15'));
+  await tester.tap(find.text('OK'));
+  await tester.pumpAndSettle();
+  expect(tester.testTextInput.isVisible, isFalse);
+  await tester.tap(find.byTooltip(ProductStrings.clearDate));
+  await tester.pumpAndSettle();
 }
 
 Future<void> _testCreateProduct(WidgetTester tester) async {
@@ -185,6 +324,7 @@ Future<void> _testCreateProduct(WidgetTester tester) async {
   await tester.enterText(_productInput(ProductStrings.baseUnit), 'chai');
   await tester.enterText(_productInput(ProductStrings.unitName), 'chai');
   await tester.enterText(_productInput(ProductStrings.price), '15.000,50');
+  await _simulateScan(tester);
   await tester.tap(find.text(ProductStrings.save));
   await tester.pumpAndSettle();
   expect(find.text('SKU đã tồn tại'), findsOneWidget);
@@ -203,10 +343,22 @@ Future<void> _testCreateProduct(WidgetTester tester) async {
         'unit_name': 'chai',
         'conversion_rate': 1,
         'price': 15000.50,
-        'barcode': null,
+        'barcode': '0012345678905',
       },
     ],
   });
+}
+
+Future<void> _simulateScan(WidgetTester tester) async {
+  final scan = find.byTooltip(ProductStrings.scan);
+  await tester.ensureVisible(scan);
+  await tester.pumpAndSettle();
+  final navigator = Navigator.of(tester.element(scan));
+  await tester.tap(scan);
+  // Return the scanner result before the platform camera is built.
+  navigator.pop('0012345678905');
+  await tester.pumpAndSettle();
+  expect(find.text('0012345678905'), findsOneWidget);
 }
 
 Finder _productInput(String label) => find.descendant(
@@ -657,6 +809,9 @@ class _LoginAdapter implements HttpClientAdapter {
   final List<(int, String)> shiftResponses;
   final employeeRequests = <Object?>[];
   final productWrites = <RequestOptions>[];
+  int inactiveRequests = 0;
+  bool failRestore = false;
+  bool restored = false;
   int calls = 0;
   int shiftCalls = 0;
 
@@ -667,6 +822,9 @@ class _LoginAdapter implements HttpClientAdapter {
     Future<void>? cancelFuture,
   ) async {
     final productResponse = _productResponse(options);
+    if (options.uri.path.startsWith(StringValue.apiOrdersPath)) {
+      return _invoices(options);
+    }
     if (productResponse != null) return productResponse;
     if (options.uri.path == StringValue.apiCurrentShiftPath) {
       expectSync(options.method, 'GET');
@@ -693,13 +851,38 @@ class _LoginAdapter implements HttpClientAdapter {
     );
   }
 
+  ResponseBody _invoices(RequestOptions options) {
+    expectSync(options.method, 'GET');
+    expectSync(options.headers['Authorization'], 'Bearer $_testAccessToken');
+    const summary =
+        '"orderId":"42","orderCode":"ORD42","createdAt":"2026-12-19T03:00:00Z",'
+        '"cashierId":1,"shiftId":7,"status":"COMPLETED","subtotal":"20000.00","discountTotal":"0.00","total":"20000.00"';
+    if (options.uri.path == StringValue.apiOrdersPath) {
+      return _jsonResponse(
+        200,
+        '{"rows":[{$summary}],"page":1,"pageSize":20,"hasMore":false}',
+      );
+    }
+    expectSync(options.uri.path, '/api/orders/42');
+    return _jsonResponse(
+      200,
+      '{$summary,"items":[{"productName":"Nước suối","unitName":"chai","qty":2,"unitPrice":"10000.00","lineTotal":"20000.00"}],"payments":[{"method":"CASH","amount":"20000.00"}]}',
+    );
+  }
+
   ResponseBody? _productResponse(RequestOptions options) {
     final path = options.uri.path;
     if (path == StringValue.apiProductsPath && options.method == 'GET') {
-      return _jsonResponse(200, '[$_testProductJson]');
+      return _listProducts(options);
+    }
+    if (path == '${StringValue.apiProductsPath}/7') {
+      return _restoreProduct(options);
     }
     if (path == StringValue.apiProductsPath && options.method == 'POST') {
       productWrites.add(options);
+      if (options.data case {'units': [{'barcode': '0123456'}]}) {
+        return _jsonResponse(409, '{"message":"Mã vạch đã tồn tại"}');
+      }
       if (options.data case {'sku': 'NUOC500'}) {
         return _jsonResponse(409, '{"message":"SKU đã tồn tại"}');
       }
@@ -724,6 +907,28 @@ class _LoginAdapter implements HttpClientAdapter {
     return null;
   }
 
+  ResponseBody _restoreProduct(RequestOptions options) {
+    expect(options.method, 'PATCH');
+    productWrites.add(options);
+    if (failRestore) return _jsonResponse(500, '{}');
+    restored = true;
+    return _jsonResponse(
+      200,
+      '{"id":7,"name":"Nước cam","sku":"CAM01","base_unit":"chai","is_active":true}',
+    );
+  }
+
+  ResponseBody _listProducts(RequestOptions options) {
+    if (options.uri.queryParameters['is_active'] == 'false') {
+      inactiveRequests++;
+      return _jsonResponse(200, restored ? '[]' : '[$_inactiveJson]');
+    }
+    if (restored) {
+      return _jsonResponse(200, '[$_testProductJson,$_inactiveJson]');
+    }
+    return _jsonResponse(200, '[$_testProductJson]');
+  }
+
   ResponseBody _jsonResponse(int code, String body) {
     return ResponseBody.fromString(
       body,
@@ -746,6 +951,10 @@ const _sessionJson =
 const _testUnitJson =
     '{"id":3,"unit_name":"chai","conversion_rate":1,'
     '"barcode":"8931234567890","price":"10000.00"}';
+const _inactiveJson =
+    '{"id":7,"name":"Nước cam","sku":"CAM01","base_unit":"chai",'
+    '"units":[{"id":9,"unit_name":"chai","conversion_rate":1,'
+    '"barcode":"0123456","price":"12000"}]}';
 const _testProductJson =
     '{"id":1,"name":"Nước suối 500 ml","sku":"NUOC500",'
     '"base_unit":"chai","units":[$_testUnitJson]}';
