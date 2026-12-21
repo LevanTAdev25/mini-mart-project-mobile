@@ -3,8 +3,19 @@ import 'package:mini_mart_flutter/features/invoice/model/invoice.dart';
 import 'package:mini_mart_flutter/features/shift/model/shift_cash.dart';
 
 abstract final class InvoiceStrings {
-  static String status(String value) =>
-      value == 'COMPLETED' ? completed : value;
+  static String status(String value) => switch (value) {
+    'COMPLETED' => completed,
+    'REFUNDED' => refunded,
+    _ => value,
+  };
+  static const refunded = 'Đã hoàn hàng';
+  static const refundTotal = 'Số tiền hoàn';
+  static const refund = 'Hoàn toàn bộ đơn';
+  static const refundWarning =
+      'Hàng sẽ được cộng lại vào các lô ban đầu. Hãy kiểm tra việc hoàn tiền cho khách và đối soát ca trước khi xác nhận.';
+  static const cancel = 'Hủy';
+  static const checkStatus =
+      'Chưa xác nhận được kết quả. Kiểm tra trạng thái hóa đơn trước khi thử lại.';
   static String quantity(InvoiceItem item) =>
       '${item.qty} ${item.unit} × ${ShiftCash.format(item.price)} ${SalesStrings.currency}';
   static const more = 'Tải thêm';

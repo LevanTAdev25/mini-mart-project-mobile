@@ -30,30 +30,9 @@ class EmployeeAccountPage extends BaseGetWidget<EmployeeAccountController> {
   Widget _buildPage(BuildContext context) {
     return BaseWidget(
       backgroundColor: BaseColor.canvas,
-      appBar: BaseAppBar(
+      appBar: BaseAppBar.section(
         title: StringValue.dashboardAccounts,
-        showLogo: false,
-        showAccountMenu: false,
-        centerTitle: false,
-        backgroundColor: BaseColor.canvas,
-        foregroundColor: BaseColor.ink,
-        leading: Padding(
-          padding: const EdgeInsets.only(left: BaseSpacing.space12),
-          child: Center(
-            child: IconButton.filledTonal(
-              tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-              style: IconButton.styleFrom(
-                backgroundColor: BaseColor.paleLavender,
-                foregroundColor: BaseColor.ink,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(BaseSize.radius13),
-                ),
-              ),
-              onPressed: () => _leavePage(context),
-              icon: const Icon(Icons.arrow_back_rounded, size: BaseSize.icon19),
-            ),
-          ),
-        ),
+        onBack: () => _leavePage(context),
       ),
       body: _buildBody(context),
       footer: _buildFooter(context),
@@ -142,7 +121,7 @@ class EmployeeAccountPage extends BaseGetWidget<EmployeeAccountController> {
       label: StringValue.loginPasswordLabel,
       hintText: StringValue.employeePasswordHint,
       controller: controller.password,
-      validator: controller.validatePassword,
+      validator: EmployeeAccountController.validatePassword,
       obscureText: obscure,
       isSensitive: true,
       textInputAction: TextInputAction.done,
@@ -323,7 +302,7 @@ class EmployeeAccountPage extends BaseGetWidget<EmployeeAccountController> {
       ..showSnackBar(
         const SnackBar(content: Text(StringValue.employeeAccountSuccess)),
       );
-    _leavePage(context);
+    Get.back<bool>(result: true);
   }
 
   void _leavePage(BuildContext context) {

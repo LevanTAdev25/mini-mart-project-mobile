@@ -52,11 +52,21 @@ class ProductRepository {
     if (input['is_active'] == true && !_isRestored(response.data, product.id)) {
       throw const FormatException();
     }
-    return Product.fromJson(response.data, units: product.units);
+    final data = response.data as Map<String, dynamic>;
+    return Product.fromJson({
+      'min_stock_threshold': input['min_stock_threshold'] ?? product.threshold,
+      ...data,
+    }, units: product.units);
   }
 
   bool _isRestored(Object? data, int id) =>
       data is Map && data['id'] == id && data['is_active'] == true;
+
+  Future<ProductUnit> addUnit(int id, Map<String, Object?> input) async {
+    final path = '${_productPath(id)}/${StringValue.apiProductUnitsSegment}';
+    final response = await _dio.postUri<Object?>(_uri(path), data: input);
+    return ProductUnit.fromJson(response.data);
+  }
 
   Future<ProductUnit> updateUnit(
     int productId,

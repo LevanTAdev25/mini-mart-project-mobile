@@ -1,3 +1,6 @@
+import 'package:mini_mart_flutter/base/widget/base_details.dart';
+import 'package:mini_mart_flutter/features/invoice/invoice_pdf.dart';
+import 'package:mini_mart_flutter/features/product/view/product_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:mini_mart_flutter/base/appbar/base_app_bar.dart';
@@ -13,6 +16,7 @@ import '../controller/sales_report_controller.dart';
 import '../model/sales_report.dart';
 
 part 'sales_report_filter_page.dart';
+part 'product_stats_page.dart';
 
 const _bold = TextStyle(fontWeight: FontWeight.w800, color: BaseColor.ink);
 const _muted = TextStyle(fontSize: 13, color: BaseColor.muted);
@@ -29,27 +33,7 @@ abstract class _ReportPage extends BaseGetWidget<SalesReportController> {
   Widget layout(String title, Widget body, Widget button) {
     return BaseWidget(
       backgroundColor: BaseColor.canvas,
-      appBar: BaseAppBar(
-        title: title,
-        showAccountMenu: false,
-        showLogo: false,
-        centerTitle: false,
-        backgroundColor: BaseColor.canvas,
-        foregroundColor: BaseColor.ink,
-        leading: Padding(
-          padding: const EdgeInsets.only(left: BaseSpacing.space12),
-          child: Center(
-            child: BackButton(
-              style: IconButton.styleFrom(
-                backgroundColor: BaseColor.paleLavender,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(BaseSize.radius13),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
+      appBar: BaseAppBar.section(title: title),
       body: _constrain(body),
       footer: ColoredBox(
         color: BaseColor.surface,
@@ -130,12 +114,13 @@ class SalesReportPage extends _ReportPage {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       header(
-        StringValue.employeeAccountEyebrow,
+        ReportStrings.report,
         ReportStrings.title,
         ReportStrings.description,
       ),
       _gap,
       _filter(),
+      if (report != null) _tools(),
       _gap,
       if (controller.isShowLoading.value)
         Center(child: BaseWidget.buildLoading())
@@ -159,6 +144,49 @@ class SalesReportPage extends _ReportPage {
       ],
     ],
   );
+
+  Widget _tools() => Padding(
+    padding: const EdgeInsets.only(top: BaseSpacing.space8),
+    child: Wrap(
+      spacing: BaseSpacing.space8,
+      runSpacing: BaseSpacing.space4,
+      children: [
+        FilledButton.tonalIcon(
+          style: FilledButton.styleFrom(
+            backgroundColor: BaseColor.lavender,
+            foregroundColor: BaseColor.deepPurple,
+          ),
+          onPressed: controller.isLoadingOverlay.value
+              ? null
+              : () {
+                  controller.statistics();
+                  Get.to<void>(() => const _ProductStatsPage());
+                },
+          icon: const Icon(Icons.bar_chart),
+          label: const Text(ReportStrings.details),
+        ),
+        if (InvoicePdf.supported)
+          FilledButton.tonalIcon(
+            style: FilledButton.styleFrom(
+              backgroundColor: BaseColor.lime,
+              foregroundColor: BaseColor.deepPurple,
+            ),
+            onPressed: controller.isLoadingOverlay.value ? null : _export,
+            icon: const Icon(Icons.download),
+            label: const Text(ReportStrings.export),
+          ),
+        if (controller.isLoadingOverlay.value) const LinearProgressIndicator(),
+      ],
+    ),
+  );
+
+  Future<void> _export() async {
+    final c = controller;
+    final message = await c.export();
+    if (message != null && !c.isClosed) {
+      Get.rawSnackbar(message: message);
+    }
+  }
 
   Widget _filter() => Material(
     color: BaseColor.surface,

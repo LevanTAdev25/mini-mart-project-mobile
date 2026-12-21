@@ -1,3 +1,4 @@
+import 'package:mini_mart_flutter/features/invoice/invoice_pdf.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:mini_mart_flutter/base/api/base_error_response.dart';
@@ -37,6 +38,47 @@ class SalesReportController extends BaseGetxController {
       error.value = ReportStrings.error;
     } finally {
       isShowLoading.value = false;
+    }
+  }
+
+  final best = <BestSeller>[].obs;
+  final inventory = RxnInt();
+  final byQuantity = false.obs;
+  final statsError = RxnString();
+
+  Future<void> statistics({bool quantity = false}) async {
+    if (isLoadingOverlay.value) return;
+    isLoadingOverlay.value = true;
+    byQuantity.value = quantity;
+    statsError.value = null;
+    best.clear();
+    inventory.value = null;
+    try {
+      inventory.value = await _repository.valuation();
+      if (filter.value.shiftId.isEmpty) {
+        best.assignAll(await _repository.top(filter.value, quantity));
+      }
+    } catch (_) {
+      statsError.value = ReportStrings.error;
+    } finally {
+      isLoadingOverlay.value = false;
+    }
+  }
+
+  Future<String?> export() async {
+    if (isLoadingOverlay.value) return null;
+    isLoadingOverlay.value = true;
+    try {
+      final bytes = await _repository.export(filter.value);
+      final saved = await InvoicePdf.channel.invokeMethod<bool>('saveExcel', {
+        'name': 'sales-report.xlsx',
+        'bytes': bytes,
+      });
+      return saved == true ? ReportStrings.exported : null;
+    } catch (_) {
+      return ReportStrings.error;
+    } finally {
+      isLoadingOverlay.value = false;
     }
   }
 

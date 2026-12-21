@@ -9,11 +9,14 @@ class SplashRepository {
 
   SplashRepository(this._authService, this._sessionGuard);
 
-  void checkUser() {
+  Future<void> checkUser() async {
     if (_authService.accessToken == null) {
       Get.offAndToNamed(AppPages.login);
       return;
     }
-    if (_sessionGuard.allowAction()) Get.offAndToNamed(AppPages.dashboard);
+    if (await _sessionGuard.verifySession() &&
+        Get.currentRoute == AppPages.initial) {
+      Get.offAndToNamed(AppPages.dashboard);
+    }
   }
 }

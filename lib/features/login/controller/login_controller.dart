@@ -26,6 +26,23 @@ class LoginController extends BaseGetxController {
 
   bool validateForm() => formKey.currentState?.validate() ?? false;
 
+  Future<void> checkConnection() async {
+    if (isClosed || isLoadingOverlay.value) return;
+    isLoadingOverlay.value = true;
+    try {
+      final ok = await _repository.healthy();
+      if (isClosed) return;
+      errorMessage.value = ok ? null : StringValue.apiServerError;
+      if (ok) Get.rawSnackbar(message: StringValue.serverReady);
+    } on BaseErrorResponse {
+      if (!isClosed) errorMessage.value = StringValue.apiServerError;
+    } catch (_) {
+      if (!isClosed) errorMessage.value = StringValue.loginConnectionError;
+    } finally {
+      isLoadingOverlay.value = false;
+    }
+  }
+
   Future<void> login() async {
     if (isClosed || isLoadingOverlay.value) return;
     errorMessage.value = null;

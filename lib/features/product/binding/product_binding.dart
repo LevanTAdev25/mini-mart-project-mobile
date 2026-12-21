@@ -26,12 +26,12 @@ class ProductBinding extends Bindings {
   }
 }
 
-class InventoryImportMiddleware extends SessionMiddleware {
+class SupervisorMiddleware extends SessionMiddleware {
   @override
   RouteSettings? redirect(String? route) {
     final redirect = super.redirect(route);
     if (redirect != null) return redirect;
-    if (_access.canManageProducts) return null;
+    if (_access.canSupervise) return null;
     return const RouteSettings(name: AppPages.dashboard);
   }
 }

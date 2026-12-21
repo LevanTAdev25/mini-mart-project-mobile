@@ -1,3 +1,4 @@
+import 'package:mini_mart_flutter/base/widget/base_details.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
@@ -21,6 +22,7 @@ class CheckoutPage extends StatefulWidget {
 }
 
 class _CheckoutPageState extends State<CheckoutPage> {
+  final _discount = TextEditingController();
   final _cash = TextEditingController();
   SalePayment _payment = SalePayment.cash;
   SaleReceipt? _receipt;
@@ -29,7 +31,16 @@ class _CheckoutPageState extends State<CheckoutPage> {
   int? get _cashAmount => ShiftCash.parseInput(_cash.text);
 
   @override
+  void initState() {
+    super.initState();
+    _discount.addListener(() {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
   void dispose() {
+    _discount.dispose();
     _cash.dispose();
     super.dispose();
   }
@@ -44,15 +55,19 @@ class _CheckoutPageState extends State<CheckoutPage> {
   Widget _checkout() {
     final pending = _sales.pending.value;
     final sending = _sales.isLoadingOverlay.value;
-    final total = pending?.total ?? _sales.total;
-    final error = _sales.checkoutError.value;
+    final due = pending?.total ?? _sales.amountDue(_discount.text);
+    final total = due ?? _sales.total;
+    final error = due == null
+        ? SalesStrings.discountError
+        : _sales.checkoutError.value;
     return PopScope(
       canPop: !sending,
       child: ProductLayout(
         title: SalesStrings.cart,
         footer: SaleFooter(
           label: pending == null ? SalesStrings.pay : SalesStrings.pendingRetry,
-          onPressed: sending || (pending == null && _sales.cart.isEmpty)
+          onPressed:
+              due == null || sending || (pending == null && _sales.cart.isEmpty)
               ? null
               : _submit,
           icon: Icons.arrow_forward_rounded,
@@ -86,16 +101,51 @@ class _CheckoutPageState extends State<CheckoutPage> {
               child: ProductPanel(color: BaseColor.pink, child: Text(error)),
             ),
           if (pending == null) ..._cartLines() else ..._attemptDetails(pending),
-          ProductPanel(
-            color: BaseColor.lavender,
-            child: ProductSection(
-              title: SalesStrings.total,
-              trailing: saleMoney(total),
-            ),
-          ),
-          if (pending == null && _sales.cart.isNotEmpty) _paymentOptions(total),
+          ..._summary(pending, total),
         ],
       );
+
+  Widget _discountPanel(SaleAttempt? pending) => ProductPanel(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: BaseSpacing.space12,
+      children: [
+        ProductSection(
+          title: InvoiceStrings.subtotal,
+          trailing: saleMoney(
+            pending == null ? _sales.total : pending.total + pending.discount,
+          ),
+        ),
+        if (pending == null)
+          ProductField(
+            label: SalesStrings.discount,
+            controller: _discount,
+            suffixIcon: const Icon(
+              Icons.local_offer_outlined,
+              color: BaseColor.primary,
+            ),
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          )
+        else
+          ProductSection(
+            title: InvoiceStrings.discount,
+            trailing: saleMoney(pending.discount),
+          ),
+      ],
+    ),
+  );
+
+  List<Widget> _summary(SaleAttempt? pending, int total) => [
+    if (pending != null || _sales.cart.isNotEmpty) ...[
+      _discountPanel(pending),
+      const SizedBox(height: BaseSpacing.space12),
+    ],
+    BaseAmount(
+      label: pending == null ? SalesStrings.amountDue : SalesStrings.total,
+      amount: saleMoney(total),
+    ),
+    if (pending == null && _sales.cart.isNotEmpty) _paymentOptions(total),
+  ];
 
   List<Widget> _cartLines() {
     if (_sales.cart.isEmpty) {
@@ -174,6 +224,13 @@ class _CheckoutPageState extends State<CheckoutPage> {
 
   Widget _choice(SalePayment value, String label, {bool enabled = true}) =>
       ChoiceChip(
+        showCheckmark: false,
+        selectedColor: BaseColor.lime,
+        avatar: Icon(switch (value) {
+          SalePayment.cash => Icons.payments_outlined,
+          SalePayment.bank => Icons.account_balance_outlined,
+          SalePayment.split => Icons.call_split,
+        }, size: 18),
         label: Text(label),
         selected: _payment == value,
         onSelected: enabled ? (_) => setState(() => _payment = value) : null,
@@ -205,7 +262,11 @@ class _CheckoutPageState extends State<CheckoutPage> {
 
   Future<void> _submit() async {
     FocusScope.of(context).unfocus();
-    final receipt = await _sales.submit(_payment, cash: _cashAmount);
+    final receipt = await _sales.submit(
+      _payment,
+      cash: _cashAmount,
+      discount: _discount.text,
+    );
     if (mounted && receipt != null) setState(() => _receipt = receipt);
   }
 

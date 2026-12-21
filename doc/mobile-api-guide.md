@@ -12,9 +12,11 @@
 
 Nếu chạy backend trên Windows, dùng `ipconfig` để xem IPv4 của card mạng đang kết nối. Từ điện thoại, thử mở `/api-docs/` bằng trình duyệt để kiểm tra đường mạng. Nếu trình duyệt mở được nhưng app báo chặn HTTP, kiểm tra cấu hình cleartext trên Android hoặc App Transport Security trên iOS cho môi trường phát triển. Dùng HTTPS khi triển khai. [Android Emulator](https://developer.android.com/studio/run/emulator-networking-address) · [Android Network Security](https://developer.android.com/privacy-and-security/security-config) · [Apple App Transport Security](https://developer.apple.com/documentation/security/preventing-insecure-network-connections)
 
-Các yêu cầu `POST` gửi JSON với `Content-Type: application/json`. Các API sau đăng nhập dùng header `Authorization: Bearer <accessToken>`. Các JSON bên dưới mô tả dữ liệu mẫu. Thay ID bằng giá trị thật do API trả về.
+Các yêu cầu `POST` gửi JSON với `Content-Type: application/json`. Các API yêu cầu xác thực dùng header `Authorization: Bearer <accessToken>`. Các JSON bên dưới mô tả dữ liệu mẫu. Thay ID bằng giá trị thật do API trả về.
 
 ## API và quyền truy cập
+
+Xem [17 API bổ sung và quy tắc tích hợp](frontend-new-apis.md) cho tài khoản, kho, hoàn đơn và báo cáo.
 
 | Phương thức và đường dẫn | Quyền | Thành công |
 | --- | --- | --- |
@@ -28,16 +30,16 @@ Các yêu cầu `POST` gửi JSON với `Content-Type: application/json`. Các A
 | `PATCH /api/products/{productId}` | `ADMIN`, `MANAGER` | `200` |
 | `PATCH /api/products/{productId}/units/{unitId}` | `ADMIN`, `MANAGER` | `200` |
 | `POST /api/inventory/import` | `ADMIN`, `MANAGER` | `201` |
-| `GET /api/shifts/current` | `CASHIER`, `MANAGER` | `200` |
-| `GET /api/shifts/history` | `CASHIER`, `MANAGER` | `200` |
-| `POST /api/shifts/open` | `CASHIER`, `MANAGER` | `201` |
+| `GET /api/shifts/current` | `CASHIER`, `MANAGER`, `ADMIN` | `200` |
+| `GET /api/shifts/history` | `CASHIER`, `MANAGER`, `ADMIN` | `200` |
+| `POST /api/shifts/open` | `CASHIER`, `MANAGER`, `ADMIN` | `201` |
 | `POST /api/pos/checkout` | `CASHIER`, `MANAGER` | `201` |
 | `GET /api/orders` | `CASHIER`, `MANAGER`, `ADMIN` | `200` |
 | `GET /api/orders/{id}` | `CASHIER`, `MANAGER`, `ADMIN` | `200` |
-| `POST /api/shifts/close` | `CASHIER`, `MANAGER` | `200` |
-| `GET /api/shifts/pending` | `MANAGER` | `200` |
-| `POST /api/shifts/approve` | `MANAGER` | `200` |
-| `GET /api/reports/sales` | `ADMIN` | `200` |
+| `POST /api/shifts/close` | `CASHIER`, `MANAGER`, `ADMIN` | `200` |
+| `GET /api/shifts/pending` | `MANAGER`, `ADMIN` | `200` |
+| `POST /api/shifts/approve` | `MANAGER`, `ADMIN` | `200` |
+| `GET /api/reports/sales` | `ADMIN`, `MANAGER` | `200` |
 
 ### Đăng nhập
 
@@ -64,9 +66,9 @@ Lưu token trong vùng lưu trữ bảo mật của app nếu cần duy trì phi
 
 ### Làm mới access token
 
-`POST /api/auth/refresh` nhận `{"refreshToken":"<refreshToken>"}` và trả `200` với `{"accessToken":"<accessToken_moi>"}`.
+Khi access token hết hạn hoặc API bảo vệ trả `401`, gửi `POST /api/auth/refresh` với trường `refreshToken`. Các yêu cầu đồng thời dùng chung một lần làm mới. Lưu cả `accessToken` và `refreshToken` mới cùng lúc trước khi gửi lại yêu cầu tối đa một lần. Nếu refresh trả `401`, yêu cầu đăng nhập lại. Refresh token dạng JWT cũ không còn hợp lệ.
 
-Khi API yêu cầu xác thực trả `401`, thử làm mới access token một lần rồi gửi lại request với access token mới. Giữ nguyên refresh token đã nhận khi đăng nhập. Nếu làm mới cũng trả `401`, đưa người dùng về màn hình đăng nhập.
+Đăng xuất thiết bị bằng `POST /api/auth/logout` với `refreshToken`. Đăng xuất mọi thiết bị dùng `POST /api/auth/logout-all` với Bearer. Cả hai trả `204`.
 
 ### Cấp tài khoản nhân viên
 
@@ -129,6 +131,8 @@ Phản hồi `200`
 - `price` là chuỗi thập phân. `barcode` có thể là `null` và `units` có thể là `[]`.
 - Nếu danh sách là `[]`, dùng tài khoản `ADMIN` hoặc `MANAGER` để tạo sản phẩm đầu tiên.
 
+`min_stock_threshold` là số nguyên không âm, mặc định 0. GET danh sách và tra mã vạch trả trường này. POST và PATCH sản phẩm nhận giá trị ngưỡng. Dùng `POST /api/products/{productId}/units` để bổ sung đơn vị bán.
+
 ### Tạo sản phẩm và đơn vị bán
 
 `POST /api/products`
@@ -150,7 +154,7 @@ Gửi ít nhất một đơn vị bán. Giá nhập vào là số JSON từ `0` 
 ### Tra cứu mã vạch và cập nhật sản phẩm
 
 - `GET /api/products/barcode/8931234567890` trả `id`, `sku`, `name`, `base_unit`, `available_base_qty` và đối tượng `unit` có cấu trúc giống một phần tử trong `units`. Dùng `unit.id` làm `unit_id` khi thanh toán. API trả `404` khi không tìm thấy mã hoặc sản phẩm đã ngừng bán.
-- `PATCH /api/products/{productId}` nhận các trường cần đổi trong `sku`, `name`, `is_active`. Gửi `{"is_active":false}` để ngừng bán hoặc `true` để mở bán lại. Phản hồi chứa `id`, `sku`, `name`, `base_unit` và `is_active`.
+- `PATCH /api/products/{productId}` nhận các trường cần đổi trong `sku`, `name`, `min_stock_threshold`, `is_active`. Gửi `{"is_active":false}` để ngừng bán hoặc `true` để mở bán lại. Phản hồi chứa `id`, `sku`, `name`, `base_unit` và `is_active`.
 - `PATCH /api/products/{productId}/units/{unitId}` nhận các trường cần đổi trong `unit_name`, `barcode`, `price`. Gửi `{"price":11000}` để đổi giá bán cho giao dịch mới hoặc `{"barcode":null}` để bỏ mã vạch. Phản hồi là đơn vị vừa cập nhật.
 
 ### Nhập lô hàng
@@ -194,7 +198,7 @@ Phản hồi `201`
 
 ### Lấy lại ca đang mở
 
-`GET /api/shifts/current` trả ca đang mở của tài khoản đang đăng nhập. App có thể gọi khi khởi động lại, sau khi mở ca nhận `409` hoặc khi vào màn hình **Đóng ca** để lấy `expectedCash` mới nhất. Giá trị này bằng tiền đầu ca cộng tổng các khoản thanh toán `CASH` đã ghi nhận thành công của ca đó. Ví dụ với một đơn thanh toán 55.000 ₫ bằng tiền mặt:
+`GET /api/shifts/current` trả ca đang mở của tài khoản đang đăng nhập. App có thể gọi khi khởi động lại, sau khi mở ca nhận `409` hoặc khi vào màn hình **Đóng ca** để lấy `expectedCash` mới nhất. Giá trị này bằng tiền đầu ca cộng tổng các khoản thanh toán `CASH` từ đơn `COMPLETED` của ca đó. Ví dụ với một đơn thanh toán 55.000 ₫ bằng tiền mặt:
 
 ```json
 { "shiftId": 1, "openingCash": 100000, "expectedCash": 155000, "openedAt": "2026-12-08T02:00:00.000Z" }
@@ -210,10 +214,12 @@ Phản hồi là `200` với body `null` nếu tài khoản chưa có ca mở.
 {
   "shiftId": 1,
   "items": [{ "unit_id": 3, "qty": 2 }],
-  "payments": [{ "method": "CASH", "amount": 20000 }]
+  "discountAmount": 2000,
+  "payments": [{ "method": "CASH", "amount": 18000 }]
 }
 ```
 
+- Ví dụ trên giả sử tiền hàng là 20.000 ₫. `discountAmount` mặc định 0, từ 0 đến `subtotal`. Tổng thanh toán phải bằng `subtotal - discountAmount`. Đơn vị không tồn tại hoặc sản phẩm ngừng bán trả `404`.
 - `shiftId` phải thuộc ca đang mở của tài khoản gọi API. Hai mảng `items` và `payments` phải có ít nhất một phần tử.
 - `unit_id` và `qty` là số nguyên dương. `qty` tính theo đơn vị bán đã chọn. Các đơn vị bán thuộc cùng sản phẩm dùng chung tồn kho.
 - `method` nhận `CASH`, `BANK` hoặc `MIXED`. `amount` là số JSON từ `0` đến `9999999999999.99`. Backend lấy giá bán từ danh mục rồi đối chiếu tổng các khoản thanh toán theo hai chữ số thập phân. Nếu tiền thanh toán thiếu hoặc thừa, API trả `400`.
@@ -223,7 +229,7 @@ Phản hồi là `200` với body `null` nếu tài khoản chưa có ca mở.
 Phản hồi `201`
 
 ```json
-{ "orderId": "1", "orderCode": "ORD539e1c9b9cb4d15dbe7bde04", "total": 20000 }
+{ "orderId": "1", "orderCode": "ORD539e1c9b9cb4d15dbe7bde04", "total": 18000 }
 ```
 
 `orderId` là chuỗi, còn `total` là số. App nên dùng `total` trả về để hiển thị kết quả bán hàng.
@@ -259,6 +265,8 @@ Dùng chuỗi `orderId` từ checkout hoặc từ `rows` để xem chi tiết. A
 
 Hai API tra cứu trả tiền dưới dạng chuỗi thập phân. Đơn giá và thành tiền được lưu lúc bán. Tên sản phẩm và đơn vị lấy từ danh mục hiện tại nên có thể thay đổi sau khi bán.
 
+`MANAGER` và `ADMIN` có thể hoàn toàn bộ đơn `COMPLETED` qua `POST /api/orders/{id}/return`. Đơn chuyển thành `REFUNDED`. Nếu nhận `409`, tải lại trạng thái đơn. Cần xác nhận quy tắc đối soát khi ca đã đóng trước khi áp dụng cho ca cũ.
+
 ### Đóng ca
 
 `POST /api/shifts/close`
@@ -267,7 +275,7 @@ Hai API tra cứu trả tiền dưới dạng chuỗi thập phân. Đơn giá v
 { "shiftId": 1, "actualCash": 120000 }
 ```
 
-`actualCash` là số tiền kiểm đếm thực tế từ `0` đến `9999999999999.99`. Backend tính `expected` bằng tiền mở ca cộng tổng khoản thanh toán có `method: CASH`. `BANK` và `MIXED` không được tính vào tiền mặt của ca. Khi cần ghi nhận đơn có cả tiền mặt và chuyển khoản, gửi hai dòng `CASH` và `BANK` với số tiền tương ứng.
+`actualCash` là số tiền kiểm đếm thực tế từ `0` đến `9999999999999.99`. Backend tính `expected` bằng tiền mở ca cộng tổng khoản thanh toán có `method: CASH` của đơn `COMPLETED`, loại đơn `REFUNDED`. `BANK` và `MIXED` không được tính vào tiền mặt của ca. Khi cần ghi nhận đơn có cả tiền mặt và chuyển khoản, gửi hai dòng `CASH` và `BANK` với số tiền tương ứng.
 
 Phản hồi `200`
 
@@ -281,7 +289,7 @@ Phản hồi `200`
 
 `GET /api/shifts/history?status=PENDING_APPROVAL&page=1&pageSize=20`
 
-`CASHIER` xem ca của mình. `MANAGER` xem ca của mọi tài khoản và có thể lọc theo `cashierId`, ví dụ `?cashierId=14&status=CLOSED`. Nếu `CASHIER` gửi mã tài khoản khác, API trả `403`.
+`CASHIER` xem ca của mình. `MANAGER` và `ADMIN` xem ca của mọi tài khoản và có thể lọc theo `cashierId`, ví dụ `?cashierId=14&status=CLOSED`. Nếu `CASHIER` gửi mã tài khoản khác, API trả `403`.
 
 Bộ lọc `status` nhận `OPEN`, `CLOSED` hoặc `PENDING_APPROVAL`. Bỏ qua `status` để xem cả ba trạng thái. Danh sách sắp xếp theo thời điểm mở ca mới nhất. Mặc định API trả trang `1` với tối đa `20` ca. `pageSize` tối đa là `100`.
 
@@ -291,13 +299,13 @@ Mỗi ca có mã ca, tài khoản thu ngân, trạng thái, thời điểm mở 
 
 ### Duyệt ca lệch tiền
 
-`GET /api/shifts/pending` trả về danh sách ca chờ duyệt cho `MANAGER`, gồm mã ca, tài khoản thu ngân, tiền dự kiến, tiền thực tế, chênh lệch, ghi chú và thời điểm kết ca. `expected`, `actual` và `variance` là chuỗi thập phân. Khi không có ca chờ duyệt, API trả `[]`.
+`GET /api/shifts/pending` trả về danh sách ca chờ duyệt cho `MANAGER` và `ADMIN`, gồm mã ca, tài khoản thu ngân, tiền dự kiến, tiền thực tế, chênh lệch, ghi chú và thời điểm kết ca. `expected`, `actual` và `variance` là chuỗi thập phân. Khi không có ca chờ duyệt, API trả `[]`.
 
 Sau khi xem giải trình, quản lý gọi `POST /api/shifts/approve` với body `{"shiftId":7}`. Phản hồi `200` là `{"shiftId":7,"status":"CLOSED"}`. API trả `404` nếu mã ca không tồn tại hoặc `409` nếu ca đang mở hay đã đóng. Nếu nhận `409`, tải lại danh sách ca chờ duyệt.
 
 ### Báo cáo doanh thu và lợi nhuận
 
-`GET /api/reports/sales?from=2026-12-01&to=2026-12-31&groupBy=day` dành cho `ADMIN`. Hai mốc ngày đều được tính theo múi giờ Việt Nam. Dùng `groupBy=month` để nhóm theo tháng hoặc `groupBy=shift` để nhóm theo ca. Có thể lọc một ca bằng `shiftId` và bỏ qua ngày.
+`GET /api/reports/sales?from=2026-12-01&to=2026-12-31&groupBy=day` dành cho `ADMIN` và `MANAGER`. Truyền cặp `from` và `to` hoặc chỉ `shiftId`, không kết hợp hai cách lọc. Hai mốc ngày đều được tính theo múi giờ Việt Nam. Dùng `groupBy=month` để nhóm theo tháng hoặc `groupBy=shift` để nhóm theo ca. Có thể lọc một ca bằng `shiftId` và bỏ qua ngày.
 
 ```json
 {
@@ -323,18 +331,19 @@ Lỗi từ các API trên thường có JSON dạng `{ "message": "..." }`. Dùn
 
 | Mã | Tình huống | Cách xử lý trên app |
 | --- | --- | --- |
-| `400` | Body sai định dạng, ca không hợp lệ, đơn vị bán không tồn tại, thanh toán sai tổng hoặc đóng ca lệch tiền thiếu `note` | Giữ dữ liệu đã nhập và hiển thị trường hoặc điều kiện cần sửa. |
+| `400` | Body sai định dạng, ca không hợp lệ, thanh toán sai tổng hoặc đóng ca lệch tiền thiếu `note` | Giữ dữ liệu đã nhập và hiển thị trường hoặc điều kiện cần sửa. |
 | `401` | Sai thông tin đăng nhập hoặc token thiếu, sai, hết hạn | Báo lỗi trên form đăng nhập. Với phiên đang dùng, thử làm mới access token trước khi yêu cầu đăng nhập lại. |
 | `403` | Tài khoản thiếu quyền | Báo không có quyền và kiểm tra lại `user.role`. |
 | `404` | Sản phẩm, đơn vị hoặc mã vạch không tìm thấy | Tải lại danh mục và kiểm tra ID hoặc mã vạch. |
 | `409` | Trùng tên đăng nhập, SKU hoặc mã vạch, ca đang mở, thiếu tồn kho, key đã dùng cho giỏ khác hoặc tiền ca vượt giới hạn | Đọc `message` để xử lý theo thao tác. |
+| `429` | Vượt giới hạn 10 lần đăng nhập hoặc 30 lần refresh trong 15 phút | Chờ trước khi thử lại, giữ phiên khi refresh bị giới hạn. |
 | `500` | Lỗi backend hoặc cơ sở dữ liệu | Hiển thị lỗi chung. Với thanh toán, giữ key và dữ liệu giao dịch để xử lý khi kết quả chưa rõ. |
 
 ## Luồng kiểm thử từ đăng nhập đến đóng ca
 
-1. Đăng nhập bằng tài khoản `MANAGER` và lưu `accessToken`.
+1. Đăng nhập bằng tài khoản `MANAGER` và lưu cả `accessToken` và `refreshToken`.
 2. Lấy danh sách sản phẩm. Nếu danh mục trống, tạo sản phẩm mẫu. Chọn một đơn vị bán giá `10000.00` và hệ số `1`, hoặc điều chỉnh số tiền và số lượng theo dữ liệu thật.
 3. Nhập 10 đơn vị cơ sở với `productId` của sản phẩm. Khi thử theo ngày khác, chọn hạn dùng còn hiệu lực hoặc bỏ `expDate`.
 4. Mở ca với `openingCash` là `100000`. Lưu `shiftId` trả về.
-5. Bán 2 đơn vị với `unit_id` đã chọn và thanh toán `20000` bằng `CASH`. Kiểm tra `total` và lưu `orderId`. Sau khi đã nhận phản hồi, gửi lại cùng key để kiểm tra API trả lại cùng `orderId`.
-6. Đóng ca với `actualCash` là `120000`. Nếu ca chỉ có giao dịch trên, phản hồi có `variance` bằng `0`.
+5. Bán 2 đơn vị với `unit_id` đã chọn với `discountAmount` bằng `2000` và thanh toán `18000` bằng `CASH`. Kiểm tra `total` và lưu `orderId`. Sau khi đã nhận phản hồi, gửi lại cùng key để kiểm tra API trả lại cùng `orderId`.
+6. Đóng ca với `actualCash` là `118000`. Nếu ca chỉ có giao dịch trên, phản hồi có `variance` bằng `0`.

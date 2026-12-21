@@ -35,6 +35,37 @@ const order = {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  test('Refund once and reload the order status', () async {
+    final dio = Dio(BaseOptions(baseUrl: 'https://example.invalid'));
+    var returns = 0;
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (o, h) {
+          if (o.method == 'POST') {
+            expect(o.uri.path, '/api/orders/42/return');
+            returns++;
+          }
+          h.resolve(
+            Response(
+              requestOptions: o,
+              statusCode: 200,
+              data: {...order, if (returns > 0) 'status': 'REFUNDED'},
+            ),
+          );
+        },
+      ),
+    );
+    final c = InvoiceController(
+      InvoiceRepository(dio),
+      orderId: '42',
+      canRefund: true,
+    );
+    await c.reload();
+    expect(await c.refund(c.detail.value!), InvoiceStrings.refunded);
+    expect(c.refundable, isFalse);
+    await c.refund(c.detail.value!);
+    expect(returns, 1);
+  });
   test('Read decimal prices, Vietnam date and split payments', () {
     final data = Invoice.parse(order, expectedId: '42');
     expect(data.items.single.price, 1000025);

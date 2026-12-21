@@ -40,11 +40,7 @@ class ShiftPage extends BaseGetWidget<ShiftController> {
         if (!didPop && !busy && internal) _back(context, screen);
       },
       child: BaseWidget(
-        appBar: _appBar(
-          context,
-          screen,
-          busy ? null : () => _back(context, screen),
-        ),
+        appBar: _appBar(screen, busy ? null : () => _back(context, screen)),
         backgroundColor: BaseColor.canvas,
         body: buildLoadingOverlay(() => _body(context, screen, error)),
         footer: _footer(context, screen, busy),
@@ -52,11 +48,7 @@ class ShiftPage extends BaseGetWidget<ShiftController> {
     );
   }
 
-  BaseAppBar _appBar(
-    BuildContext context,
-    ShiftScreen screen,
-    VoidCallback? onBack,
-  ) {
+  BaseAppBar _appBar(ShiftScreen screen, VoidCallback? onBack) {
     final title = switch (screen) {
       ShiftScreen.opening => StringValue.shiftOpeningTitle,
       ShiftScreen.closing => StringValue.shiftClosingTitle,
@@ -65,19 +57,10 @@ class ShiftPage extends BaseGetWidget<ShiftController> {
       _ when screen.isApproval => StringValue.shiftApprovalTitle,
       _ => StringValue.dashboardShifts,
     };
-    return BaseAppBar(
+    return BaseAppBar.section(
       title: title,
-      showLogo: false,
-      showAccountMenu: false,
-      backgroundColor: BaseColor.canvas,
-      leading: Center(
-        child: IconButton.filledTonal(
-          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-          style: IconButton.styleFrom(backgroundColor: BaseColor.paleLavender),
-          onPressed: onBack,
-          icon: const Icon(Icons.arrow_back_rounded, size: BaseSize.icon19),
-        ),
-      ),
+      onBack: onBack,
+      backEnabled: onBack != null,
     );
   }
 

@@ -1,4 +1,9 @@
 abstract final class ProductStrings {
+  static const alert = 'Cảnh báo sắp hết hàng',
+      alertHint =
+          'Sản phẩm xuất hiện trong mục Sắp hết khi tồn kho bán được bằng hoặc thấp hơn ngưỡng này.';
+  static const threshold = 'Ngưỡng cảnh báo tồn kho';
+  static const thresholdError = 'Nhập số nguyên không âm.';
   static const catalogEyebrow = 'SẢN PHẨM ĐANG HOẠT ĐỘNG';
   static const catalogTitle = 'Kệ hàng của bạn';
   static const catalogHint = 'Tìm theo tên, SKU hoặc mã vạch.';
@@ -35,7 +40,11 @@ abstract final class ProductStrings {
   static const selling = 'Đang bán';
   static const inactive = 'Đã ngừng bán';
   static const emptyInactive = 'Chưa có sản phẩm ngừng bán.';
-  static const restore = 'Khôi phục';
+  static const restore = 'Mở bán lại';
+  static const productCode = 'Mã sản phẩm',
+      sellingUnits = 'Số đơn vị bán',
+      sellingPrice = 'Giá bán',
+      barcodeLabel = 'Mã vạch';
   static const restored = 'Đã mở bán lại sản phẩm.';
   static const restoreError = 'Không thể khôi phục sản phẩm.';
   static const inactiveLookupError =
@@ -43,7 +52,7 @@ abstract final class ProductStrings {
   static const duplicate = 'Sản phẩm đã tồn tại';
   static const restoreHint = 'Mở bán lại sản phẩm này với thông tin đã lưu?';
   static const duplicateHint =
-      'Sản phẩm này đang ngừng bán. Khôi phục sẽ giữ thông tin cũ và bỏ nội dung vừa nhập.';
+      'Sản phẩm này đang ngừng bán. Mở bán lại sẽ giữ thông tin cũ và bỏ nội dung vừa nhập.';
   static const active = 'ĐANG BÁN';
   static const deactivate = 'Ngừng bán sản phẩm';
   static const deactivateHint =

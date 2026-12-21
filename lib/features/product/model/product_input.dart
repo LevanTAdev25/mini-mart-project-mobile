@@ -8,6 +8,11 @@ abstract final class ProductInput {
   static String? requiredText(String? value) =>
       value == null || value.trim().isEmpty ? ProductStrings.required : null;
 
+  static String? threshold(String? text) {
+    final value = int.tryParse(text?.trim() ?? '');
+    return value == null || value < 0 ? ProductStrings.thresholdError : null;
+  }
+
   static String? positiveInt(String? value) {
     final number = int.tryParse(value?.trim() ?? '');
     return number == null || number < 1 ? ProductStrings.positiveInteger : null;

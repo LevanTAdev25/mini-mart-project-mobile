@@ -27,11 +27,7 @@ class LoginPage extends BaseGetWidget<LoginController> {
 
   Widget _buildPage() {
     return BaseWidget(
-      appBar: BaseAppBar(
-        title: StringValue.loginTitle,
-        centerTitle: false,
-        showAccountMenu: false,
-      ),
+      appBar: BaseAppBar(title: StringValue.loginTitle, showAccountMenu: false),
       backgroundColor: BaseColor.canvas,
       body: _buildBody(),
       footer: _buildFooter(),
@@ -229,9 +225,17 @@ class LoginPage extends BaseGetWidget<LoginController> {
     if (message == null) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(bottom: BaseSpacing.space8),
-      child: Text(
-        message,
-        style: TextStyle(color: Get.theme.colorScheme.error),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(message, style: TextStyle(color: Get.theme.colorScheme.error)),
+          if (message == StringValue.loginConnectionError ||
+              message == StringValue.apiServerError)
+            TextButton(
+              onPressed: controller.checkConnection,
+              child: const Text(StringValue.checkServer),
+            ),
+        ],
       ),
     );
   }

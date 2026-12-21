@@ -43,7 +43,7 @@ class SalesController extends BaseGetxController {
     final user = _auth.getToken()?.user;
     return _accountId != null &&
         user?.id == _accountId &&
-        DashboardAccess.fromRole(user?.role).canManageShifts &&
+        DashboardAccess.fromRole(user?.role).canSell &&
         _session.allowAction();
   }
 
@@ -165,7 +165,17 @@ class SalesController extends BaseGetxController {
     );
   }
 
-  Future<SaleReceipt?> submit(SalePayment method, {int? cash}) async {
+  int? amountDue(String discount) {
+    final value = discount.trim().isEmpty ? 0 : ShiftCash.parseInput(discount);
+    if (value == null || value > total) return null;
+    return total - value;
+  }
+
+  Future<SaleReceipt?> submit(
+    SalePayment method, {
+    int? cash,
+    String discount = '',
+  }) async {
     if (!canAct || isLoadingOverlay.value || isShowLoading.value) return null;
     final existing = pending.value;
     if (existing != null) return _send(existing, saved: true);
@@ -179,20 +189,30 @@ class SalesController extends BaseGetxController {
       checkoutError.value = error;
       return null;
     }
+    final due = amountDue(discount);
+    if (due == null) {
+      checkoutError.value = SalesStrings.discountError;
+      return null;
+    }
     if (method == SalePayment.split &&
-        (cash == null || cash <= 0 || cash >= total)) {
+        (cash == null || cash <= 0 || cash >= due)) {
       checkoutError.value = SalesStrings.splitHint;
       return null;
     }
     final attempt = SaleAttempt.create(
       shift,
       cart.values,
-      _payments(method, cash),
+      _payments(method, cash, due),
+      discount: total - due,
     );
     return _send(attempt, saved: false);
   }
 
-  List<Map<String, Object>> _payments(SalePayment payment, int? cash) {
+  List<Map<String, Object>> _payments(
+    SalePayment payment,
+    int? cash,
+    int total,
+  ) {
     final (cashTotal, bankTotal) = switch (payment) {
       SalePayment.cash => (total, 0),
       SalePayment.bank => (0, total),
@@ -237,12 +257,15 @@ class SalesController extends BaseGetxController {
     final fallback = hadPending
         ? SalesStrings.submitError
         : SalesStrings.saveError;
-    if (status != 409) {
+    if (status != 409 && status != 404) {
       checkoutError.value = message(failure, fallback);
       return;
     }
 
-    final conflict = message(failure, StringValue.apiConflict);
+    final conflict = message(
+      failure,
+      status == 404 ? StringValue.apiNotFound : StringValue.apiConflict,
+    );
     try {
       final available = await _products.activeProducts();
       if (isClosed) return;

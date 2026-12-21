@@ -16,12 +16,7 @@ class ShiftHistoryPage extends BaseGetWidget<ShiftHistoryController> {
 
   @override
   Widget buildWidgets() => BaseWidget(
-    appBar: BaseAppBar(
-      title: StringValue.shiftHistoryTitle,
-      showLogo: false,
-      showAccountMenu: false,
-      backgroundColor: BaseColor.canvas,
-    ),
+    appBar: BaseAppBar.section(title: StringValue.shiftHistoryTitle),
     backgroundColor: BaseColor.canvas,
     body: Center(
       child: ConstrainedBox(

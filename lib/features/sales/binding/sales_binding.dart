@@ -32,7 +32,7 @@ class SalesMiddleware extends SessionMiddleware {
     final redirect = super.redirect(route);
     if (redirect != null) return redirect;
     final role = Get.find<AuthService>().getToken()?.user?.role;
-    if (DashboardAccess.fromRole(role).canManageShifts) return null;
+    if (DashboardAccess.fromRole(role).canSell) return null;
     return const RouteSettings(name: AppPages.dashboard);
   }
 }

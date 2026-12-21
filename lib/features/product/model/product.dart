@@ -41,6 +41,7 @@ class Product {
     required this.baseUnit,
     required this.units,
     this.availableBaseQty,
+    this.threshold = 0,
   });
 
   factory Product.fromJson(Object? data, {List<ProductUnit>? units}) {
@@ -58,6 +59,7 @@ class Product {
         name: name,
         sku: sku,
         baseUnit: baseUnit,
+        threshold: fields['min_stock_threshold'] as int? ?? 0,
         units: units ?? _readUnits(data),
         availableBaseQty: available is int && available >= 0 ? available : null,
       );
@@ -78,6 +80,7 @@ class Product {
   final String baseUnit;
   final List<ProductUnit> units;
   final int? availableBaseQty;
+  final int threshold;
 
   Product withUpdatedUnit(ProductUnit updated) => Product(
     id: id,
@@ -85,9 +88,11 @@ class Product {
     sku: sku,
     baseUnit: baseUnit,
     availableBaseQty: availableBaseQty,
+    threshold: threshold,
     units: [
       for (final unit in units)
         if (unit.id == updated.id) updated else unit,
+      if (!units.any((u) => u.id == updated.id)) updated,
     ],
   );
 }

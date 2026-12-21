@@ -21,7 +21,7 @@ class ShiftBinding extends Bindings {
     Get.lazyPut(
       () => ShiftController(
         Get.find(tag: tag),
-        canApprove: _access == DashboardAccess.manager,
+        canApprove: _access.canSupervise,
         approvalOnly: approvalOnly,
       ),
       tag: tag,
@@ -39,9 +39,7 @@ class ShiftMiddleware extends SessionMiddleware {
     final redirect = super.redirect(route);
     if (redirect != null) return redirect;
     final access = _access;
-    if (approvalOnly
-        ? access == DashboardAccess.manager
-        : access.canManageShifts) {
+    if (approvalOnly ? access.canSupervise : access.canManageShifts) {
       return null;
     }
     return const RouteSettings(name: AppPages.dashboard);
@@ -54,7 +52,7 @@ class ShiftHistoryBinding extends Bindings {
     Get.lazyPut(
       () => ShiftHistoryController(
         ShiftRepository(BaseApi().dio),
-        requiresCashierId: _access == DashboardAccess.manager,
+        requiresCashierId: _access.canSupervise,
         cashierId: Get.find<AuthService>().getToken()?.user?.id,
       ),
     );

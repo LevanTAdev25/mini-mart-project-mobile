@@ -1,3 +1,4 @@
+import 'package:mini_mart_flutter/const/inventory_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:mini_mart_flutter/base/appbar/base_app_bar.dart';
@@ -22,10 +23,7 @@ class DashboardPage extends GetView<DashboardController> {
   Widget build(BuildContext context) {
     final access = controller.access;
     return BaseWidget(
-      appBar: BaseAppBar(
-        title: StringValue.splashTitle,
-        backgroundColor: BaseColor.canvas,
-      ),
+      appBar: BaseAppBar(title: StringValue.splashTitle),
       backgroundColor: BaseColor.canvas,
       footer: DashboardNavigation(
         tabs: access.tabs,
@@ -57,7 +55,7 @@ class DashboardPage extends GetView<DashboardController> {
     return [
       const SizedBox(height: BaseSpacing.space16),
       _buildHero(context),
-      if (access == DashboardAccess.manager) ...[
+      if (access.canSupervise) ...[
         const SizedBox(height: BaseSpacing.space12),
         _buildApprovalShortcut(),
       ],
@@ -212,40 +210,37 @@ class DashboardPage extends GetView<DashboardController> {
 
   void _open(BuildContext context, DashboardDestination destination) {
     if (!Get.find<SessionGuard>().allowAction()) return;
+    final access = controller.access;
     if (destination == DashboardDestination.overview) return;
-    if (destination == DashboardDestination.invoices) {
-      Get.toNamed<void>(AppPages.invoices);
-      return;
-    }
-    if (destination == DashboardDestination.catalog) {
-      Get.toNamed<void>(AppPages.catalog);
-      return;
-    }
-    if (destination == DashboardDestination.sales &&
-        controller.access.canManageShifts) {
+    if (destination == DashboardDestination.sales && access.canSell) {
       _openSales();
       return;
     }
-    if (destination == DashboardDestination.inventoryImport &&
-        controller.access.canManageProducts) {
-      _openImport(context);
-      return;
-    }
-    if (destination == DashboardDestination.shifts &&
-        controller.access.canManageShifts) {
+    if (destination == DashboardDestination.shifts && access.canManageShifts) {
       _openShifts();
       return;
     }
-    if (destination == DashboardDestination.reports &&
-        controller.access == DashboardAccess.admin) {
-      Get.toNamed<void>(AppPages.salesReport);
+    if (destination == DashboardDestination.inventoryImport &&
+        access.canManageProducts) {
+      _openImport(context);
       return;
     }
-    if (destination == DashboardDestination.accounts &&
-        controller.access == DashboardAccess.admin) {
-      Get.toNamed<void>(AppPages.employeeAccount);
-      return;
-    }
+    final route = switch (destination) {
+      DashboardDestination.catalog => AppPages.catalog,
+      DashboardDestination.invoices => AppPages.invoices,
+      DashboardDestination.inventory when access.canSupervise =>
+        AppPages.inventory,
+      DashboardDestination.reports when access.canSupervise =>
+        AppPages.salesReport,
+      DashboardDestination.accounts when access == DashboardAccess.admin =>
+        AppPages.employeeAccount,
+      _ => null,
+    };
+    if (route == null) return _unavailable(context);
+    Get.toNamed<void>(route);
+  }
+
+  void _unavailable(BuildContext context) {
     final messenger = ScaffoldMessenger.of(context);
     messenger
       ..hideCurrentSnackBar()
@@ -578,6 +573,11 @@ extension on DashboardDestination {
       StringValue.dashboardShiftsDescription,
       Icons.schedule_rounded,
     ),
+    DashboardDestination.inventory => (
+      StockStrings.title,
+      StockStrings.hint,
+      Icons.warehouse_outlined,
+    ),
     DashboardDestination.inventoryImport => (
       StringValue.dashboardImport,
       StringValue.dashboardImportDescription,
@@ -603,6 +603,7 @@ extension on DashboardDestination {
   Color get cardColor => switch (this) {
     DashboardDestination.invoices ||
     DashboardDestination.catalog => BaseColor.lime,
+    DashboardDestination.inventory ||
     DashboardDestination.inventoryImport => BaseColor.peach,
     DashboardDestination.shifts ||
     DashboardDestination.accounts => BaseColor.pink,

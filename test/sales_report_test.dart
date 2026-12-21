@@ -1,7 +1,55 @@
+import 'package:dio/dio.dart';
+import 'package:mini_mart_flutter/features/sales_report/repository/sales_report_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mini_mart_flutter/features/sales_report/model/sales_report.dart';
 
 void main() {
+  test('Top products uses only dates, Excel keeps the sales filters', () async {
+    final dio = Dio(BaseOptions(baseUrl: 'https://example.invalid'));
+    final repo = SalesReportRepository(dio);
+    final filter = currentMonth(DateTime.utc(2026, 12));
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (o, h) {
+          if (o.path.endsWith('/export')) {
+            expect(o.queryParameters, filter.query);
+            expect(o.responseType, ResponseType.bytes);
+            return h.resolve(
+              Response(
+                requestOptions: o,
+                statusCode: 200,
+                data: <int>[80, 75, 3, 4],
+              ),
+            );
+          }
+          expect(o.queryParameters.containsKey('groupBy'), isFalse);
+          expect(o.queryParameters['sortBy'], 'qty');
+          h.resolve(
+            Response(
+              requestOptions: o,
+              statusCode: 200,
+              data: <String, dynamic>{
+                'rows': [
+                  {'name': 'Milk', 'totalBaseQty': 2, 'revenue': '5.35'},
+                ],
+              },
+            ),
+          );
+        },
+      ),
+    );
+    expect((await repo.top(filter, true)).single.revenue, 535);
+    expect(await repo.export(filter), hasLength(4));
+  });
+  test('A date range cannot be combined with shift ID', () {
+    final ReportFilter mixed = (
+      from: DateTime(2026),
+      to: DateTime(2026),
+      shiftId: '1',
+      group: ReportGroup.day,
+    );
+    expect(mixed.validationError, isNotNull);
+  });
   test('Vietnam month changes at 17:00 UTC including leap years', () {
     expect(currentMonth(DateTime.utc(2024, 1, 31, 17)).query, {
       'from': '2024-02-01',

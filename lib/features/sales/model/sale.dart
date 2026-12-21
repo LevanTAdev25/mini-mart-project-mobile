@@ -24,11 +24,13 @@ class SaleAttempt {
   factory SaleAttempt.create(
     int shiftId,
     Iterable<SaleLine> lines,
-    List<Map<String, Object>> payments,
-  ) => SaleAttempt(_newKey(), {
+    List<Map<String, Object>> payments, {
+    int discount = 0,
+  }) => SaleAttempt(_newKey(), {
     'shiftId': shiftId,
     'items': lines.map((line) => line.toJson()).toList(growable: false),
     'payments': payments,
+    if (discount > 0) 'discountAmount': ShiftCash.toJson(discount),
   });
 
   factory SaleAttempt.decode(String value) {
@@ -49,6 +51,7 @@ class SaleAttempt {
       _paymentFromJson(payment),
   ];
 
+  int get discount => ShiftCash.fromJson(payload['discountAmount'] ?? 0);
   int get total => payments.fold(0, (sum, payment) => sum + payment.$2);
 
   static (String, int) _paymentFromJson(Object? payment) {

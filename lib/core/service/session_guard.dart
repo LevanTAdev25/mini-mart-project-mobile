@@ -1,29 +1,151 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:mini_mart_flutter/base/api/base_api.dart';
 import 'package:get/get.dart';
 import 'package:mini_mart_flutter/base/dialog/base_dialog.dart';
 import 'package:mini_mart_flutter/const/string_value.dart';
 import 'package:mini_mart_flutter/core/routes/app_pages.dart';
 import 'package:mini_mart_flutter/core/service/auth_service.dart';
 
-class SessionGuard extends GetxService {
+class SessionGuard extends GetxService with WidgetsBindingObserver {
   SessionGuard(this._authService);
 
   final AuthService _authService;
   String? _expiringToken;
 
+  Future<bool>? _checking;
+  final checking = false.obs;
+
+  @override
+  void onInit() {
+    super.onInit();
+    _authService.onRefreshDue = _refreshEarly;
+  }
+
+  Future<void> _refreshEarly(String token) async {
+    if (isClosed || isExpiring(token) || _checking != null) return;
+    try {
+      await refreshOrSignIn(BaseApi().dio, token);
+    } on DioException {
+      // Keep a usable token on transient errors. The next request can retry.
+    } on FormatException {
+      // refreshOrSignIn already requested a new login.
+    }
+  }
+
+  bool isExpiring(String token) => token == _expiringToken;
+
   bool canUseAccessToken(String token) =>
-      token != _expiringToken && _authService.isAccessTokenValid(token);
+      !isExpiring(token) && _authService.isAccessTokenValid(token);
 
   bool allowAction() {
     final token = _authService.accessToken;
-    if (token == null) return false;
+    if (token == null || isExpiring(token)) return false;
     if (canUseAccessToken(token)) return true;
-    requestSignIn(token);
+    verifySession();
     return false;
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) {
+      _authService.onRefreshDue = null;
+      _authService.cancelRefresh();
+      return;
+    }
+    _authService.onRefreshDue = _refreshEarly;
+    if (Get.currentRoute != AppPages.initial) verifySession();
+  }
+
+  @override
+  void onClose() {
+    _authService.onRefreshDue = null;
+    _authService.cancelRefresh();
+    WidgetsBinding.instance.removeObserver(this);
+    super.onClose();
+  }
+
+  Future<bool> verifySession() {
+    final token = _authService.accessToken;
+    if (token == null || isExpiring(token)) return Future.value(false);
+    if (canUseAccessToken(token)) {
+      _authService.scheduleRefresh();
+      return Future.value(true);
+    }
+    if (!_authService.canRefresh) {
+      requestSignIn(token);
+      return Future.value(false);
+    }
+    return _checking ??= _verify(token).whenComplete(() => _checking = null);
+  }
+
+  Future<bool> _verify(String token) async {
+    final generation = _authService.generation;
+    while (!isClosed &&
+        generation == _authService.generation &&
+        !isExpiring(token)) {
+      checking.value = true;
+      try {
+        await refreshOrSignIn(BaseApi().dio, token);
+        final current = _authService.accessToken;
+        return !isClosed &&
+            generation == _authService.generation &&
+            current != null &&
+            canUseAccessToken(current);
+      } on FormatException {
+        return false;
+      } catch (error) {
+        if (isClosed ||
+            isExpiring(token) ||
+            _authService.accessToken != token) {
+          return false;
+        }
+        checking.value = false;
+        if (!await _retry(error)) return false;
+      } finally {
+        checking.value = false;
+      }
+    }
+    return false;
+  }
+
+  Future<bool> _retry(Object error) async {
+    final status = error is DioException ? error.response?.statusCode : null;
+    return await Get.dialog<bool>(
+          PopScope(
+            canPop: false,
+            child: BaseDialog(
+              title: StringValue.apiClientError,
+              message: switch (status) {
+                429 => StringValue.apiRateLimit,
+                null => StringValue.loginConnectionError,
+                _ => StringValue.apiServerError,
+              },
+              icon: Icons.sync_problem,
+              actionLabel: StringValue.dashboardRetry,
+              onAction: () => Get.back(result: true),
+            ),
+          ),
+          barrierDismissible: false,
+        ) ??
+        false;
+  }
+
+  Future<void> refreshOrSignIn(Dio dio, String token) async {
+    try {
+      await _authService.refresh(dio);
+    } on DioException catch (error) {
+      if (error.response?.statusCode == 401) requestSignIn(token);
+      rethrow;
+    } on FormatException {
+      requestSignIn(token);
+      rethrow;
+    }
   }
 
   void requestSignIn(String token) {
     if (_expiringToken != null || _authService.accessToken != token) return;
+    _authService.cancelRefresh();
     _expiringToken = token;
     final binding = WidgetsBinding.instance;
     binding.addPostFrameCallback((_) => _showExpiredDialog(token));

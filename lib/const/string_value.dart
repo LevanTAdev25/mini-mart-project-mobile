@@ -1,4 +1,28 @@
 abstract final class StringValue {
+  static const apiHealth = '/health';
+  static const checkServer = 'Kiểm tra kết nối',
+      serverReady = 'Máy chủ đã sẵn sàng. Hãy đăng nhập lại.';
+  static const apiMe = '/api/auth/me';
+  static const apiChangePassword = '/api/auth/change-password';
+  static const employees = 'Danh sách nhân viên',
+      accountEdit = 'Lưu thay đổi',
+      active = 'Hoạt động',
+      locked = 'Đã khóa',
+      all = 'Tất cả',
+      emptyUsers = 'Không có tài khoản phù hợp.';
+  static const currentPassword = 'Mật khẩu hiện tại',
+      newPassword = 'Mật khẩu mới',
+      changePassword = 'Đổi mật khẩu',
+      resetPassword = 'Đặt lại mật khẩu',
+      passwordDone = 'Đã đặt lại mật khẩu.',
+      passwordWarning = 'Sau khi đổi mật khẩu, tài khoản cần đăng nhập lại.',
+      accountError = 'Không thể cập nhật tài khoản.';
+  static const apiLogoutPath = '/api/auth/logout';
+  static const apiLogoutAllPath = '/api/auth/logout-all';
+  static const accountLogoutAll = 'Đăng xuất mọi thiết bị';
+  static const apiRateLimit = 'Quá nhiều yêu cầu. Vui lòng thử lại sau.';
+  static const logoutOffline =
+      'Đã thoát trên máy này. Chưa thể thu hồi phiên trên máy chủ.';
   static const empty = '';
 
   static const initialRoute = '/';
@@ -67,8 +91,13 @@ abstract final class StringValue {
   static const dashboardImportDescription = 'Nhập hàng vào kho';
   static const dashboardReports = 'Báo cáo';
   static const dashboardReportsDescription = 'Doanh thu và lợi nhuận';
-  static const dashboardAccounts = 'Cấp tài khoản';
-  static const dashboardAccountsDescription = 'Tạo tài khoản nhân viên';
+  static const dashboardAccounts = 'Nhân viên';
+  static const staffHeading = 'NHÂN SỰ',
+      staffHint = 'Quản lý vai trò và quyền truy cập của nhân viên.',
+      staffStatus = 'Trạng thái',
+      adminRole = 'Quản trị viên',
+      editStaff = 'Sửa thông tin';
+  static const dashboardAccountsDescription = 'Tài khoản và phân quyền';
   static const dashboardShiftCard = 'Ca bán hàng';
   static const dashboardShiftLoading = 'Đang tải trạng thái ca…';
   static const dashboardShiftClosed = 'CHƯA MỞ CA';

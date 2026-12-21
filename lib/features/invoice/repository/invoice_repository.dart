@@ -30,6 +30,23 @@ class InvoiceRepository {
     throw const FormatException();
   }
 
+  Future<void> refund(String id) async {
+    if (!RegExp(r'^[0-9]+$').hasMatch(id)) {
+      throw const FormatException();
+    }
+    final response = await _dio.postUri<Object?>(
+      _orders.replace(pathSegments: [..._orders.pathSegments, id, 'return']),
+      data: {},
+    );
+    if (response.data case {
+      'orderId': final String returned,
+      'status': 'REFUNDED',
+    } when returned == id) {
+      return;
+    }
+    throw const FormatException();
+  }
+
   Future<Invoice> detail(String id) async {
     if (!RegExp(r'^[a-zA-Z0-9_-]+$').hasMatch(id)) {
       throw const FormatException();

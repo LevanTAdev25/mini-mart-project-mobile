@@ -13,6 +13,7 @@ import 'package:mini_mart_flutter/core/service/auth_service.dart';
 import 'package:mini_mart_flutter/core/service/session_guard.dart';
 import 'package:mini_mart_flutter/core/theme/app_theme.dart';
 import 'package:mini_mart_flutter/features/login/model/login_response.dart';
+import 'package:mini_mart_flutter/features/shift/controller/shift_controller.dart';
 import 'package:mini_mart_flutter/features/shift/model/shift_cash.dart';
 import 'package:mini_mart_flutter/features/shift/view/shift_page.dart';
 
@@ -53,7 +54,7 @@ void main() {
     'Approval conflict refreshes the pending queue',
     _testApprovalConflict,
   );
-  testWidgets('Admin cannot open the shifts route', _testAccess);
+  testWidgets('Admin can open the shifts route', _testAccess);
   testWidgets('Cashier cannot open the approval route', _testApprovalAccess);
   testWidgets('Cashier reviews and filters their shift history', _testHistory);
   testWidgets(
@@ -157,6 +158,19 @@ Future<void> _testOpenConflict(WidgetTester tester) async {
   expect(find.text('#01'), findsOneWidget);
 }
 
+Future<void> _checkClosingBack(WidgetTester tester) async {
+  await _tap(tester, find.text(StringValue.shiftClosingTitle));
+  final busy = Get.find<ShiftController>().isLoadingOverlay;
+  busy.value = true;
+  await tester.pump();
+  final back = find.widgetWithIcon(IconButton, Icons.arrow_back_rounded);
+  expect(tester.widget<IconButton>(back).onPressed, isNull);
+  busy.value = false;
+  await tester.pumpAndSettle();
+  await _tap(tester, back);
+  expect(find.text(StringValue.shiftActiveTitle), findsOneWidget);
+}
+
 Future<void> _testVariance(WidgetTester tester) async {
   final api = await _dashboard(tester, 'CASHIER', {
     StringValue.apiCurrentShiftPath: [
@@ -170,6 +184,7 @@ Future<void> _testVariance(WidgetTester tester) async {
     ],
   });
   await _tap(tester, find.text(StringValue.dashboardShifts).last);
+  await _checkClosingBack(tester);
   await _startClosing(tester, '115.000');
   expect(find.text(StringValue.shiftExpectedCash), findsNothing);
   await _tap(tester, _button(StringValue.shiftConfirmClose));
@@ -261,11 +276,13 @@ Future<void> _testApprovalAccess(WidgetTester tester) async {
 }
 
 Future<void> _testAccess(WidgetTester tester) async {
-  final api = await _dashboard(tester, 'ADMIN', {});
+  final api = await _dashboard(tester, 'ADMIN', {
+    StringValue.apiCurrentShiftPath: [(200, null)],
+  });
   Get.toNamed<void>(AppPages.shifts);
   await tester.pumpAndSettle();
-  expect(find.byType(ShiftPage), findsNothing);
-  expect(api.requests, isEmpty);
+  expect(find.byType(ShiftPage), findsOneWidget);
+  expect(api.requests.single.uri.path, StringValue.apiCurrentShiftPath);
 }
 
 Future<void> _startClosing(WidgetTester tester, String cash) async {

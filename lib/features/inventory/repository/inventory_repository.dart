@@ -1,0 +1,51 @@
+import 'package:dio/dio.dart';
+import '../model/stock.dart';
+
+class InventoryRepository {
+  const InventoryRepository(this._dio);
+  final Dio _dio;
+  static const _adjust = '/api/inventory/adjust';
+
+  Future<StockPage> load(StockTab tab, int page, int filter) async {
+    final result = await _dio.get<Object?>(
+      tab.path,
+      queryParameters: {
+        if (tab != StockTab.low) 'page': page,
+        if (tab == StockTab.batches && filter == 1) 'expiringInDays': 30,
+        if (tab == StockTab.batches && filter == 2) 'status': 'EXPIRED',
+      },
+    );
+    final data = result.data;
+    final list = data is List && tab == StockTab.low
+        ? data
+        : (data as Map)['rows'] as List;
+    return (
+      rows: list
+          .map((item) => stockRow(tab, item as Map<String, dynamic>))
+          .toList(),
+      more: data is Map && data['hasMore'] == true,
+    );
+  }
+
+  Future<void> adjust(StockRow row, String kind, int delta, String note) async {
+    if (row.id == null || !validAdjustment(row.qty, kind, delta)) {
+      throw const FormatException();
+    }
+    final response = await _dio.post<Object?>(
+      _adjust,
+      data: {
+        'batchId': row.id,
+        'type': kind,
+        'qtyChange': delta,
+        if (note.trim().isNotEmpty) 'note': note.trim(),
+      },
+    );
+    if (response.data case {
+      'batchId': final int id,
+      'afterQty': int(),
+    } when id == row.id) {
+      return;
+    }
+    throw const FormatException();
+  }
+}

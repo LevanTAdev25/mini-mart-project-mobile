@@ -25,10 +25,11 @@ private final class InvoicePdf: NSObject, UIDocumentPickerDelegate {
   private var file: URL?
 
   func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
-    guard call.method == "save" else { return result(FlutterMethodNotImplemented) }
-    guard completion == nil, let args = call.arguments as? [String: String],
-          let text = args["text"], !text.isEmpty, let name = args["name"],
-          !name.contains("/"), name.hasSuffix(".pdf"),
+    let excel = call.method == "saveExcel"
+    guard excel || call.method == "save" else { return result(FlutterMethodNotImplemented) }
+    guard completion == nil, let args = call.arguments as? [String: Any],
+          let name = args["name"] as? String, !name.contains("/"),
+          name.hasSuffix(excel ? ".xlsx" : ".pdf"),
           let window = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
             .flatMap({ $0.windows }).first(where: { $0.isKeyWindow }),
           var presenter = window.rootViewController else {
@@ -41,7 +42,13 @@ private final class InvoicePdf: NSObject, UIDocumentPickerDelegate {
     file = url
     do {
       try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-      try render(text, to: url)
+      if excel, let bytes = args["bytes"] as? FlutterStandardTypedData, !bytes.data.isEmpty {
+        try bytes.data.write(to: url)
+      } else if !excel, let text = args["text"] as? String, !text.isEmpty {
+        try render(text, to: url)
+      } else {
+        throw CocoaError(.fileWriteUnknown)
+      }
       let picker: UIDocumentPickerViewController
       if #available(iOS 14, *) {
         picker = UIDocumentPickerViewController(forExporting: [url], asCopy: true)

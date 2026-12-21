@@ -3,7 +3,8 @@ import 'package:get/get.dart';
 import 'package:mini_mart_flutter/base/widget/base_widget.dart';
 import 'package:mini_mart_flutter/const/base_spacing.dart';
 import 'package:mini_mart_flutter/const/invoice_strings.dart';
-import 'package:mini_mart_flutter/const/sales_strings.dart';
+import 'package:mini_mart_flutter/base/widget/base_details.dart';
+import 'package:mini_mart_flutter/const/base_color.dart';
 import 'package:mini_mart_flutter/core/routes/app_pages.dart';
 import 'package:mini_mart_flutter/features/invoice/controller/invoice_controller.dart';
 import 'package:mini_mart_flutter/features/invoice/model/invoice.dart';
@@ -50,18 +51,13 @@ class InvoiceHistoryPage extends BaseGetWidget<InvoiceController> {
         if (index < rows.length) return _row(rows[index]);
         if (loading) return Center(child: BaseWidget.buildLoading());
         if (error != null) {
-          return Column(
-            children: [
-              Text(error),
-              TextButton(
-                onPressed: controller.retry,
-                child: const Text(SalesStrings.retry),
-              ),
-            ],
-          );
+          return BaseNotice(error, retry: controller.retry);
         }
         if (rows.isEmpty) {
-          return const Center(child: Text(InvoiceStrings.empty));
+          return const BaseNotice(
+            InvoiceStrings.empty,
+            icon: Icons.receipt_long_outlined,
+          );
         }
         if (more) {
           return TextButton(
@@ -77,26 +73,52 @@ class InvoiceHistoryPage extends BaseGetWidget<InvoiceController> {
   Widget _row(Invoice order) => Material(
     color: Colors.transparent,
     child: InkWell(
-      onTap: () =>
-          Get.toNamed<void>(AppPages.invoiceDetail, arguments: order.id),
+      onTap: () async {
+        final history = controller;
+        await Get.toNamed<void>(AppPages.invoiceDetail, arguments: order.id);
+        if (history.canRefund && !history.isClosed) await history.reload();
+      },
       child: ProductPanel(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            ProductSection(title: saleMoney(order.total)),
-            Text(InvoiceStrings.time(order.createdAt)),
-            const SizedBox(height: BaseSpacing.space10),
-            Row(
-              children: [
-                Expanded(child: Text(order.code)),
-                const Icon(Icons.chevron_right),
-              ],
+            BaseIdentity(
+              title: order.code,
+              subtitle: InvoiceStrings.time(order.createdAt),
+              icon: Icons.receipt_long_outlined,
+              trailing: const Icon(Icons.chevron_right),
             ),
-            Text(InvoiceStrings.staff(order.cashierId, order.shiftId)),
+            const SizedBox(height: BaseSpacing.space12),
+            Text(
+              InvoiceStrings.staff(order.cashierId, order.shiftId),
+              style: const TextStyle(color: BaseColor.muted),
+            ),
+            const SizedBox(height: BaseSpacing.space8),
+            _total(order),
           ],
         ),
       ),
     ),
+  );
+
+  Widget _total(Invoice order) => Wrap(
+    spacing: BaseSpacing.space12,
+    runSpacing: BaseSpacing.space6,
+    crossAxisAlignment: WrapCrossAlignment.center,
+    children: [
+      Text(
+        saleMoney(order.total),
+        style: const TextStyle(
+          fontSize: 18,
+          fontWeight: FontWeight.w800,
+          color: BaseColor.ink,
+        ),
+      ),
+      BaseBadge(
+        InvoiceStrings.status(order.status),
+        color: order.status == 'REFUNDED' ? BaseColor.peach : BaseColor.lime,
+      ),
+    ],
   );
 
   Widget _filters(BuildContext context) {

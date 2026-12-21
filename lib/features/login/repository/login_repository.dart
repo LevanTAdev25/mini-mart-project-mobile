@@ -8,6 +8,25 @@ class LoginRepository {
 
   final Dio _dio;
 
+  Future<bool> healthy() async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      StringValue.apiHealth,
+    );
+    return response.data?['status'] == 'ok';
+  }
+
+  Future<Map<String, dynamic>> profile() async {
+    final response = await _dio.get<Map<String, dynamic>>(StringValue.apiMe);
+    return response.data!;
+  }
+
+  Future<void> changePassword(String current, String next) async {
+    await _dio.post<void>(
+      StringValue.apiChangePassword,
+      data: {'currentPassword': current, 'newPassword': next},
+    );
+  }
+
   Future<LoginResponse> login(LoginModel credentials) async {
     final uri = Uri.parse(
       _dio.options.baseUrl,

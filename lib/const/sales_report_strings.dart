@@ -1,4 +1,14 @@
 abstract final class ReportStrings {
+  static const export = 'Xuất Excel',
+      exported = 'Đã lưu báo cáo Excel.',
+      top = 'Sản phẩm bán chạy',
+      valuation = 'Giá trị tồn kho hiện tại',
+      quantity = 'Số lượng',
+      details = 'Thống kê sản phẩm',
+      mixed = 'Chọn khoảng ngày hoặc mã ca, không chọn cả hai.';
+  static const current =
+      'Tính theo giá nhập. Số liệu có thể cập nhật chậm vài phút.';
+  static const topDates = 'Chọn khoảng ngày để xem sản phẩm bán chạy.';
   static const title = 'Doanh thu và lợi nhuận';
   static const description = 'Theo dõi các đơn hàng đã hoàn tất.';
   static const filters = 'Bộ lọc báo cáo';
@@ -18,7 +28,7 @@ abstract final class ReportStrings {
   static const hint = 'Nhập mã ca, ví dụ 01';
   static const help = 'Cách lọc';
   static const instructions =
-      'Ngày tính theo giờ Việt Nam. Khi lọc theo mã ca, có thể để trống khoảng ngày.';
+      'Ngày tính theo giờ Việt Nam. Khi lọc theo mã ca, hãy bỏ cả hai mốc ngày.';
   static const invalidDates = 'Chọn đủ hai ngày hoặc chỉ nhập mã ca.';
   static const reversed = 'Từ ngày phải trước hoặc bằng đến ngày.';
   static const invalidShift = 'Mã ca phải là số nguyên dương.';

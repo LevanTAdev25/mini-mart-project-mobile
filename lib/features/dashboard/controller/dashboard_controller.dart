@@ -27,7 +27,7 @@ class DashboardController extends BaseGetxController {
   }
 
   Future<void> loadShift() async {
-    if (isClosed || !access.canManageShifts || _isLoadingShift) return;
+    if (isClosed || !access.canSell || _isLoadingShift) return;
     _isLoadingShift = true;
     _shiftStatus.value = DashboardShiftStatus.loading;
     try {

@@ -8,9 +8,35 @@ import 'package:mini_mart_flutter/features/invoice/model/invoice.dart';
 import 'package:mini_mart_flutter/features/invoice/repository/invoice_repository.dart';
 
 class InvoiceController extends BaseGetxController {
-  InvoiceController(this.repository, {this.orderId});
+  InvoiceController(this.repository, {this.orderId, this.canRefund = false});
   final InvoiceRepository repository;
   final String? orderId;
+  final bool canRefund;
+  bool get refundable => canRefund && detail.value?.status == 'COMPLETED';
+
+  Future<String?> refund(Invoice order) async {
+    if (!refundable || isLoadingOverlay.value || detail.value != order) {
+      return null;
+    }
+    isLoadingOverlay.value = true;
+    var result = InvoiceStrings.refunded;
+    try {
+      await repository.refund(order.id);
+    } on BaseErrorResponse catch (error) {
+      result =
+          error.serverMessage ?? error.message ?? InvoiceStrings.checkStatus;
+    } catch (_) {
+      result = InvoiceStrings.checkStatus;
+    } finally {
+      if (!isClosed) {
+        detail.value = null;
+        await reload();
+        isLoadingOverlay.value = false;
+      }
+    }
+    return result;
+  }
+
   final rows = <Invoice>[].obs;
   final detail = Rxn<Invoice>();
   final range = Rxn<DateTimeRange>();

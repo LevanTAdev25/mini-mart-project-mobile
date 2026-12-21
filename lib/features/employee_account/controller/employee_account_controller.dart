@@ -26,6 +26,21 @@ class EmployeeAccountController extends BaseGetxController {
   final _role = EmployeeRole.cashier.obs;
   final _obscurePassword = true.obs;
 
+  @override
+  void onInit() {
+    super.onInit();
+    loadStaff();
+  }
+
+  void resetForm() {
+    fullName.clear();
+    username.clear();
+    password.clear();
+    errorMessage.value = null;
+    _role.value = EmployeeRole.cashier;
+    _obscurePassword.value = true;
+  }
+
   EmployeeRole get role => _role.value;
   bool get obscurePassword => _obscurePassword.value;
 
@@ -48,9 +63,9 @@ class EmployeeAccountController extends BaseGetxController {
     return null;
   }
 
-  String? validatePassword(String? value) {
+  static String? validatePassword(String? value) {
     final text = value ?? StringValue.empty;
-    if (text.isEmpty) return StringValue.loginPasswordRequired;
+    if (text.trim().isEmpty) return StringValue.loginPasswordRequired;
     if (text.runes.length < _passwordMinimum) {
       return StringValue.employeePasswordTooShort;
     }
@@ -59,6 +74,53 @@ class EmployeeAccountController extends BaseGetxController {
     }
     return null;
   }
+
+  final staff = <Employee>[].obs;
+  final staffRole = Rxn<String>(), staffError = RxnString();
+  final active = Rxn<bool>();
+  final more = false.obs;
+  int _page = 0;
+
+  Future<void> loadStaff({bool next = false}) async {
+    if (isShowLoading.value || isClosed) return;
+    isShowLoading.value = true;
+    staffError.value = null;
+    if (!next) {
+      staff.clear();
+      more.value = false;
+      _page = 0;
+    }
+    try {
+      final result = await _repository.list(
+        _page + 1,
+        staffRole.value,
+        active.value,
+      );
+      if (isClosed) return;
+      _page++;
+      staff.addAll(result.rows);
+      more.value = result.more;
+    } catch (e) {
+      staffError.value = e is BaseErrorResponse
+          ? e.message
+          : StringValue.loginConnectionError;
+    } finally {
+      isShowLoading.value = false;
+    }
+  }
+
+  Future<void> updateEmployee(
+    Employee user,
+    String name,
+    String role,
+    bool enabled,
+  ) async {
+    await _repository.update(user, name, role, enabled);
+    await loadStaff();
+  }
+
+  Future<void> reset(Employee user, String value) =>
+      _repository.reset(user, value);
 
   Future<bool> createAccount() async {
     if (isClosed || isLoadingOverlay.value) return false;

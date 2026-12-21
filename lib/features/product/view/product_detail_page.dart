@@ -25,6 +25,9 @@ class ProductDetailPage extends StatefulWidget {
 class _ProductDetailPageState extends BaseProductForm<ProductDetailPage> {
   late var _product = widget.product;
   late final _name = TextEditingController(text: _product.name);
+  late final _threshold = TextEditingController(
+    text: _product.threshold.toString(),
+  );
   late final _sku = TextEditingController(text: _product.sku);
 
   @override
@@ -34,6 +37,7 @@ class _ProductDetailPageState extends BaseProductForm<ProductDetailPage> {
   void dispose() {
     _name.dispose();
     _sku.dispose();
+    _threshold.dispose();
     super.dispose();
   }
 
@@ -53,6 +57,14 @@ class _ProductDetailPageState extends BaseProductForm<ProductDetailPage> {
       _status(),
       const ProductSection(title: ProductStrings.units),
       for (final unit in _product.units) _buildUnit(unit),
+      if (products.canManage) ...[
+        FilledButton.tonalIcon(
+          onPressed: saving ? null : () => _editUnit(null),
+          icon: const Icon(Icons.add),
+          label: const Text(ProductStrings.addUnit),
+        ),
+        StockThresholdPanel(_threshold),
+      ],
     ],
   );
 
@@ -125,7 +137,7 @@ class _ProductDetailPageState extends BaseProductForm<ProductDetailPage> {
     );
   }
 
-  Future<void> _editUnit(ProductUnit unit) async {
+  Future<void> _editUnit(ProductUnit? unit) async {
     if (!products.hasSession) return;
     final updated = await Navigator.of(context).push<Product>(
       MaterialPageRoute(
@@ -141,8 +153,15 @@ class _ProductDetailPageState extends BaseProductForm<ProductDetailPage> {
   Future<void> _save() async {
     final name = _name.text.trim();
     final sku = _sku.text.trim();
-    if (name == _product.name && sku == _product.sku) return;
-    await submit(() => products.saveDetails(_product, name, sku), (updated) {
+    final threshold = int.tryParse(_threshold.text);
+    if (name == _product.name &&
+        sku == _product.sku &&
+        threshold == _product.threshold) {
+      return;
+    }
+    await submit(() => products.saveDetails(_product, name, sku, threshold!), (
+      updated,
+    ) {
       setState(() => _product = updated);
       showProductMessage(context, ProductStrings.saved);
     });

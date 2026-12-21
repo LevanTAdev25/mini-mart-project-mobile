@@ -11,18 +11,23 @@ import io.flutter.plugin.common.MethodChannel
 
 class InvoicePdf(private val activity: Activity) : MethodChannel.MethodCallHandler {
     private val requestCode = 4812
-    private var pending: Pair<String, MethodChannel.Result>? = null
+    private data class Document(val text: String?, val bytes: ByteArray?, val result: MethodChannel.Result)
+    private var pending: Document? = null
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
-        if (call.method != "save") return result.notImplemented()
+        val excel = call.method == "saveExcel"
+        if (!excel && call.method != "save") return result.notImplemented()
         val text = call.argument<String>("text")
-        if (pending != null || text.isNullOrBlank()) return result.error("invalid", null, null)
+        val bytes = if (excel) call.argument<ByteArray>("bytes") else null
+        val invalid = if (excel) bytes == null || bytes.isEmpty() else text.isNullOrBlank()
+        if (pending != null || invalid) return result.error("invalid", null, null)
         val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
-            type = "application/pdf"
+            type = if (excel) "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                else "application/pdf"
             putExtra(Intent.EXTRA_TITLE, call.argument<String>("name"))
         }
-        pending = text to result
+        pending = Document(text, bytes, result)
         try {
             activity.startActivityForResult(intent, requestCode)
         } catch (_: Exception) {
@@ -33,7 +38,7 @@ class InvoicePdf(private val activity: Activity) : MethodChannel.MethodCallHandl
 
     fun handle(request: Int, status: Int, uri: Uri?): Boolean {
         if (request != requestCode) return false
-        val (text, result) = pending ?: return false
+        val (text, bytes, result) = pending ?: return false
         pending = null
         if (status != Activity.RESULT_OK || uri == null) {
             result.success(false)
@@ -41,7 +46,11 @@ class InvoicePdf(private val activity: Activity) : MethodChannel.MethodCallHandl
         }
         Thread {
             try {
-                write(uri, text)
+                if (bytes != null) {
+                    checkNotNull(activity.contentResolver.openOutputStream(uri)).use { it.write(bytes) }
+                } else {
+                    write(uri, checkNotNull(text))
+                }
                 activity.runOnUiThread { result.success(true) }
             } catch (_: Exception) {
                 activity.runOnUiThread { result.error("write", null, null) }

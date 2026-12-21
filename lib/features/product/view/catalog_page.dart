@@ -1,3 +1,4 @@
+import 'package:mini_mart_flutter/base/widget/base_details.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:mini_mart_flutter/base/api/base_error_response.dart';
@@ -102,7 +103,10 @@ class CatalogPage extends BaseGetWidget<ProductController> {
       trailing: '${matches.length} ${ProductStrings.productCount}',
     ),
     const SizedBox(height: BaseSpacing.space8),
-    if (matches.isEmpty) ProductPanel(child: Text(_emptyMessage)),
+    if (matches.isEmpty)
+      controller.inactive.value
+          ? BaseNotice(_emptyMessage, icon: Icons.inventory_2_outlined)
+          : ProductPanel(child: Text(_emptyMessage)),
     for (final product in matches)
       controller.inactive.value
           ? _inactiveTile(context, product)
@@ -129,14 +133,69 @@ class CatalogPage extends BaseGetWidget<ProductController> {
     ),
   ];
 
-  Widget _inactiveTile(BuildContext context, Product product) => ListTile(
-    title: Text(product.name),
-    subtitle: Text(product.sku),
-    trailing: TextButton(
-      onPressed: () => _restore(context, product),
-      child: const Text(ProductStrings.restore),
+  Widget _inactiveTile(BuildContext context, Product product) => Padding(
+    padding: const EdgeInsets.only(bottom: BaseSpacing.space12),
+    child: ProductPanel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: BaseSpacing.space10,
+        children: [
+          BaseIdentity(
+            title: product.name,
+            subtitle: StringValue.empty,
+            tint: BaseColor.pink,
+            icon: Icons.inventory_2_outlined,
+          ),
+          const Align(
+            alignment: Alignment.centerLeft,
+            child: BaseBadge(
+              ProductStrings.inactive,
+              color: BaseColor.pink,
+              icon: Icons.pause_circle_outline,
+            ),
+          ),
+          const Divider(height: 1, color: BaseColor.outline),
+          ..._inactiveDetails(product),
+          FilledButton.tonalIcon(
+            style: FilledButton.styleFrom(
+              backgroundColor: BaseColor.lavender,
+              foregroundColor: BaseColor.primary,
+            ),
+            onPressed: () => _restore(context, product),
+            icon: const Icon(Icons.restore_rounded),
+            label: const Text(ProductStrings.restore),
+          ),
+        ],
+      ),
     ),
   );
+
+  List<Widget> _inactiveDetails(Product product) {
+    final unit = product.units.firstWhereOrNull((u) => u.rate == 1);
+    final barcode = ProductInput.optionalText(
+      unit?.barcode ?? StringValue.empty,
+    );
+    final price = unit == null
+        ? ProductStrings.emptyValue
+        : '${ProductInput.displayMoney(unit.price)} ${ProductStrings.currency}';
+    return [
+      BaseDetailRow(label: ProductStrings.productCode, value: product.sku),
+      BaseDetailRow(label: ProductStrings.baseUnit, value: product.baseUnit),
+      BaseDetailRow(
+        label: ProductStrings.sellingUnits,
+        value: product.units.length.toString(),
+      ),
+      BaseDetailRow(
+        label: ProductStrings.sellingPrice,
+        value: price,
+        valueColor: BaseColor.primary,
+      ),
+      BaseDetailRow(
+        label: ProductStrings.barcodeLabel,
+        value: barcode ?? ProductStrings.emptyValue,
+      ),
+    ];
+  }
 
   Widget _loadFailure(String failure) => ProductPanel(
     child: Column(
@@ -289,6 +348,8 @@ class CatalogPage extends BaseGetWidget<ProductController> {
         Navigator.of(context).maybePop();
       case DashboardDestination.shifts:
         Get.toNamed<void>(AppPages.shifts);
+      case DashboardDestination.reports:
+        Get.toNamed<void>(AppPages.salesReport);
       case DashboardDestination.sales:
         Get.toNamed<void>(AppPages.sales);
       default:

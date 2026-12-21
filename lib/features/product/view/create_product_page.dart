@@ -18,6 +18,7 @@ class CreateProductPage extends StatefulWidget {
 
 class _CreateProductPageState extends BaseProductForm<CreateProductPage> {
   final _name = TextEditingController();
+  final _threshold = TextEditingController(text: '0');
   final _sku = TextEditingController();
   final _base = TextEditingController();
   final _units = [_UnitFields()];
@@ -29,6 +30,7 @@ class _CreateProductPageState extends BaseProductForm<CreateProductPage> {
   void dispose() {
     _name.dispose();
     _sku.dispose();
+    _threshold.dispose();
     _base.dispose();
     for (final unit in _units) {
       unit.dispose();
@@ -66,6 +68,7 @@ class _CreateProductPageState extends BaseProductForm<CreateProductPage> {
         icon: const Icon(Icons.add),
         label: const Text(ProductStrings.addUnit),
       ),
+      StockThresholdPanel(_threshold),
     ],
   );
 
@@ -102,7 +105,7 @@ class _CreateProductPageState extends BaseProductForm<CreateProductPage> {
           ),
         _unitIdentity(unit),
         _unitPrice(unit),
-        _conversionPreview(unit),
+        UnitPreview(name: unit.name, rate: unit.rate, baseController: _base),
       ],
     ),
   );
@@ -156,22 +159,6 @@ class _CreateProductPageState extends BaseProductForm<CreateProductPage> {
     unit.barcode.text = code;
   }
 
-  Widget _conversionPreview(_UnitFields unit) => ListenableBuilder(
-    listenable: Listenable.merge([unit.name, unit.rate, _base]),
-    builder: (context, _) {
-      final name = unit.name.text.trim();
-      final base = _base.text.trim();
-      final rate = int.tryParse(unit.rate.text.trim());
-      if (name.isEmpty || base.isEmpty || rate == null || rate < 1) {
-        return const SizedBox.shrink();
-      }
-      return Text(
-        ProductStrings.conversion(name, rate, base),
-        style: Theme.of(context).textTheme.bodySmall,
-      );
-    },
-  );
-
   void _remove(_UnitFields unit) {
     setState(() => _units.remove(unit));
     WidgetsBinding.instance.addPostFrameCallback((_) => unit.dispose());
@@ -186,6 +173,7 @@ class _CreateProductPageState extends BaseProductForm<CreateProductPage> {
       (product) => mounted
           ? confirmRestore(context, product, duplicate: true)
           : Future.value(false),
+      threshold: int.parse(_threshold.text),
     ),
     (restored) => Navigator.of(context).pop(restored),
   );

@@ -47,6 +47,7 @@ class BaseErrorResponse extends DioException {
       403 => StringValue.apiForbidden,
       404 => StringValue.apiNotFound,
       409 => StringValue.apiConflict,
+      429 => StringValue.apiRateLimit,
       >= 500 => StringValue.apiServerError,
       _ => StringValue.apiClientError,
     };

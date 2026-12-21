@@ -37,7 +37,9 @@ extension ReportQuery on ReportFilter {
             (int.tryParse(shiftId) ?? 0) <= 0)) {
       return ReportStrings.invalidShift;
     }
-    if (from == null && to == null && shiftId.isNotEmpty) return null;
+    if (shiftId.isNotEmpty) {
+      return from == null && to == null ? null : ReportStrings.mixed;
+    }
     if (from == null || to == null) return ReportStrings.invalidDates;
     if (from!.isAfter(to!)) return ReportStrings.reversed;
     return null;
@@ -59,6 +61,13 @@ extension ReportQuery on ReportFilter {
     group.label,
   );
 }
+
+typedef BestSeller = ({String name, int qty, int revenue});
+BestSeller parseBestSeller(dynamic item) => (
+  name: item['name'] as String,
+  qty: item['totalBaseQty'] as int,
+  revenue: ShiftCash.fromJson(item['revenue']),
+);
 
 typedef ReportRow = ({
   String bucket,

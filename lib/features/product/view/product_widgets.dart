@@ -1,3 +1,5 @@
+import 'package:mini_mart_flutter/base/widget/base_details.dart';
+import 'package:mini_mart_flutter/features/product/model/product_input.dart';
 import 'package:flutter/material.dart';
 import 'package:mini_mart_flutter/base/appbar/base_app_bar.dart';
 import 'package:mini_mart_flutter/base/button/base_primary_button.dart';
@@ -24,14 +26,7 @@ class ProductLayout extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => BaseWidget(
-    appBar: BaseAppBar(
-      title: title,
-      centerTitle: false,
-      showLogo: false,
-      showAccountMenu: false,
-      backgroundColor: BaseColor.canvas,
-      foregroundColor: BaseColor.ink,
-    ),
+    appBar: BaseAppBar.section(title: title),
     backgroundColor: BaseColor.canvas,
     footer: footer,
     body: body,
@@ -110,6 +105,67 @@ class ProductField extends BaseTextFormField {
   }) : super(hintText: StringValue.empty);
 }
 
+class StockThresholdPanel extends StatelessWidget {
+  const StockThresholdPanel(this.controller, {super.key});
+  final TextEditingController controller;
+  @override
+  Widget build(BuildContext context) => ProductPanel(
+    color: BaseColor.peach,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: BaseSpacing.space8,
+      children: [
+        const Row(
+          spacing: BaseSpacing.space8,
+          children: [
+            Icon(Icons.notifications_none_rounded, color: BaseColor.deepPurple),
+            Expanded(child: ProductSection(title: ProductStrings.alert)),
+          ],
+        ),
+        ProductField(
+          label: ProductStrings.threshold,
+          controller: controller,
+          validator: ProductInput.threshold,
+          keyboardType: TextInputType.number,
+        ),
+        Text(
+          ProductStrings.alertHint,
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      ],
+    ),
+  );
+}
+
+class UnitPreview extends StatelessWidget {
+  const UnitPreview({
+    super.key,
+    required this.name,
+    required this.rate,
+    this.base = StringValue.empty,
+    this.baseController,
+  });
+  final TextEditingController name, rate;
+  final String base;
+  final TextEditingController? baseController;
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([name, rate, baseController]),
+    builder: (context, _) {
+      final title = name.text.trim();
+      final unit = baseController?.text.trim() ?? base;
+      final value = int.tryParse(rate.text.trim());
+      if (title.isEmpty || unit.isEmpty || value == null || value < 1) {
+        return const SizedBox.shrink();
+      }
+      return Text(
+        ProductStrings.conversion(title, value, unit),
+        style: Theme.of(context).textTheme.bodySmall,
+      );
+    },
+  );
+}
+
 class ProductFields extends StatelessWidget {
   const ProductFields({super.key, required this.children});
 
@@ -161,6 +217,21 @@ class ProductSection extends StatelessWidget {
   );
 }
 
+Widget _restoreContent(Product product, String hint) => Column(
+  mainAxisSize: MainAxisSize.min,
+  spacing: BaseSpacing.space16,
+  crossAxisAlignment: CrossAxisAlignment.start,
+  children: [
+    BaseIdentity(
+      title: product.name,
+      subtitle: '${ProductStrings.sku} · ${product.sku}',
+      tint: BaseColor.lavender,
+      icon: Icons.restore_rounded,
+    ),
+    Text(hint, style: const TextStyle(color: BaseColor.muted)),
+  ],
+);
+
 Future<bool> confirmRestore(
   BuildContext context,
   Product product, {
@@ -172,11 +243,13 @@ Future<bool> confirmRestore(
   return await showDialog<bool>(
         context: context,
         builder: (dialog) => AlertDialog(
+          backgroundColor: BaseColor.surface,
+          insetPadding: BaseSpacing.employeeAccountBody,
           scrollable: true,
           title: Text(
             duplicate ? ProductStrings.duplicate : ProductStrings.restore,
           ),
-          content: Text('${product.name} · ${product.sku}\n\n$hint'),
+          content: _restoreContent(product, hint),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialog, false),

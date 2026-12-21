@@ -1,3 +1,4 @@
+import 'package:mini_mart_flutter/base/widget/base_details.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:mini_mart_flutter/base/widget/base_widget.dart';
@@ -42,38 +43,92 @@ class InvoiceDetailPage extends BaseGetWidget<InvoiceController> {
     );
   }
 
+  Future<void> _confirm(BuildContext context, Invoice order) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => _refundDialog(dialog, order),
+    );
+    if (accepted != true || !context.mounted) return;
+    final message = await controller.refund(order);
+    if (message != null && messenger.mounted) {
+      messenger.showSnackBar(SnackBar(content: Text(message)));
+    }
+  }
+
+  Widget _refundDialog(BuildContext dialog, Invoice order) => AlertDialog(
+    backgroundColor: BaseColor.surface,
+    insetPadding: BaseSpacing.employeeAccountBody,
+    scrollable: true,
+    title: BaseIdentity(
+      title: InvoiceStrings.refund,
+      subtitle: order.code,
+      icon: Icons.assignment_return_outlined,
+      tint: BaseColor.peach,
+    ),
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      spacing: BaseSpacing.space12,
+      children: [
+        BaseAmount(
+          label: InvoiceStrings.refundTotal,
+          amount: saleMoney(order.total),
+          color: BaseColor.peach,
+        ),
+        const Text(InvoiceStrings.refundWarning),
+      ],
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(dialog),
+        child: const Text(InvoiceStrings.cancel),
+      ),
+      FilledButton(
+        onPressed: () => Navigator.pop(dialog, true),
+        child: const Text(InvoiceStrings.refund),
+      ),
+    ],
+  );
+
   Widget _body() {
     final order = controller.detail.value;
     if (order == null) {
       return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(controller.error.value ?? InvoiceStrings.error),
-            TextButton(
-              onPressed: controller.retry,
-              child: const Text(SalesStrings.retry),
-            ),
-          ],
+        child: BaseNotice(
+          controller.error.value ?? InvoiceStrings.error,
+          retry: controller.retry,
         ),
       );
     }
-    return ListView(
-      padding: BaseSpacing.employeeAccountBody,
-      children: [
-        ProductHeading(
-          eyebrow: InvoiceStrings.status(order.status),
-          title: order.code,
-          subtitle:
-              '${InvoiceStrings.time(order.createdAt)}\n${InvoiceStrings.staff(order.cashierId, order.shiftId)}',
-        ),
-        const SizedBox(height: BaseSpacing.space14),
-        _items(order),
-        const SizedBox(height: BaseSpacing.space12),
-        ..._payment(order),
-      ],
-    );
+    return _details(order);
   }
+
+  Widget _details(Invoice order) => ListView(
+    padding: BaseSpacing.employeeAccountBody,
+    children: [
+      ProductHeading(
+        eyebrow: InvoiceStrings.status(order.status),
+        title: order.code,
+        subtitle:
+            '${InvoiceStrings.time(order.createdAt)}\n${InvoiceStrings.staff(order.cashierId, order.shiftId)}',
+      ),
+      const SizedBox(height: BaseSpacing.space14),
+      _items(order),
+      const SizedBox(height: BaseSpacing.space12),
+      ..._payment(order),
+      const SizedBox(height: BaseSpacing.space16),
+      if (controller.refundable)
+        Builder(
+          builder: (context) => OutlinedButton.icon(
+            icon: const Icon(Icons.assignment_return_outlined),
+            onPressed: controller.isLoadingOverlay.value
+                ? null
+                : () => _confirm(context, order),
+            label: const Text(InvoiceStrings.refund),
+          ),
+        ),
+    ],
+  );
 
   Widget _items(Invoice order) => ProductPanel(
     child: Column(
@@ -97,12 +152,12 @@ class InvoiceDetailPage extends BaseGetWidget<InvoiceController> {
   );
 
   List<Widget> _payment(Invoice order) => [
-    ProductPanel(
-      color: BaseColor.lime,
-      child: ProductSection(
-        title: SalesStrings.total,
-        trailing: saleMoney(order.total),
-      ),
+    BaseAmount(
+      label: order.status == 'REFUNDED'
+          ? InvoiceStrings.refundTotal
+          : SalesStrings.total,
+      amount: saleMoney(order.total),
+      color: order.status == 'REFUNDED' ? BaseColor.peach : BaseColor.lime,
     ),
     const SizedBox(height: BaseSpacing.space14),
     const ProductSection(title: SalesStrings.payment),

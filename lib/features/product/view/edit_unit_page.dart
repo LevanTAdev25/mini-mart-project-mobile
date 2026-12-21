@@ -17,24 +17,28 @@ class EditUnitPage extends StatefulWidget {
 
   final ProductController products;
   final Product product;
-  final ProductUnit unit;
+  final ProductUnit? unit;
 
   @override
   State<EditUnitPage> createState() => _EditUnitPageState();
 }
 
 class _EditUnitPageState extends BaseProductForm<EditUnitPage> {
-  late final _name = TextEditingController(text: widget.unit.name);
+  final _rate = TextEditingController();
+  late final _name = TextEditingController(text: widget.unit?.name);
   late final _price = TextEditingController(
-    text: ProductInput.displayMoney(widget.unit.price),
+    text: widget.unit == null
+        ? null
+        : ProductInput.displayMoney(widget.unit!.price),
   );
-  late final _barcode = TextEditingController(text: widget.unit.barcode);
+  late final _barcode = TextEditingController(text: widget.unit?.barcode);
 
   @override
   ProductController get products => widget.products;
 
   @override
   void dispose() {
+    _rate.dispose();
     _name.dispose();
     _price.dispose();
     _barcode.dispose();
@@ -43,40 +47,76 @@ class _EditUnitPageState extends BaseProductForm<EditUnitPage> {
 
   @override
   Widget build(BuildContext context) => formPage(
-    title: ProductStrings.editUnit,
+    title: widget.unit == null
+        ? ProductStrings.addUnit
+        : ProductStrings.editUnit,
     action: ProductStrings.saveUnit,
     onSubmit: _save,
     fields: [
       ProductHeading(
         eyebrow: widget.product.name.toUpperCase(),
-        title: ProductStrings.editUnitTitle,
+        title: widget.unit == null
+            ? ProductStrings.addUnit
+            : ProductStrings.editUnitTitle,
         subtitle: ProductStrings.editUnitHint,
       ),
+      _unitFields(),
+      if (widget.unit != null) _conversion(),
+    ],
+  );
+
+  Widget _unitFields() => ProductPanel(
+    color: BaseColor.lavender,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: BaseSpacing.space12,
+      children: [
+        _identity(),
+        ProductFields(
+          children: [
+            ProductField(
+              label: ProductStrings.price,
+              controller: _price,
+              validator: ProductInput.money,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+            ),
+            ProductField(label: ProductStrings.barcode, controller: _barcode),
+          ],
+        ),
+        if (widget.unit == null)
+          UnitPreview(name: _name, rate: _rate, base: widget.product.baseUnit),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: _barcode.clear,
+            icon: const Icon(Icons.backspace_outlined),
+            label: const Text(ProductStrings.removeBarcode),
+          ),
+        ),
+      ],
+    ),
+  );
+  Widget _identity() => ProductFields(
+    children: [
       ProductField(
         label: ProductStrings.unitName,
         controller: _name,
         validator: ProductInput.requiredText,
       ),
-      ProductField(
-        label: ProductStrings.price,
-        controller: _price,
-        validator: ProductInput.money,
-        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-      ),
-      ProductField(label: ProductStrings.barcode, controller: _barcode),
-      Align(
-        alignment: Alignment.centerLeft,
-        child: TextButton(
-          onPressed: _barcode.clear,
-          child: const Text(ProductStrings.removeBarcode),
+      if (widget.unit == null)
+        ProductField(
+          label: ProductStrings.rate,
+          controller: _rate,
+          validator: ProductInput.positiveInt,
+          keyboardType: TextInputType.number,
         ),
-      ),
-      _conversion(),
     ],
   );
 
   Widget _conversion() => ProductPanel(
-    color: BaseColor.lavender,
+    color: BaseColor.lime,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: BaseSpacing.space4,
@@ -84,8 +124,8 @@ class _EditUnitPageState extends BaseProductForm<EditUnitPage> {
         const ProductSection(title: ProductStrings.stockRate),
         Text(
           ProductStrings.conversion(
-            widget.unit.name,
-            widget.unit.rate,
+            widget.unit!.name,
+            widget.unit!.rate,
             widget.product.baseUnit,
           ),
         ),
@@ -98,13 +138,22 @@ class _EditUnitPageState extends BaseProductForm<EditUnitPage> {
     final name = _name.text.trim();
     final price = ProductInput.parseMoney(_price.text);
     final barcode = ProductInput.optionalText(_barcode.text);
-    if (name == unit.name &&
+    if (unit != null &&
+        name == unit.name &&
         price == num.tryParse(unit.price) &&
         barcode == unit.barcode) {
       return;
     }
     await submit(
-      () => products.saveUnit(widget.product, unit, name, price!, barcode),
+      () => unit == null
+          ? products.addUnit(
+              widget.product,
+              name,
+              price!,
+              barcode,
+              int.parse(_rate.text),
+            )
+          : products.saveUnit(widget.product, unit, name, price!, barcode),
       (product) => Navigator.of(context).pop(product),
     );
   }

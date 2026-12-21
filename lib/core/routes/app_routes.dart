@@ -1,10 +1,12 @@
+import 'package:mini_mart_flutter/features/inventory/inventory_binding.dart';
+import 'package:mini_mart_flutter/features/inventory/view/inventory_page.dart';
 import 'package:get/get.dart';
 import 'package:mini_mart_flutter/core/routes/app_pages.dart';
 import 'package:mini_mart_flutter/core/routes/session_middleware.dart';
 import 'package:mini_mart_flutter/features/dashboard/binding/dashboard_binding.dart';
 import 'package:mini_mart_flutter/features/dashboard/view/dashboard.dart';
 import 'package:mini_mart_flutter/features/employee_account/binding/employee_account_binding.dart';
-import 'package:mini_mart_flutter/features/employee_account/view/employee_account_page.dart';
+import 'package:mini_mart_flutter/features/employee_account/view/staff_page.dart';
 import 'package:mini_mart_flutter/features/login/binding/login_binding.dart';
 import 'package:mini_mart_flutter/features/invoice/binding/invoice_binding.dart';
 import 'package:mini_mart_flutter/features/invoice/view/invoice_detail_page.dart';
@@ -44,7 +46,7 @@ class AppRoutes {
     ),
     GetPage(
       name: AppPages.employeeAccount,
-      page: () => const EmployeeAccountPage(),
+      page: () => const StaffPage(),
       binding: EmployeeAccountBinding(),
       middlewares: [EmployeeAccountMiddleware()],
     ),
@@ -70,7 +72,7 @@ class AppRoutes {
       name: AppPages.salesReport,
       page: () => const SalesReportPage(),
       binding: SalesReportBinding(),
-      middlewares: [EmployeeAccountMiddleware()],
+      middlewares: [SupervisorMiddleware()],
     ),
     GetPage(
       name: AppPages.sales,
@@ -79,10 +81,16 @@ class AppRoutes {
       middlewares: [SalesMiddleware()],
     ),
     GetPage(
+      name: AppPages.inventory,
+      page: () => const InventoryPage(),
+      binding: InventoryBinding(),
+      middlewares: [SupervisorMiddleware()],
+    ),
+    GetPage(
       name: AppPages.inventoryImport,
       page: () => const InventoryImportPage(),
       binding: ProductBinding(tag: AppPages.inventoryImport),
-      middlewares: [InventoryImportMiddleware()],
+      middlewares: [SupervisorMiddleware()],
     ),
     GetPage(
       name: AppPages.shifts,

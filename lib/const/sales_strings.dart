@@ -1,4 +1,6 @@
 abstract final class SalesStrings {
+  static const discount = 'Giảm giá (₫)';
+  static const discountError = 'Nhập mức giảm từ 0 đến tổng tiền hàng.';
   static const title = 'Bán hàng';
   static const addTitle = 'Thêm vào đơn';
   static const addHint = 'Chọn đơn vị bán cho từng sản phẩm.';
@@ -33,6 +35,7 @@ abstract final class SalesStrings {
   static const cart = 'Giỏ hàng';
   static const cartHint = 'Kiểm tra mặt hàng và chọn cách khách thanh toán.';
   static const pay = 'Xác nhận thanh toán';
+  static const amountDue = 'Khách cần trả';
   static const total = 'Tổng thanh toán';
   static const payment = 'Phương thức thanh toán';
   static const cash = 'Tiền mặt';

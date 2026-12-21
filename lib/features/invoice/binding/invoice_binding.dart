@@ -16,7 +16,13 @@ class InvoiceBinding extends Bindings {
   void dependencies() {
     final id = detail ? Get.arguments as String? ?? '' : null;
     Get.lazyPut(
-      () => InvoiceController(InvoiceRepository(BaseApi().dio), orderId: id),
+      () => InvoiceController(
+        InvoiceRepository(BaseApi().dio),
+        orderId: id,
+        canRefund: DashboardAccess.fromRole(
+          Get.find<AuthService>().getToken()?.user?.role,
+        ).canSupervise,
+      ),
       tag: detail ? AppPages.invoiceDetail : null,
     );
   }

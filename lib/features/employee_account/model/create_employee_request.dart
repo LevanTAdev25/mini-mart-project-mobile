@@ -1,3 +1,18 @@
+typedef Employee = ({
+  int id,
+  String username,
+  String name,
+  String role,
+  bool active,
+});
+Employee parseEmployee(dynamic item) => (
+  id: item['id'] as int,
+  username: item['username'] as String,
+  name: item['fullName'] as String? ?? '',
+  role: item['role'] as String,
+  active: item['isActive'] as bool,
+);
+
 enum EmployeeRole {
   cashier('CASHIER'),
   manager('MANAGER');

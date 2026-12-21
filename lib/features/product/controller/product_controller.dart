@@ -86,13 +86,15 @@ class ProductController extends BaseGetxController {
     String sku,
     String baseUnit,
     List<Map<String, Object?>> units,
-    Future<bool> Function(Product) confirm,
-  ) async {
+    Future<bool> Function(Product) confirm, {
+    int threshold = 0,
+  }) async {
     try {
       final product = await _repository.create({
         'name': name,
         'sku': sku,
         'base_unit': baseUnit,
+        if (threshold > 0) 'min_stock_threshold': threshold,
         'units': units,
       });
       if (!isClosed) products.add(product);
@@ -143,8 +145,14 @@ class ProductController extends BaseGetxController {
     return match;
   }
 
-  Future<Product> saveDetails(Product product, String name, String sku) async {
+  Future<Product> saveDetails(
+    Product product,
+    String name,
+    String sku,
+    int threshold,
+  ) async {
     final updated = await _repository.update(product, {
+      if (threshold != product.threshold) 'min_stock_threshold': threshold,
       if (name != product.name) 'name': name,
       if (sku != product.sku) 'sku': sku,
     });
@@ -168,6 +176,22 @@ class ProductController extends BaseGetxController {
   Future<void> deactivate(Product product) async {
     await _repository.update(product, {'is_active': false});
     if (!isClosed) products.removeWhere((item) => item.id == product.id);
+  }
+
+  Future<Product> addUnit(
+    Product product,
+    String name,
+    num price,
+    String? barcode,
+    int rate,
+  ) async {
+    final unit = await _repository.addUnit(product.id, {
+      'unit_name': name,
+      'price': price,
+      'barcode': barcode,
+      'conversion_rate': rate,
+    });
+    return _replace(product.withUpdatedUnit(unit));
   }
 
   Future<Product> saveUnit(

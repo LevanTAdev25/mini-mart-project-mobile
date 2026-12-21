@@ -1,3 +1,8 @@
+import 'package:mini_mart_flutter/base/widget/base_details.dart';
+import 'package:mini_mart_flutter/const/base_color.dart';
+import 'package:mini_mart_flutter/const/base_spacing.dart';
+import 'package:mini_mart_flutter/features/employee_account/view/account_dialog.dart';
+import 'package:mini_mart_flutter/base/api/base_api.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:mini_mart_flutter/const/string_value.dart';
@@ -5,7 +10,7 @@ import 'package:mini_mart_flutter/core/routes/app_pages.dart';
 import 'package:mini_mart_flutter/core/service/auth_service.dart';
 import 'package:mini_mart_flutter/core/service/session_guard.dart';
 
-enum _AccountAction { profile, logout }
+enum _AccountAction { profile, change, logout, logoutAll }
 
 class BaseAccountMenu extends StatefulWidget {
   const BaseAccountMenu({super.key});
@@ -25,20 +30,76 @@ class _BaseAccountMenuState extends State<BaseAccountMenu> {
       enabled: !_isLoggingOut,
       onSelected: (action) => switch (action) {
         _AccountAction.profile => _showAccount(),
+        _AccountAction.change => _change(),
         _AccountAction.logout => _logout(),
+        _AccountAction.logoutAll => _logout(all: true),
       },
-      itemBuilder: (_) => const [
-        PopupMenuItem(
-          value: _AccountAction.profile,
-          child: Text(StringValue.accountInfo),
+      color: BaseColor.surface,
+      itemBuilder: (_) => [
+        _item(
+          _AccountAction.profile,
+          Icons.person_outline,
+          StringValue.accountInfo,
         ),
-        PopupMenuItem(
-          value: _AccountAction.logout,
-          child: Text(StringValue.accountLogout),
+        _item(
+          _AccountAction.change,
+          Icons.lock_outline,
+          StringValue.changePassword,
+        ),
+        const PopupMenuDivider(),
+        _item(
+          _AccountAction.logoutAll,
+          Icons.devices_outlined,
+          StringValue.accountLogoutAll,
+        ),
+        _item(
+          _AccountAction.logout,
+          Icons.logout_rounded,
+          StringValue.accountLogout,
         ),
       ],
     );
   }
+
+  PopupMenuItem<_AccountAction> _item(
+    _AccountAction action,
+    IconData icon,
+    String label,
+  ) => PopupMenuItem(
+    value: action,
+    child: Row(
+      spacing: BaseSpacing.space12,
+      children: [
+        Icon(icon, color: BaseColor.primary),
+        Expanded(child: Text(label)),
+      ],
+    ),
+  );
+  Future<void> _change() async {
+    if (!Get.find<SessionGuard>().allowAction()) return;
+    final changed = await Get.dialog<bool>(
+      AccountDialog(change: Get.find<AuthService>().changePassword),
+      barrierDismissible: false,
+    );
+    if (changed == true) Get.offAllNamed(AppPages.login);
+  }
+
+  Widget _profile() => FutureBuilder<Map<String, dynamic>>(
+    future: Get.find<AuthService>().profile(),
+    builder: (context, snapshot) {
+      if (snapshot.hasError) {
+        return const Text(StringValue.accountInfoUnavailable);
+      }
+      if (!snapshot.hasData) return const LinearProgressIndicator();
+      final data = snapshot.data!;
+      final name = (data['fullName'] as String?)?.trim() ?? '';
+      final username = data['username'] as String? ?? '';
+      return BaseIdentity(
+        title: name.isEmpty ? username : name,
+        subtitle: name.isEmpty ? '' : '@$username',
+      );
+    },
+  );
 
   Future<void> _showAccount() async {
     if (!Get.find<SessionGuard>().allowAction()) return;
@@ -46,22 +107,27 @@ class _BaseAccountMenuState extends State<BaseAccountMenu> {
     final id = user?.id;
     final role = user?.role?.trim();
     final details = [
+      _profile(),
       if (id != null) Text('${StringValue.accountUserId}: $id'),
       if (role != null && role.isNotEmpty)
-        Text('${StringValue.accountRole}: $role'),
+        BaseBadge(
+          '${StringValue.accountRole}: $role',
+          icon: Icons.badge_outlined,
+        ),
     ];
 
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        backgroundColor: BaseColor.surface,
+        insetPadding: BaseSpacing.employeeAccountBody,
         title: const Text(StringValue.accountInfo),
         scrollable: true,
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: details.isEmpty
-              ? const [Text(StringValue.accountInfoUnavailable)]
-              : details,
+          spacing: BaseSpacing.space12,
+          children: details,
         ),
         actions: [
           TextButton(
@@ -73,11 +139,19 @@ class _BaseAccountMenuState extends State<BaseAccountMenu> {
     );
   }
 
-  Future<void> _logout() async {
+  Future<void> _logout({bool all = false}) async {
     if (_isLoggingOut) return;
     setState(() => _isLoggingOut = true);
     try {
-      await Get.find<AuthService>().clearSession();
+      final revoked = await Get.find<AuthService>().logout(
+        BaseApi().dio,
+        all: all,
+      );
+      if (!revoked && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text(StringValue.logoutOffline)),
+        );
+      }
     } catch (_) {
       if (!mounted) return;
       setState(() => _isLoggingOut = false);

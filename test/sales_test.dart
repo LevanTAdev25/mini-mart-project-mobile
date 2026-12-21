@@ -60,7 +60,42 @@ void main() {
     _testRetry,
   );
 
+  test('Discount is validated and persisted with split payment', () async {
+    final api = _SalesApi();
+    final sales = api.controller();
+    await sales.load();
+    await _addScannedUnits(sales);
+    await sales.submit(SalePayment.cash, discount: '20001');
+    expect(api.attempts, isEmpty);
+    await sales.submit(SalePayment.split, cash: 700000, discount: '2.000');
+    final saved = SaleAttempt.decode(sales.pending.value!.encode());
+    expect(saved.discount, 200000);
+    expect(saved.total, 1800000);
+    expect(saved.payments.last.$2, 1100000);
+  });
   test('Sale units share the same stock limit', _testSharedStock);
+  testWidgets('Small checkout separates subtotal from the discounted amount', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 640);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final sales = _SalesApi().controller();
+    addTearDown(() => Get.reset());
+    await tester.runAsync(() async {
+      await sales.load();
+      await _addScannedUnits(sales);
+    });
+    await tester.pumpWidget(GetMaterialApp(home: CheckoutPage(sales: sales)));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField), '2.000');
+    await tester.pumpAndSettle();
+    expect(find.text(InvoiceStrings.subtotal), findsOneWidget);
+    expect(find.text('20.000 ${SalesStrings.currency}'), findsOneWidget);
+    expect(find.text(SalesStrings.amountDue), findsOneWidget);
+    expect(find.text('18.000 ${SalesStrings.currency}'), findsOneWidget);
+  });
   testWidgets(
     'Confirmed checkout opens invoice without resubmitting',
     _invoiceLink,

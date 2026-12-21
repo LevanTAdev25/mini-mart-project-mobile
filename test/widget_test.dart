@@ -11,7 +11,9 @@ import 'package:mini_mart_flutter/base/api/base_api.dart';
 import 'package:mini_mart_flutter/base/appbar/base_app_bar.dart';
 import 'package:mini_mart_flutter/base/dialog/base_dialog.dart';
 import 'package:mini_mart_flutter/base/widget/base_widget.dart';
+import 'package:mini_mart_flutter/const/base_color.dart';
 import 'package:mini_mart_flutter/const/product_strings.dart';
+import 'package:mini_mart_flutter/const/inventory_strings.dart';
 import 'package:mini_mart_flutter/const/sales_report_strings.dart';
 import 'package:mini_mart_flutter/const/string_value.dart';
 import 'package:mini_mart_flutter/core/routes/app_pages.dart';
@@ -72,6 +74,16 @@ void main() {
     _testBaseAppBar,
   );
   test('Hive restores the saved login and user', _testSession);
+  testWidgets('Rejected refresh blocks startup', _testRefreshStartup);
+  testWidgets(
+    'Startup rotates before dashboard, resume rejects revoked session',
+    _testRotationLifecycle,
+  );
+  testWidgets(
+    'Concurrent refresh rejection prompts once',
+    _testRejectedRotation,
+  );
+  testWidgets('Resume retries transient refresh errors', _testRefreshResume);
   testWidgets(
     'Expired session on startup requires sign-in',
     _testExpiredStartup,
@@ -123,6 +135,107 @@ void main() {
     expect(find.byType(DashboardPage), findsOneWidget);
     expect(adapter.employeeRequests, isEmpty);
   });
+  testWidgets('Manager can adjust a batch and reload its quantity', (
+    tester,
+  ) async {
+    final adapter = await _openDashboard(tester, 'MANAGER');
+    Get.toNamed<void>(AppPages.inventory);
+    await tester.pumpAndSettle();
+    expect(find.text(StockStrings.batchCode), findsOneWidget);
+    expect(find.text(StockStrings.remaining), findsOneWidget);
+    expect(find.text(StockStrings.initial), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.tune));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, '-2');
+    await tester.pump();
+    await tester.tap(find.byType(FilledButton).last);
+    await tester.pumpAndSettle();
+    expect(adapter.stock, 3);
+    expect(find.textContaining('3 chai'), findsOneWidget);
+  });
+  testWidgets(
+    'Stock cards label thresholds and long movement details on narrow screens',
+    (tester) async {
+      await _openDashboard(tester, 'MANAGER');
+      Get.toNamed<void>(AppPages.inventory);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(StockStrings.low));
+      await tester.pumpAndSettle();
+      expect(find.text(StockStrings.sku), findsOneWidget);
+      expect(find.text(StockStrings.current), findsOneWidget);
+      expect(find.text(StockStrings.limit), findsOneWidget);
+      expect(find.text('10 chai'), findsOneWidget);
+      await tester.tap(find.text(StockStrings.moves));
+      await tester.pumpAndSettle();
+      for (final label in [
+        StockStrings.before,
+        StockStrings.change,
+        StockStrings.after,
+        StockStrings.actor,
+        StockStrings.time,
+        StockStrings.note,
+      ]) {
+        expect(find.text(label), findsOneWidget);
+      }
+      expect(find.text('-2'), findsOneWidget);
+      await tester.ensureVisible(find.text(StockStrings.note));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    },
+  );
+  testWidgets(
+    'Refund dialog shows the amount and can be cancelled on a narrow screen',
+    (tester) async {
+      await _openDashboard(tester, 'MANAGER');
+      Get.toNamed<void>(AppPages.invoiceDetail, arguments: '42');
+      await tester.pumpAndSettle();
+      final refund = find.text(InvoiceStrings.refund);
+      await tester.ensureVisible(refund);
+      await tester.pumpAndSettle();
+      expect(refund.hitTestable(), findsOneWidget);
+      await tester.tap(refund);
+      await tester.pumpAndSettle();
+      expect(find.text(InvoiceStrings.refundTotal), findsOneWidget);
+      expect(find.text(InvoiceStrings.refundWarning), findsOneWidget);
+      await tester.tap(find.text(InvoiceStrings.cancel));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.text(InvoiceStrings.completed), findsOneWidget);
+    },
+  );
+  testWidgets('Admin opens the employee directory and edit dialog', (
+    tester,
+  ) async {
+    await _openDashboard(tester, 'ADMIN');
+    Get.toNamed<void>(AppPages.employeeAccount);
+    await tester.pumpAndSettle();
+    expect(find.text(StringValue.employees), findsOneWidget);
+    expect(find.textContaining('staff01'), findsOneWidget);
+    await tester.tap(find.byType(PopupMenuButton<bool>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(StringValue.editStaff));
+    await tester.pumpAndSettle();
+    expect(find.byType(SwitchListTile), findsOneWidget);
+  });
+  testWidgets('Manager opens inventory valuation and top products', (
+    tester,
+  ) async {
+    await _openDashboard(tester, 'MANAGER');
+    Get.toNamed<void>(AppPages.salesReport);
+    await tester.pumpAndSettle();
+    final stats = find.text(ReportStrings.details);
+    await tester.ensureVisible(stats);
+    await tester.tap(stats);
+    await tester.pumpAndSettle();
+    expect(find.text(ReportStrings.valuation), findsOneWidget);
+    expect(find.text('Milk'), findsOneWidget);
+  });
+  testWidgets('Manager can open reports', (tester) async {
+    final adapter = await _openDashboard(tester, 'MANAGER');
+    Get.toNamed<void>(AppPages.salesReport);
+    await tester.pumpAndSettle();
+    expect(adapter.reports, hasLength(1));
+  });
   testWidgets('Admin cannot open the sales route', (tester) async {
     await _openDashboard(tester, 'ADMIN');
     Get.toNamed<void>(AppPages.sales);
@@ -139,7 +252,8 @@ void main() {
     expect(find.text(StringValue.dashboardAccounts), findsOneWidget);
     expect(find.text(StringValue.dashboardImport), findsOneWidget);
     expect(find.text(StringValue.dashboardSales), findsNothing);
-    expect(find.text(StringValue.dashboardShifts), findsNothing);
+    expect(find.text(StringValue.dashboardShifts), findsNWidgets(2));
+    expect(find.text(StringValue.shiftPendingTitle), findsOneWidget);
     expect(adapter.shiftCalls, 0);
   });
   for (final role in [null, 'OTHER']) {
@@ -194,6 +308,19 @@ Future<void> _testRestore(WidgetTester tester) async {
   await tester.pumpAndSettle();
   await tester.tap(find.text(ProductStrings.inactive));
   await tester.pumpAndSettle();
+  for (final value in [
+    ProductStrings.productCode,
+    ProductStrings.sellingUnits,
+    ProductStrings.sellingPrice,
+    ProductStrings.barcodeLabel,
+    'CAM01',
+    '12.000 đ',
+    '0123456',
+  ]) {
+    expect(find.text(value), findsOneWidget);
+  }
+  await tester.ensureVisible(find.text(ProductStrings.restore));
+  await tester.pumpAndSettle();
   await tester.tap(find.text(ProductStrings.restore));
   await tester.pumpAndSettle();
   await tester.tap(find.text(ProductStrings.cancel));
@@ -214,9 +341,16 @@ Future<void> _testRestore(WidgetTester tester) async {
 }
 
 Future<void> _confirmRestore(WidgetTester tester) async {
+  await tester.ensureVisible(find.text(ProductStrings.restore));
+  await tester.pumpAndSettle();
   await tester.tap(find.text(ProductStrings.restore));
   await tester.pumpAndSettle();
-  await tester.tap(find.widgetWithText(FilledButton, ProductStrings.restore));
+  await tester.tap(
+    find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.widgetWithText(FilledButton, ProductStrings.restore),
+    ),
+  );
   await tester.pumpAndSettle();
 }
 
@@ -445,6 +579,10 @@ Future<void> _testBaseAppBar(WidgetTester tester) async {
   );
 
   await tester.pumpWidget(page(showLogo: true));
+  final bar = tester.widget<BaseAppBar>(find.byType(BaseAppBar));
+  expect(bar.centerTitle, isFalse);
+  expect(bar.backgroundColor, BaseColor.canvas);
+  expect(bar.scrolledUnderElevation, 0);
   final label = tester.widget<Text>(find.text(StringValue.loginDescription));
   expect(label.maxLines, 1);
   expect(label.overflow, TextOverflow.ellipsis);
@@ -540,6 +678,9 @@ Future<void> _testEmployeeAccount(WidgetTester tester) async {
   await tester.ensureVisible(shortcut);
   await tester.tap(shortcut);
   await tester.pumpAndSettle();
+  expect(find.text(StringValue.employees), findsOneWidget);
+  await tester.tap(find.text(StringValue.employeeAccountTitle));
+  await tester.pumpAndSettle();
   expect(find.byType(EmployeeAccountPage), findsOneWidget);
   expect(find.text(StringValue.employeeAccountTitle), findsOneWidget);
   final submit = find.widgetWithText(
@@ -598,10 +739,106 @@ Future<void> _createManager(
     'role': 'MANAGER',
   });
   expect(find.byType(EmployeeAccountPage), findsNothing);
-  expect(find.byType(DashboardPage), findsOneWidget);
+  expect(find.text(StringValue.employees), findsOneWidget);
   expect(find.text(StringValue.employeeAccountSuccess), findsOneWidget);
   expect(Get.find<AuthService>().getToken()?.user?.role, 'ADMIN');
   expect(tester.takeException(), isNull);
+}
+
+LoginResponse _expiredSession() => LoginResponse(
+  accessToken: _expiredAccessToken,
+  refreshToken: 'test-refresh',
+  user: User(id: 1, role: 'ADMIN'),
+);
+
+List<String> _mockRotation(List<int> responses) {
+  final dio = BaseApi().dio;
+  final paths = <String>[];
+  final mock = InterceptorsWrapper(
+    onRequest: (o, h) {
+      paths.add(o.path);
+      if (o.path == StringValue.apiCurrentShiftPath) {
+        return h.resolve(Response(requestOptions: o, statusCode: 200));
+      }
+      final code = responses.removeAt(0);
+      final response = Response(
+        requestOptions: o,
+        statusCode: code,
+        data: {'accessToken': _testAccessToken, 'refreshToken': 'rotated'},
+      );
+      if (code == 200) return h.resolve(response);
+      h.reject(DioException(requestOptions: o, response: response), true);
+    },
+  );
+  dio.interceptors.add(mock);
+  addTearDown(() => dio.interceptors.remove(mock));
+  return paths;
+}
+
+Future<void> _testRotationLifecycle(WidgetTester tester) async {
+  final auth = _TestAuthService()
+    ..saved = _expiredSession()
+    ..isLoggedIn = true;
+  Get.put<AuthService>(auth);
+  registerSessionGuard(auth);
+  addTearDown(() => Get.reset());
+  final guard = Get.find<SessionGuard>();
+  addTearDown(() => tester.binding.removeObserver(guard));
+  final paths = _mockRotation([200, 401]);
+  await _finishSplash(tester);
+  expect(paths.first, StringValue.apiRefreshPath);
+  expect(auth.accessToken, _testAccessToken);
+  expect(find.byType(DashboardPage), findsOneWidget);
+  tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+  auth.saved = _expiredSession();
+  tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+  await tester.pumpAndSettle();
+  expect(
+    paths.where((path) => path == StringValue.apiRefreshPath),
+    hasLength(2),
+  );
+  await _confirmSessionExpiry(tester);
+}
+
+Future<void> _testRejectedRotation(WidgetTester tester) async {
+  await _openDashboard(tester, 'ADMIN');
+  final auth = Get.find<AuthService>() as _TestAuthService;
+  auth.saved = _expiredSession();
+  final paths = _mockRotation([401]);
+  await _sendProtectedRequests(tester, statusCode: 401);
+  expect(paths, [StringValue.apiRefreshPath]);
+  await _confirmSessionExpiry(tester);
+}
+
+Future<void> _testRefreshStartup(WidgetTester tester) async {
+  final auth = _TestAuthService()..saved = _expiredSession();
+  _registerAuth(auth);
+  final paths = _mockRotation([401]);
+  await _finishSplash(tester, leavesSplash: false);
+  expect(paths, [StringValue.apiRefreshPath]);
+  expect(find.byType(DashboardPage), findsNothing);
+  await _confirmSessionExpiry(tester);
+}
+
+Future<void> _testRefreshResume(WidgetTester tester) async {
+  await _openDashboard(tester, 'ADMIN');
+  final auth = Get.find<AuthService>() as _TestAuthService;
+  auth.saved = _expiredSession();
+  final paths = _mockRotation([503, 200]);
+  final guard = Get.find<SessionGuard>();
+  expect(guard.canUseAccessToken(_expiredAccessToken), isFalse);
+  guard.didChangeAppLifecycleState(AppLifecycleState.resumed);
+  guard.didChangeAppLifecycleState(AppLifecycleState.resumed);
+  await tester.pumpAndSettle();
+  expect(paths, [StringValue.apiRefreshPath]);
+  expect(auth.accessToken, _expiredAccessToken);
+  await tester.tap(find.text(StringValue.dashboardRetry));
+  await tester.pumpAndSettle();
+  expect(paths, [StringValue.apiRefreshPath, StringValue.apiRefreshPath]);
+  expect(auth.accessToken, _testAccessToken);
+  expect(auth.saved?.refreshToken, 'rotated');
+  expect(find.byType(BaseDialog), findsNothing);
+  guard.didChangeAppLifecycleState(AppLifecycleState.paused);
 }
 
 Future<void> _testExpiredStartup(WidgetTester tester) async {
@@ -690,7 +927,9 @@ Future<void> _sendProtectedRequests(
   await Future.wait(requests);
   if (statusCode == 401) {
     expect(
-      Get.find<SessionGuard>().canUseAccessToken(_testAccessToken),
+      Get.find<SessionGuard>().canUseAccessToken(
+        Get.find<AuthService>().accessToken!,
+      ),
       isFalse,
     );
   }
@@ -814,6 +1053,7 @@ Future<void> _submitLogin(
   await _finishTransition(tester);
   expect(adapter.calls, 2);
   expect(auth.saved?.user?.id, 1);
+  expect(auth.saved?.refreshToken, 'test-refresh');
   expect(find.byType(DashboardPage), findsOneWidget);
   expect(find.byType(LoginPage), findsNothing);
   expect(find.text(StringValue.dashboardImport), findsOneWidget);
@@ -846,6 +1086,9 @@ Future<void> _finishSplash(
 }
 
 class _TestAuthService extends AuthService {
+  @override
+  Future<void> storeRotation(LoginResponse session) => saveSession(session);
+
   LoginResponse? saved;
 
   @override
@@ -876,6 +1119,7 @@ class _LoginAdapter implements HttpClientAdapter {
   bool restored = false;
   int calls = 0;
   int shiftCalls = 0;
+  int stock = 5;
 
   @override
   Future<ResponseBody> fetch(
@@ -884,6 +1128,55 @@ class _LoginAdapter implements HttpClientAdapter {
     Future<void>? cancelFuture,
   ) async {
     final productResponse = _productResponse(options);
+    if (options.uri.path == StringValue.apiCreateUserPath &&
+        options.method == 'GET') {
+      return _jsonResponse(
+        200,
+        '{"rows":[{"id":2,"role":"CASHIER","username":"staff01","isActive":true}],"hasMore":false}',
+      );
+    }
+    if (options.uri.path == '/api/reports/inventory-valuation') {
+      return _jsonResponse(200, '{"grandTotalValue":"15000.50"}');
+    }
+    if (options.uri.path == '/api/reports/top-products') {
+      return _jsonResponse(
+        200,
+        '{"rows":[{"name":"Milk","revenue":"1200.00","totalBaseQty":3}]}',
+      );
+    }
+    if (options.uri.path == StringValue.apiMe) {
+      return _jsonResponse(
+        200,
+        '{"id":1,"role":"ADMIN","username":"admin01","fullName":null}',
+      );
+    }
+    if (options.uri.path == '/api/inventory/low-stock') {
+      return _jsonResponse(
+        200,
+        '[{"name":"Water","sku":"NUOC500","base_unit":"chai","available_base_qty":6,"min_stock_threshold":10}]',
+      );
+    }
+    if (options.uri.path == '/api/inventory/movements') {
+      return _jsonResponse(
+        200,
+        '{"rows":[{"productName":"Water","batchCode":"LO-01","type":"SALE","beforeQty":12,"qtyChange":-2,"afterQty":10,"createdAt":"2026-12-21T03:30:00Z","createdByUsername":"long_cashier_username_0123456789","note":"Ghi chú kiểm tra xuống dòng trên màn hình điện thoại nhỏ."}],"hasMore":false}',
+      );
+    }
+    if (options.uri.path == '/api/inventory/batches') {
+      return _jsonResponse(
+        200,
+        '{"rows":[{"id":1,"batchCode":"A","productName":"Water","remainingQty":$stock,"baseUnit":"chai"}],"hasMore":false}',
+      );
+    }
+    if (options.uri.path == '/api/inventory/adjust') {
+      expect(options.data, {
+        'batchId': 1,
+        'type': 'STOCKTAKE_ADJUST',
+        'qtyChange': -2,
+      });
+      stock -= 2;
+      return _jsonResponse(200, '{"batchId":1,"afterQty":$stock}');
+    }
     if (options.uri.path.startsWith(StringValue.apiOrdersPath)) {
       return _invoices(options);
     }

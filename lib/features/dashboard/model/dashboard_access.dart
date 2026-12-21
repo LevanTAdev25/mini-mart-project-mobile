@@ -3,6 +3,7 @@ enum DashboardDestination {
   catalog,
   sales,
   shifts,
+  inventory,
   inventoryImport,
   reports,
   accounts,
@@ -22,7 +23,9 @@ enum DashboardAccess {
     _ => unknown,
   };
 
-  bool get canManageShifts => this == cashier || this == manager;
+  bool get canManageShifts => this != unknown;
+  bool get canSupervise => this == manager || this == admin;
+  bool get canSell => this == cashier || this == manager;
   bool get canManageProducts => this == admin || this == manager;
 
   List<DashboardDestination> get shortcuts => switch (this) {
@@ -36,12 +39,16 @@ enum DashboardAccess {
       DashboardDestination.sales,
       DashboardDestination.catalog,
       DashboardDestination.inventoryImport,
+      DashboardDestination.inventory,
       DashboardDestination.shifts,
       DashboardDestination.invoices,
+      DashboardDestination.reports,
     ],
     admin => const [
+      DashboardDestination.shifts,
       DashboardDestination.catalog,
       DashboardDestination.inventoryImport,
+      DashboardDestination.inventory,
       DashboardDestination.reports,
       DashboardDestination.accounts,
       DashboardDestination.invoices,
@@ -52,10 +59,8 @@ enum DashboardAccess {
   List<DashboardDestination> get tabs => [
     DashboardDestination.overview,
     if (this != unknown) DashboardDestination.catalog,
-    if (canManageShifts) ...[
-      DashboardDestination.sales,
-      DashboardDestination.shifts,
-    ],
-    if (this == admin) DashboardDestination.reports,
+    if (canSell) DashboardDestination.sales,
+    if (canManageShifts) DashboardDestination.shifts,
+    if (canSupervise) DashboardDestination.reports,
   ];
 }
