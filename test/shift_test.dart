@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart' hide Response;
 import 'package:mini_mart_flutter/base/api/base_api.dart';
+import 'package:mini_mart_flutter/const/manager_home_strings.dart';
 import 'package:mini_mart_flutter/const/string_value.dart';
 import 'package:mini_mart_flutter/core/routes/app_pages.dart';
 import 'package:mini_mart_flutter/core/routes/app_routes.dart';
@@ -212,6 +213,8 @@ Future<void> _approve(WidgetTester tester, int status) async {
     StringValue.apiCurrentShiftPath: [(200, null)],
     StringValue.apiPendingShiftsPath: [
       (200, [_pending]),
+      (200, [_pending]),
+      (200, []),
       (200, []),
     ],
     StringValue.apiApproveShiftPath: [
@@ -223,7 +226,7 @@ Future<void> _approve(WidgetTester tester, int status) async {
       ),
     ],
   });
-  await _tap(tester, find.text(StringValue.shiftPendingTitle));
+  await _tap(tester, find.text(ManagerHomeStrings.reconcileAction));
   expect(find.text('1 ${StringValue.shiftPendingCount}'), findsOneWidget);
   expect(find.textContaining('17:00 · 08/12/2026'), findsOneWidget);
   expect(
@@ -237,7 +240,7 @@ Future<void> _approve(WidgetTester tester, int status) async {
   expect(api.lastBody(StringValue.apiApproveShiftPath), {'shiftId': 7});
   expect(
     api.requests.where((r) => r.uri.path == StringValue.apiPendingShiftsPath),
-    hasLength(1),
+    hasLength(2),
   );
   await _checkApprovalResult(tester, status);
 }
@@ -258,7 +261,7 @@ Future<void> _checkApprovalResult(WidgetTester tester, int status) async {
   expect(find.text(StringValue.shiftPendingEmpty), findsOneWidget);
   await _tap(tester, _button(StringValue.shiftBackToDashboard));
   expect(find.byType(ShiftPage), findsNothing);
-  expect(find.text(StringValue.shiftPendingTitle), findsOneWidget);
+  expect(find.text(ManagerHomeStrings.opShiftManagement), findsOneWidget);
 }
 
 Future<void> _testApprovalAccess(WidgetTester tester) async {
@@ -329,7 +332,7 @@ Future<void> _testManagerHistory(WidgetTester tester) async {
     StringValue.apiCurrentShiftPath: [(200, _current), (200, _current)],
     StringValue.apiShiftHistoryPath: [(500, {}), (200, _historyPage(1, []))],
   });
-  await _tap(tester, find.text(StringValue.dashboardShifts).last);
+  await _tap(tester, find.text(ManagerHomeStrings.opMyShift));
   await _tap(tester, find.text(StringValue.shiftHistoryTitle));
   await _tap(tester, _button(StringValue.dashboardRetry));
   expect(api.historyQueries, [

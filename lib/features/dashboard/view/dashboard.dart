@@ -2,6 +2,7 @@ import 'package:mini_mart_flutter/const/inventory_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:mini_mart_flutter/base/appbar/base_app_bar.dart';
+import 'package:mini_mart_flutter/base/navigation/base_bottom_navigation.dart';
 import 'package:mini_mart_flutter/base/widget/base_widget.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
 import 'package:mini_mart_flutter/const/base_size.dart';
@@ -13,6 +14,7 @@ import 'package:mini_mart_flutter/core/routes/app_pages.dart';
 import 'package:mini_mart_flutter/core/service/session_guard.dart';
 import 'package:mini_mart_flutter/features/dashboard/controller/dashboard_controller.dart';
 import 'package:mini_mart_flutter/features/dashboard/model/dashboard_access.dart';
+import 'package:mini_mart_flutter/features/dashboard/view/manager_home_view.dart';
 import 'package:mini_mart_flutter/features/product/view/product_widgets.dart';
 import 'package:mini_mart_flutter/src/string_icon.dart';
 
@@ -22,6 +24,12 @@ class DashboardPage extends GetView<DashboardController> {
   @override
   Widget build(BuildContext context) {
     final access = controller.access;
+    if (access == DashboardAccess.manager) {
+      return ManagerHomeView(
+        onOpenDestination: (destination) => _open(context, destination),
+        onOpenApproval: _openApproval,
+      );
+    }
     return BaseWidget(
       appBar: BaseAppBar(title: StringValue.splashTitle),
       backgroundColor: BaseColor.canvas,
@@ -255,6 +263,15 @@ class DashboardPage extends GetView<DashboardController> {
     if (!dashboard.isClosed) await dashboard.loadShift();
   }
 
+  Future<void> _openApproval() async {
+    if (!Get.find<SessionGuard>().allowAction()) return;
+    final dashboard = controller;
+    await Get.toNamed<void>(AppPages.shiftApproval);
+    if (!dashboard.isClosed && dashboard.access == DashboardAccess.manager) {
+      await dashboard.loadManagerHome();
+    }
+  }
+
   Future<void> _openImport(BuildContext context) async {
     final batchId = await Get.toNamed(AppPages.inventoryImport);
     if (!context.mounted || batchId is! int) return;
@@ -284,27 +301,18 @@ class DashboardNavigation extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: BaseColor.surface,
-      child: SafeArea(
-        top: false,
-        child: Center(
-          heightFactor: 1,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              maxWidth: BaseSize.dashboardFooterMaxWidth,
-            ),
-            child: Row(
-              children: [
-                for (final tab in tabs)
-                  Expanded(
-                    child: _DashboardTab(
-                      destination: tab,
-                      selected: tab == selected,
-                      onTap: () => onSelected(tab),
-                    ),
-                  ),
-              ],
-            ),
-          ),
+      child: BaseBottomNavigation(
+        child: Row(
+          children: [
+            for (final tab in tabs)
+              Expanded(
+                child: _DashboardTab(
+                  destination: tab,
+                  selected: tab == selected,
+                  onTap: () => onSelected(tab),
+                ),
+              ),
+          ],
         ),
       ),
     );

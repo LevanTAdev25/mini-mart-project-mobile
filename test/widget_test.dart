@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -10,10 +11,13 @@ import 'package:lottie/lottie.dart';
 import 'package:mini_mart_flutter/base/api/base_api.dart';
 import 'package:mini_mart_flutter/base/appbar/base_app_bar.dart';
 import 'package:mini_mart_flutter/base/dialog/base_dialog.dart';
+import 'package:mini_mart_flutter/base/navigation/base_bottom_navigation.dart';
+import 'package:mini_mart_flutter/base/widget/base_skeleton.dart';
 import 'package:mini_mart_flutter/base/widget/base_widget.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
 import 'package:mini_mart_flutter/const/product_strings.dart';
 import 'package:mini_mart_flutter/const/inventory_strings.dart';
+import 'package:mini_mart_flutter/const/manager_home_strings.dart';
 import 'package:mini_mart_flutter/const/sales_report_strings.dart';
 import 'package:mini_mart_flutter/const/string_value.dart';
 import 'package:mini_mart_flutter/core/routes/app_pages.dart';
@@ -45,6 +49,27 @@ void main() {
     _testInactive,
   );
   testWidgets('Admin filters sales by shift without dates', _testReport);
+  testWidgets(
+    'Manager home stops at the bottom and refreshes from the top',
+    _testManagerHomeScroll,
+    variant: const TargetPlatformVariant({TargetPlatform.android}),
+  );
+  testWidgets(
+    'Manager background reaches the bottom inset and navigation stays tappable',
+    _testManagerBottomInset,
+  );
+  testWidgets(
+    'Manager refresh animates skeletons until updated data arrives',
+    (tester) => _testManagerHomeSkeleton(tester, statusCode: 200),
+  );
+  testWidgets(
+    'Manager refresh stays visible for 1.2 seconds with an immediate response',
+    _testFastManagerRefresh,
+  );
+  testWidgets(
+    'Manager refresh uses static skeletons with reduced motion and clears on error',
+    (tester) => _testManagerHomeSkeleton(tester, statusCode: 500),
+  );
   testWidgets(
     'Admin retries report and discards unsubmitted filters',
     _retryReport,
@@ -234,7 +259,7 @@ void main() {
     final adapter = await _openDashboard(tester, 'MANAGER');
     Get.toNamed<void>(AppPages.salesReport);
     await tester.pumpAndSettle();
-    expect(adapter.reports, hasLength(1));
+    expect(adapter.reports, hasLength(2));
   });
   testWidgets('Admin cannot open the sales route', (tester) async {
     await _openDashboard(tester, 'ADMIN');
@@ -356,7 +381,9 @@ Future<void> _confirmRestore(WidgetTester tester) async {
 
 Future<void> _testInactive(WidgetTester tester) async {
   final adapter = await _openDashboard(tester, 'MANAGER');
-  await tester.tap(find.text(StringValue.dashboardCatalog).last);
+  final productsLink = find.text(ManagerHomeStrings.opProducts);
+  await tester.ensureVisible(productsLink);
+  await tester.tap(productsLink);
   await tester.pumpAndSettle();
   expect(adapter.inactiveRequests, 0);
   await tester.tap(find.text(ProductStrings.inactive));
@@ -448,7 +475,7 @@ Future<void> _testProductManagement(WidgetTester tester) async {
   final adapter = await _openDashboard(tester, 'MANAGER');
   tester.view.physicalSize = const Size(390, 850);
   await tester.pumpAndSettle();
-  await tester.tap(find.text(StringValue.dashboardCatalog).last);
+  await tester.tap(find.text(ManagerHomeStrings.opProducts));
   await tester.pumpAndSettle();
   await tester.tap(find.text('Nước suối 500 ml'));
   await tester.pumpAndSettle();
@@ -462,7 +489,7 @@ Future<void> _testProductManagement(WidgetTester tester) async {
 
   Get.until((route) => route.settings.name == AppPages.dashboard);
   await tester.pumpAndSettle();
-  await tester.tap(find.text(StringValue.dashboardImport));
+  await tester.tap(find.text(ManagerHomeStrings.opImport));
   await tester.pumpAndSettle();
   await _submitTestBatch(tester);
   expect(adapter.productWrites.last.data, {
@@ -954,6 +981,162 @@ void _registerAuth(_TestAuthService auth) {
   addTearDown(() => Get.reset());
 }
 
+Future<void> _testManagerHomeScroll(WidgetTester tester) async {
+  final adapter = await _openDashboard(
+    tester,
+    'MANAGER',
+    responses: const [(200, 'null'), (200, 'null')],
+  );
+  tester.view.physicalSize = const Size(300, 440);
+  await tester.pumpAndSettle();
+
+  final scrollView = find.byType(SingleChildScrollView);
+  final scrollable = find.descendant(
+    of: scrollView,
+    matching: find.byType(Scrollable),
+  );
+  final position = tester.state<ScrollableState>(scrollable).position;
+  expect(position.maxScrollExtent, greaterThan(0));
+  await tester.drag(scrollView, const Offset(0, -1200));
+  await tester.pumpAndSettle();
+  final lastShortcut = find.text(ManagerHomeStrings.opMovements);
+  expect(lastShortcut.hitTestable(), findsOneWidget);
+  final shortcutPosition = tester.getTopLeft(lastShortcut);
+  await tester.drag(scrollView, const Offset(0, -160));
+  await tester.pump();
+  expect(find.byType(StretchingOverscrollIndicator), findsNothing);
+  expect(position.pixels, position.maxScrollExtent);
+  expect(tester.getTopLeft(lastShortcut), shortcutPosition);
+
+  position.jumpTo(position.minScrollExtent);
+  await tester.pumpAndSettle();
+  expect(adapter.shiftCalls, 1);
+  await tester.drag(scrollView, const Offset(0, 300));
+  await tester.pumpAndSettle();
+  expect(adapter.shiftCalls, 2);
+  expect(tester.takeException(), isNull);
+}
+
+Future<void> _testManagerBottomInset(WidgetTester tester) async {
+  await _openDashboard(tester, 'MANAGER');
+  tester.view.physicalSize = const Size(390, 540);
+  addTearDown(tester.view.resetPadding);
+  final background = find.byWidgetPredicate(
+    (widget) =>
+        widget is Image &&
+        widget.image == const AssetImage(StringIcon.managerBgTet),
+  );
+  final navigation = find.byType(BaseBottomNavigation);
+  final tab = find.text(ManagerHomeStrings.navInventory);
+
+  for (final bottomInset in [24.0, 48.0]) {
+    tester.view.padding = FakeViewPadding(bottom: bottomInset);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(background).bottom, 540);
+    expect(tester.getRect(navigation).bottom, 540);
+    expect(tester.getRect(tab).bottom, lessThan(540 - bottomInset));
+    final scroll = find.byType(SingleChildScrollView);
+    await tester.drag(scroll, const Offset(0, -900));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(ManagerHomeStrings.opMovements).hitTestable(),
+      findsOneWidget,
+    );
+  }
+  await tester.tap(tab);
+  await tester.pumpAndSettle();
+  expect(Get.currentRoute, AppPages.inventory);
+  expect(tester.takeException(), isNull);
+}
+
+Future<void> _testManagerHomeSkeleton(
+  WidgetTester tester, {
+  required int statusCode,
+}) async {
+  final failed = statusCode != 200;
+  tester.platformDispatcher.accessibilityFeaturesTestValue =
+      FakeAccessibilityFeatures(disableAnimations: failed);
+  addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+  final adapter = await _openDashboard(
+    tester,
+    'MANAGER',
+    responses: const [(200, 'null'), (200, 'null')],
+  );
+  tester.view.physicalSize = const Size(390, 850);
+  await tester.pumpAndSettle();
+  final skeleton = find.byType(BaseSkeleton);
+  expect(skeleton, findsNothing);
+
+  final response = Completer<ResponseBody>();
+  adapter.lowStockResponse = response.future;
+  final operation = find.text(ManagerHomeStrings.opImport);
+  final operationPosition = tester.getTopLeft(operation);
+  await _pullToRefreshManagerHome(tester);
+  expect(skeleton, findsNWidgets(2));
+  final shimmer = find.descendant(
+    of: skeleton,
+    matching: find.byType(ShaderMask),
+  );
+  expect(shimmer, findsNWidgets(failed ? 0 : 2));
+  expect(operation.hitTestable(), findsOneWidget);
+  expect(tester.getTopLeft(operation), operationPosition);
+  expect(find.byType(RefreshProgressIndicator), findsOneWidget);
+  await tester.pump(const Duration(milliseconds: 1300));
+  expect(skeleton, findsNWidgets(2));
+  response.complete(adapter._jsonResponse(statusCode, _refreshedLowStock));
+  await _expectManagerRefreshFinished(tester, failed: failed);
+}
+
+Future<void> _testFastManagerRefresh(WidgetTester tester) async {
+  await _openDashboard(
+    tester,
+    'MANAGER',
+    responses: const [(200, 'null'), (200, 'null')],
+  );
+  final skeleton = find.byType(BaseSkeleton);
+  final refreshIndicator = find.byType(RefreshProgressIndicator);
+  await _pullToRefreshManagerHome(tester);
+  expect(refreshIndicator, findsOneWidget);
+  expect(skeleton, findsNWidgets(2));
+  for (final block in tester.widgetList<BaseSkeleton>(skeleton)) {
+    expect(block.color, BaseColor.skeletonBase);
+    expect(block.highlight, BaseColor.skeletonHighlight);
+  }
+  await tester.pump(const Duration(milliseconds: 1199));
+  expect(skeleton, findsNWidgets(2));
+  await tester.pump(const Duration(milliseconds: 1));
+  await tester.pump();
+  expect(skeleton, findsNothing);
+  await tester.pumpAndSettle();
+  expect(refreshIndicator, findsNothing);
+  expect(tester.takeException(), isNull);
+}
+
+Future<void> _pullToRefreshManagerHome(WidgetTester tester) async {
+  await tester.drag(find.byType(SingleChildScrollView), const Offset(0, 300));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 300));
+  await tester.pump();
+}
+
+Future<void> _expectManagerRefreshFinished(
+  WidgetTester tester, {
+  required bool failed,
+}) async {
+  await tester.pumpAndSettle();
+  expect(find.byType(BaseSkeleton), findsNothing);
+  expect(find.text(ManagerHomeStrings.todayRevenue), findsOneWidget);
+  final updated = find.text(
+    ManagerHomeStrings.lowStockSubtitle('Water', 8, 'chai'),
+  );
+  expect(updated, failed ? findsNothing : findsOneWidget);
+  expect(tester.takeException(), isNull);
+}
+
+const _refreshedLowStock =
+    '[{"name":"Water","sku":"NUOC500","base_unit":"chai",'
+    '"available_base_qty":8,"min_stock_threshold":10}]';
+
 Future<_LoginAdapter> _openDashboard(
   WidgetTester tester,
   String? role, {
@@ -1056,8 +1239,8 @@ Future<void> _submitLogin(
   expect(auth.saved?.refreshToken, 'test-refresh');
   expect(find.byType(DashboardPage), findsOneWidget);
   expect(find.byType(LoginPage), findsNothing);
-  expect(find.text(StringValue.dashboardImport), findsOneWidget);
-  expect(find.text(StringValue.dashboardShiftClosed), findsOneWidget);
+  expect(find.text(ManagerHomeStrings.opImport), findsOneWidget);
+  expect(find.text(ManagerHomeStrings.todayRevenue), findsOneWidget);
   expect(adapter.shiftCalls, 1);
   expect(tester.takeException(), isNull);
 }
@@ -1120,6 +1303,7 @@ class _LoginAdapter implements HttpClientAdapter {
   int calls = 0;
   int shiftCalls = 0;
   int stock = 5;
+  Future<ResponseBody>? lowStockResponse;
 
   @override
   Future<ResponseBody> fetch(
@@ -1151,6 +1335,7 @@ class _LoginAdapter implements HttpClientAdapter {
       );
     }
     if (options.uri.path == '/api/inventory/low-stock') {
+      if (lowStockResponse case final response?) return response;
       return _jsonResponse(
         200,
         '[{"name":"Water","sku":"NUOC500","base_unit":"chai","available_base_qty":6,"min_stock_threshold":10}]',

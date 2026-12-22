@@ -20,4 +20,40 @@ abstract final class BaseColor {
   static const white = Colors.white;
   static const transparent = Colors.transparent;
   static const loadingScrim = Colors.black26;
+  static const skeletonBase = Color(0xFFE7EBF0);
+  static const skeletonHighlight = Color(0xFFF6F8FA);
+
+  // Luxury Tet Manager V2 palette
+  static const tetHeroStart = Color(0xFF8E1410);
+  static const tetHeroMid = Color(0xFFC8261A);
+  static const tetHeroEnd = Color(0xFFF26B21);
+  static const tetButtonStart = Color(0xFFC41E32);
+  static const tetButtonMid = Color(0xFF961227);
+  static const tetButtonEnd = Color(0xFF650A19);
+  static const tetBurgundy = Color(0xFF881337);
+  static const tetCrimsonText = Color(0xFF7A1120);
+  static const tetGoldBorder = Color(0xFFEFE2C8);
+  static const tetGoldNavBorder = Color(0xFFF0DEC0);
+  static const tetGoldTileBorder = Color(0xFFF2C66D);
+  static const tetCreamTileSurface = Color(0xFFFFFAEC);
+  static const tetGoldFabBorder = Color(0xFFFEF0B8);
+  static const tetGoldButtonBorder = Color(0xB8F7DF9E);
+  static const tetCreamSurface = Color(0xFFFEF7E0);
+  static const tetCanvas = Color(0xFFFAF6EE);
+  static const tetGreeting = Color(0xFFFEE2E2);
+  static const tetSoftRedBg = Color(0xFFFEF2F2);
+  static const tetSoftAmberBg = Color(0xFFFFFBEB);
+  static const tetRedIcon = Color(0xFFB91C1C);
+  static const tetAmberIcon = Color(0xFFB45309);
+  static const tetInk = Color(0xFF0F172A);
+  static const tetInkSub = Color(0xFF172542);
+  static const tetMuted = Color(0xFF475569);
+  static const tetNavMuted = Color(0xFF64748B);
+  static const tetDivider = Color(0xFFCBD5E1);
+  static const tetCardShadow = Color(0x240F296B);
+  static const tetNavShadow = Color(0x1F591F1A);
+  static const tetFabShadow = Color(0x4D650A19);
+  static const tetGlassOverlay = Color(0x38FFFFFF);
+  static const tetGlassBorder = Color(0xBFFFFFFF);
+  static const tetWarmWhite = Color(0xFFFFFDF7);
 }

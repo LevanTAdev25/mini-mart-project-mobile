@@ -77,6 +77,8 @@ class BaseWidget extends StatelessWidget {
     this.appBar,
     this.backgroundColor,
     this.footer,
+    this.safeTop = true,
+    this.safeBottom = true,
   });
 
   final Widget body;
@@ -85,6 +87,8 @@ class BaseWidget extends StatelessWidget {
 
   /// The footer can apply its own bottom inset and background.
   final Widget? footer;
+  final bool safeTop;
+  final bool safeBottom;
 
   static Widget buildLoading({Color? colorIcon, String? textLoading}) {
     return Column(
@@ -105,7 +109,8 @@ class BaseWidget extends StatelessWidget {
       appBar: appBar,
       backgroundColor: backgroundColor,
       body: SafeArea(
-        bottom: footer == null,
+        top: safeTop,
+        bottom: safeBottom && footer == null,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
