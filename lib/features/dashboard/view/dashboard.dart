@@ -1,4 +1,13 @@
+import 'package:flutter_svg/flutter_svg.dart';
+import 'package:mini_mart_flutter/base/appbar/base_account_menu.dart';
+import 'package:mini_mart_flutter/base/responsive/base_adaptive_grid.dart';
+import 'package:mini_mart_flutter/const/manager_home_strings.dart';
+import 'package:mini_mart_flutter/const/cashier_strings.dart';
 import 'package:mini_mart_flutter/base/responsive/base_fit_text.dart';
+import 'package:mini_mart_flutter/features/sales/view/sales_widgets.dart';
+import 'package:mini_mart_flutter/const/sales_strings.dart';
+import 'package:mini_mart_flutter/features/dashboard/view/profile_page.dart';
+import 'package:mini_mart_flutter/features/shift/view/shift_bottom_sheet.dart';
 import 'package:mini_mart_flutter/const/inventory_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -19,6 +28,23 @@ import 'package:mini_mart_flutter/features/dashboard/model/dashboard_access.dart
 import 'package:mini_mart_flutter/features/dashboard/view/manager_shell.dart';
 import 'package:mini_mart_flutter/src/string_icon.dart';
 
+import 'package:mini_mart_flutter/features/invoice/binding/invoice_binding.dart';
+import 'package:mini_mart_flutter/features/invoice/controller/invoice_controller.dart';
+import 'package:mini_mart_flutter/features/invoice/view/invoice_history_page.dart';
+import 'package:mini_mart_flutter/features/sales/binding/sales_binding.dart';
+import 'package:mini_mart_flutter/features/sales/controller/sales_controller.dart';
+import 'package:mini_mart_flutter/features/sales/view/sales_page.dart';
+import 'package:mini_mart_flutter/features/product/binding/product_binding.dart';
+import 'package:mini_mart_flutter/features/product/controller/product_controller.dart';
+import 'package:mini_mart_flutter/features/product/view/catalog_page.dart';
+import 'package:mini_mart_flutter/features/shift/binding/shift_binding.dart';
+import 'package:mini_mart_flutter/features/shift/controller/shift_history_controller.dart';
+import 'package:mini_mart_flutter/features/shift/view/shift_history_page.dart';
+
+part 'cashier_home_view.dart';
+part 'admin_home_view.dart';
+part 'cashier_shell.dart';
+
 class DashboardPage extends GetView<DashboardController> {
   const DashboardPage({super.key});
 
@@ -31,190 +57,8 @@ class DashboardPage extends GetView<DashboardController> {
         onOpenApproval: _openApproval,
       );
     }
-    return BaseWidget(
-      appBar: BaseAppBar(title: StringValue.splashTitle),
-      backgroundColor: BaseColor.canvas,
-      footer: DashboardNavigation(
-        tabs: access.tabs,
-        selected: DashboardDestination.overview,
-        onSelected: (destination) => _open(context, destination),
-      ),
-      body: SingleChildScrollView(
-        padding: BaseSpacing.dashboardBody,
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              maxWidth: BaseSize.contentMaxWidth,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _buildGreeting(context),
-                if (access != DashboardAccess.unknown)
-                  ..._buildTools(context, access),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  List<Widget> _buildTools(BuildContext context, DashboardAccess access) {
-    return [
-      const SizedBox(height: BaseSpacing.space16),
-      _buildHero(context),
-      if (access.canSupervise) ...[
-        const SizedBox(height: BaseSpacing.space12),
-        _buildApprovalShortcut(),
-      ],
-      const SizedBox(height: BaseSpacing.space16),
-      Text(
-        StringValue.dashboardShortcuts,
-        style: Theme.of(
-          context,
-        ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
-      ),
-      const SizedBox(height: BaseSpacing.space12),
-      _buildShortcuts(context, access.shortcuts),
-    ];
-  }
-
-  Widget _buildGreeting(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          StringValue.dashboardWorkspace,
-          style: text.labelSmall?.copyWith(
-            color: BaseColor.primary,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        const SizedBox(height: BaseSpacing.space4),
-        Text(
-          StringValue.dashboardGreeting,
-          style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w900),
-        ),
-        const SizedBox(height: BaseSpacing.space4),
-        Text(
-          StringValue.dashboardPrompt,
-          style: text.bodyMedium?.copyWith(color: BaseColor.muted),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildHero(BuildContext context) {
-    if (controller.access == DashboardAccess.admin) {
-      return _DashboardHero(
-        title: StringValue.dashboardReportCard,
-        description: StringValue.dashboardReportsDescription,
-        actionLabel: StringValue.dashboardViewReport,
-        onAction: () => _open(context, DashboardDestination.reports),
-      );
-    }
-    return Obx(() => _buildShiftHero(context, controller.shiftStatus));
-  }
-
-  Widget _buildApprovalShortcut() {
-    return Card(
-      margin: EdgeInsets.zero,
-      elevation: 0,
-      color: BaseColor.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(BaseSize.radius13),
-        side: const BorderSide(color: BaseColor.outline),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: ListTile(
-        leading: const Icon(
-          Icons.fact_check_outlined,
-          color: BaseColor.primary,
-        ),
-        title: const Text(StringValue.shiftPendingTitle),
-        subtitle: const Text(StringValue.shiftApprovalShortcut),
-        trailing: const Icon(
-          Icons.chevron_right_rounded,
-          color: BaseColor.primary,
-        ),
-        onTap: () {
-          if (Get.find<SessionGuard>().allowAction()) {
-            Get.toNamed<void>(AppPages.shiftApproval);
-          }
-        },
-      ),
-    );
-  }
-
-  Widget _buildShiftHero(BuildContext context, DashboardShiftStatus status) {
-    final (badge, description, label, action) = switch (status) {
-      DashboardShiftStatus.loading => (
-        null,
-        StringValue.dashboardShiftLoading,
-        null,
-        null,
-      ),
-      DashboardShiftStatus.closed => (
-        StringValue.dashboardShiftClosed,
-        StringValue.dashboardShiftClosedDescription,
-        StringValue.dashboardOpenShift,
-        () => _open(context, DashboardDestination.shifts),
-      ),
-      DashboardShiftStatus.open => (
-        StringValue.dashboardShiftOpen,
-        StringValue.dashboardShiftOpenDescription,
-        StringValue.dashboardResumeSales,
-        () => _open(context, DashboardDestination.sales),
-      ),
-      DashboardShiftStatus.error => (
-        null,
-        controller.shiftError,
-        StringValue.dashboardRetry,
-        controller.loadShift,
-      ),
-    };
-    return _DashboardHero(
-      title: StringValue.dashboardShiftCard,
-      description: description,
-      badge: badge,
-      actionLabel: label,
-      onAction: action,
-    );
-  }
-
-  Widget _buildShortcuts(
-    BuildContext context,
-    List<DashboardDestination> shortcuts,
-  ) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final twoColumns =
-            constraints.maxWidth >= BaseSize.dashboardShortcutColumnsMinWidth &&
-            MediaQuery.textScalerOf(
-                  context,
-                ).scale(BaseSize.dashboardReferenceFontSize) <=
-                BaseSize.dashboardMaxScaledFontSize;
-        final width = twoColumns
-            ? (constraints.maxWidth - BaseSpacing.space10) / 2
-            : constraints.maxWidth;
-        return Wrap(
-          spacing: BaseSpacing.space10,
-          runSpacing: BaseSpacing.space14,
-          children: [
-            for (final destination in shortcuts)
-              SizedBox(
-                width: width,
-                child: _ShortcutCard(
-                  destination: destination,
-                  onTap: () => _open(context, destination),
-                ),
-              ),
-          ],
-        );
-      },
-    );
+    if (access == DashboardAccess.cashier) return const CashierShell();
+    return AdminHomeView(onOpen: (destination) => _open(context, destination));
   }
 
   void _open(BuildContext context, DashboardDestination destination) {
@@ -226,7 +70,7 @@ class DashboardPage extends GetView<DashboardController> {
       return;
     }
     if (destination == DashboardDestination.shifts && access.canManageShifts) {
-      _openShifts();
+      showPersonalShift(context);
       return;
     }
     if (destination == DashboardDestination.inventoryImport &&
@@ -234,6 +78,14 @@ class DashboardPage extends GetView<DashboardController> {
       _openImport(context);
       return;
     }
+    _openRoute(context, destination, access);
+  }
+
+  void _openRoute(
+    BuildContext context,
+    DashboardDestination destination,
+    DashboardAccess access,
+  ) {
     final route = switch (destination) {
       DashboardDestination.catalog => AppPages.catalog,
       DashboardDestination.invoices => AppPages.invoices,
@@ -251,12 +103,6 @@ class DashboardPage extends GetView<DashboardController> {
 
   void _unavailable(BuildContext context) {
     BaseSnackBar.info(context, StringValue.dashboardUnavailable);
-  }
-
-  Future<void> _openShifts() async {
-    final dashboard = controller;
-    await Get.toNamed<void>(AppPages.shifts);
-    if (!dashboard.isClosed) await dashboard.loadShift();
   }
 
   Future<void> _openApproval() async {
@@ -315,191 +161,6 @@ class DashboardNavigation extends StatelessWidget {
   }
 }
 
-class _DashboardHero extends StatelessWidget {
-  const _DashboardHero({
-    required this.title,
-    required this.description,
-    this.badge,
-    this.actionLabel,
-    this.onAction,
-  });
-
-  final String title;
-  final String description;
-  final String? badge;
-  final String? actionLabel;
-  final VoidCallback? onAction;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(BaseSpacing.space18),
-      decoration: BoxDecoration(
-        color: BaseColor.deepPurple,
-        borderRadius: BorderRadius.circular(BaseSize.radius24),
-      ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final showMascot =
-              constraints.maxWidth >=
-                  BaseSize.dashboardMascotMinAvailableWidth &&
-              MediaQuery.textScalerOf(
-                    context,
-                  ).scale(BaseSize.dashboardReferenceFontSize) <=
-                  BaseSize.dashboardMaxScaledFontSize;
-          return Row(
-            children: [
-              Expanded(child: _buildCopy(context)),
-              if (showMascot) ...[
-                const SizedBox(width: BaseSpacing.space12),
-                _buildMascot(
-                  constraints.maxWidth * BaseSize.dashboardMascotWidthFraction,
-                ),
-              ],
-            ],
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _buildCopy(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (badge case final status?) ...[
-          _buildBadge(status, text),
-          const SizedBox(height: BaseSpacing.space8),
-        ],
-        Text(
-          title,
-          style: text.titleLarge?.copyWith(
-            color: BaseColor.white,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        const SizedBox(height: BaseSpacing.space6),
-        Text(
-          description,
-          style: text.bodySmall?.copyWith(color: BaseColor.lavender),
-        ),
-        if (actionLabel case final label?) ...[
-          const SizedBox(height: BaseSpacing.space4),
-          _buildAction(label),
-        ],
-      ],
-    );
-  }
-
-  Widget _buildBadge(String status, TextTheme text) {
-    return DecoratedBox(
-      decoration: const ShapeDecoration(
-        color: BaseColor.lime,
-        shape: StadiumBorder(),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: BaseSpacing.space10,
-          vertical: BaseSpacing.space4,
-        ),
-        child: Text(
-          status,
-          style: text.labelSmall?.copyWith(
-            color: BaseColor.deepPurple,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildAction(String label) {
-    return FilledButton(
-      onPressed: onAction,
-      style: FilledButton.styleFrom(
-        backgroundColor: BaseColor.white,
-        foregroundColor: BaseColor.deepPurple,
-        minimumSize: const Size(0, BaseSize.dashboardActionHeight),
-        padding: const EdgeInsets.symmetric(
-          horizontal: BaseSpacing.space10,
-          vertical: BaseSpacing.space6,
-        ),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Flexible(child: Text(label)),
-          const SizedBox(width: BaseSpacing.space8),
-          const Icon(Icons.arrow_forward_rounded, size: BaseSize.icon16),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildMascot(double width) {
-    return Container(
-      width: width.clamp(0.0, BaseSize.dashboardMascotMaxWidth).toDouble(),
-      height: BaseSize.dashboardMascotHeight,
-      padding: const EdgeInsets.all(BaseSpacing.space16),
-      decoration: BoxDecoration(
-        color: BaseColor.lavenderAccent,
-        borderRadius: BorderRadius.circular(BaseSize.radius18),
-      ),
-      child: Image.asset(
-        StringIcon.dashboardMascot,
-        excludeFromSemantics: true,
-      ),
-    );
-  }
-}
-
-class _ShortcutCard extends StatelessWidget {
-  const _ShortcutCard({required this.destination, required this.onTap});
-
-  final DashboardDestination destination;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final (label, description, icon) = destination.presentation;
-    final text = Theme.of(context).textTheme;
-    return Material(
-      color: destination.cardColor,
-      borderRadius: BorderRadius.circular(BaseSize.radius18),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(BaseSpacing.space12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Icon(icon, size: BaseSize.icon22, color: BaseColor.ink),
-                  const Icon(Icons.north_east_rounded, size: BaseSize.icon13),
-                ],
-              ),
-              const SizedBox(height: BaseSpacing.space6),
-              Text(
-                label,
-                style: text.titleSmall?.copyWith(fontWeight: FontWeight.w800),
-              ),
-              const SizedBox(height: BaseSpacing.space2),
-              Text(
-                description,
-                style: text.bodySmall?.copyWith(color: BaseColor.muted),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _DashboardTab extends StatelessWidget {
   const _DashboardTab({
     required this.destination,
@@ -516,6 +177,15 @@ class _DashboardTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final (label, _, icon) = destination.presentation;
     final color = selected ? BaseColor.primary : BaseColor.muted;
+    return _button(context, label, color, icon);
+  }
+
+  Widget _button(
+    BuildContext context,
+    String label,
+    Color color,
+    IconData icon,
+  ) {
     return Semantics(
       selected: selected,
       child: InkWell(
@@ -528,16 +198,7 @@ class _DashboardTab extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: selected ? BaseColor.lavender : BaseColor.transparent,
-                  borderRadius: BorderRadius.circular(BaseSize.radius12),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(BaseSpacing.space8),
-                  child: Icon(icon, color: color, size: BaseSize.icon17),
-                ),
-              ),
+              _icon(icon, color),
               const SizedBox(height: BaseSpacing.space2),
               BaseFitText(
                 label,
@@ -552,10 +213,26 @@ class _DashboardTab extends StatelessWidget {
       ),
     );
   }
+
+  Widget _icon(IconData icon, Color color) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: selected ? BaseColor.lavender : BaseColor.transparent,
+      borderRadius: BorderRadius.circular(BaseSize.radius12),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.all(BaseSpacing.space8),
+      child: Icon(icon, color: color, size: BaseSize.icon17),
+    ),
+  );
 }
 
 extension on DashboardDestination {
   (String, String, IconData) get presentation => switch (this) {
+    DashboardDestination.profile => (
+      SalesStrings.profile,
+      StringValue.empty,
+      Icons.person_outline,
+    ),
     DashboardDestination.overview => (
       StringValue.dashboardTitle,
       StringValue.empty,
@@ -608,6 +285,7 @@ extension on DashboardDestination {
     DashboardDestination.catalog => BaseColor.lime,
     DashboardDestination.inventory ||
     DashboardDestination.inventoryImport => BaseColor.peach,
+    DashboardDestination.profile ||
     DashboardDestination.shifts ||
     DashboardDestination.accounts => BaseColor.pink,
     DashboardDestination.overview ||

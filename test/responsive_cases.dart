@@ -52,8 +52,21 @@ const _screens = <String, List<String>>{
     AppPages.shiftHistory,
     AppPages.shiftApproval,
   ],
-  'ADMIN': [AppPages.dashboard, AppPages.employeeAccount],
-  'CASHIER': [AppPages.dashboard, AppPages.sales],
+  'ADMIN': [
+    AppPages.dashboard,
+    AppPages.employeeAccount,
+    AppPages.catalog,
+    AppPages.inventory,
+    AppPages.invoices,
+    AppPages.shiftHistory,
+  ],
+  'CASHIER': [
+    AppPages.dashboard,
+    AppPages.sales,
+    AppPages.catalog,
+    AppPages.invoices,
+    AppPages.shiftHistory,
+  ],
 };
 
 void _responsiveTests() {

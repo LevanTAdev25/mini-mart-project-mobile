@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:mini_mart_flutter/base/form/base_money_input_formatter.dart';
 import 'package:mini_mart_flutter/base/widget/base_snack_bar.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
-import 'package:mini_mart_flutter/const/base_spacing.dart';
 import 'package:mini_mart_flutter/const/product_strings.dart';
 import 'package:mini_mart_flutter/features/dashboard/model/dashboard_access.dart';
 import 'package:mini_mart_flutter/features/dashboard/view/manager_home_widgets.dart';
@@ -46,53 +45,22 @@ class _CreateProductPageState extends BaseProductForm<CreateProductPage> {
 
   @override
   Widget build(BuildContext context) {
-    if (products.access == DashboardAccess.manager) {
-      return _buildManagerCreate(context);
-    }
-    return formPage(
-      title: ProductStrings.add,
-      action: ProductStrings.save,
-      actionIcon: Icons.arrow_forward_rounded,
-      onSubmit: _create,
-      fields: [
-        const ProductHeading(
-          eyebrow: ProductStrings.createEyebrow,
-          title: ProductStrings.createTitle,
-          subtitle: ProductStrings.createHint,
-        ),
-        ProductField(
-          label: ProductStrings.name,
-          controller: _name,
-          validator: ProductInput.requiredText,
-        ),
-        _productIdentifiers(),
-        ProductSection(
-          title: ProductStrings.units,
-          trailing: _units.length.toString().padLeft(2, '0'),
-        ),
-        for (final unit in _units) _unitPanel(unit),
-        OutlinedButton.icon(
-          onPressed: saving
-              ? null
-              : () => setState(() => _units.add(_UnitFields())),
-          icon: const Icon(Icons.add),
-          label: const Text(ProductStrings.addUnit),
-        ),
-        StockThresholdPanel(_threshold),
-      ],
-    );
-  }
-
-  Widget _buildManagerCreate(BuildContext context) {
+    final customUnits = products.access == DashboardAccess.admin;
     return Form(
       key: formKey,
       child: ManagerProductScaffold(
         title: ProductStrings.createProduct,
         children: [
-          _buildManagerInfoCard(),
-          _buildManagerFirstUnitCard(_units.first),
-          for (var i = 1; i < _units.length; i++)
-            _buildManagerExtraUnitCard(_units[i]),
+          _infoCard(),
+          if (!customUnits) _firstUnit(_units.first),
+          for (final unit in _units.skip(customUnits ? 0 : 1)) _unitCard(unit),
+          if (customUnits)
+            ManagerSecondaryButton(
+              label: ProductStrings.addUnit,
+              onPressed: saving
+                  ? null
+                  : () => setState(() => _units.add(_UnitFields())),
+            ),
           if (error case final message?)
             Text(
               message,
@@ -100,14 +68,18 @@ class _CreateProductPageState extends BaseProductForm<CreateProductPage> {
             ),
           ManagerPrimaryButton(
             label: ProductStrings.createProduct,
-            onPressed: saving ? null : _createManager,
+            onPressed: saving
+                ? null
+                : customUnits
+                ? _create
+                : _createWithBaseUnit,
           ),
         ],
       ),
     );
   }
 
-  Widget _buildManagerInfoCard() {
+  Widget _infoCard() {
     return ManagerProductCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -127,28 +99,7 @@ class _CreateProductPageState extends BaseProductForm<CreateProductPage> {
             hintText: ProductStrings.nameHint,
             validator: ProductInput.requiredText,
           ),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 10,
-            children: [
-              Expanded(
-                child: ManagerProductField(
-                  label: ProductStrings.skuLabel,
-                  controller: _sku,
-                  hintText: ProductStrings.skuHint,
-                  validator: ProductInput.requiredText,
-                ),
-              ),
-              Expanded(
-                child: ManagerProductField(
-                  label: ProductStrings.baseUnit,
-                  controller: _base,
-                  hintText: ProductStrings.baseUnitHint,
-                  validator: ProductInput.unitName,
-                ),
-              ),
-            ],
-          ),
+          _identifiers(),
           ManagerProductField(
             label: ProductStrings.alertWhenStockAtOrBelow,
             controller: _threshold,
@@ -161,7 +112,7 @@ class _CreateProductPageState extends BaseProductForm<CreateProductPage> {
     );
   }
 
-  Widget _buildManagerFirstUnitCard(_UnitFields unit) {
+  Widget _firstUnit(_UnitFields unit) {
     return ValueListenableBuilder<TextEditingValue>(
       valueListenable: _base,
       builder: (_, value, _) {
@@ -179,38 +130,8 @@ class _CreateProductPageState extends BaseProductForm<CreateProductPage> {
                   color: BaseColor.tetInk,
                 ),
               ),
-              Row(
-                children: [
-                  const Expanded(
-                    child: Text(
-                      ProductStrings.conversionLabel,
-                      style: TextStyle(fontSize: 14, color: BaseColor.tetMuted),
-                    ),
-                  ),
-                  Text(
-                    ProductStrings.unitConversionShort(baseText),
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: BaseColor.tetCrimsonText,
-                    ),
-                  ),
-                ],
-              ),
-              ManagerProductField(
-                label: ProductStrings.barcodeLabel,
-                controller: unit.barcode,
-                hintText: ProductStrings.barcodeScanHint,
-                suffixIcon: IconButton(
-                  tooltip: ProductStrings.scan,
-                  onPressed: saving ? null : () => _scan(unit),
-                  icon: const ManagerSvgIcon(
-                    StringIcon.icScan,
-                    size: 20,
-                    color: BaseColor.tetCrimsonText,
-                  ),
-                ),
-              ),
+              _conversionLabel(baseText),
+              _barcodeField(unit),
               ManagerProductField(
                 label: ProductStrings.pricePerUnit(baseText),
                 controller: unit.price,
@@ -228,36 +149,65 @@ class _CreateProductPageState extends BaseProductForm<CreateProductPage> {
     );
   }
 
-  Widget _buildManagerExtraUnitCard(_UnitFields unit) {
+  Widget _identifiers() => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    spacing: 10,
+    children: [
+      Expanded(
+        child: ManagerProductField(
+          label: ProductStrings.skuLabel,
+          controller: _sku,
+          hintText: ProductStrings.skuHint,
+          validator: ProductInput.requiredText,
+        ),
+      ),
+      Expanded(
+        child: ManagerProductField(
+          label: ProductStrings.baseUnit,
+          controller: _base,
+          hintText: ProductStrings.baseUnitHint,
+          validator: products.access == DashboardAccess.admin
+              ? ProductInput.requiredText
+              : ProductInput.unitName,
+        ),
+      ),
+    ],
+  );
+
+  Widget _conversionLabel(String baseText) => Row(
+    children: [
+      const Expanded(
+        child: Text(
+          ProductStrings.conversionLabel,
+          style: TextStyle(fontSize: 14, color: BaseColor.tetMuted),
+        ),
+      ),
+      Flexible(
+        child: Text(
+          ProductStrings.unitConversionShort(baseText),
+          style: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+            color: BaseColor.tetCrimsonText,
+          ),
+        ),
+      ),
+    ],
+  );
+
+  Widget _unitCard(_UnitFields unit) {
     return ManagerProductCard(
+      key: ObjectKey(unit),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 12,
         children: [
-          Row(
-            children: [
-              const Expanded(
-                child: Text(
-                  ProductStrings.units,
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: BaseColor.tetInk,
-                  ),
-                ),
-              ),
-              IconButton(
-                tooltip: ProductStrings.removeUnit,
-                onPressed: saving ? null : () => _remove(unit),
-                icon: const Icon(Icons.remove_circle_outline),
-              ),
-            ],
-          ),
+          _unitHeader(unit),
           ManagerProductField(
             label: ProductStrings.unitName,
             controller: unit.name,
             hintText: ProductStrings.unitNameHint,
-            validator: ProductInput.unitName,
+            validator: ProductInput.requiredText,
           ),
           ManagerProductField(
             label: ProductStrings.rate,
@@ -266,6 +216,7 @@ class _CreateProductPageState extends BaseProductForm<CreateProductPage> {
             validator: ProductInput.positiveInt,
             keyboardType: TextInputType.number,
           ),
+          _barcodeField(unit),
           ManagerProductField(
             label: ProductStrings.price,
             controller: unit.price,
@@ -274,93 +225,55 @@ class _CreateProductPageState extends BaseProductForm<CreateProductPage> {
             inputFormatters: const [BaseMoneyInputFormatter()],
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
           ),
+          UnitPreview(name: unit.name, rate: unit.rate, baseController: _base),
         ],
       ),
     );
   }
 
-  Future<void> _createManager() {
+  Widget _unitHeader(_UnitFields unit) => Row(
+    children: [
+      const Expanded(
+        child: Text(
+          ProductStrings.units,
+          style: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+            color: BaseColor.tetInk,
+          ),
+        ),
+      ),
+      if (_units.length > 1)
+        IconButton(
+          tooltip: ProductStrings.removeUnit,
+          onPressed: saving ? null : () => _remove(unit),
+          icon: const Icon(Icons.remove_circle_outline),
+        ),
+    ],
+  );
+
+  Widget _barcodeField(_UnitFields unit) => ManagerProductField(
+    label: ProductStrings.barcodeLabel,
+    controller: unit.barcode,
+    hintText: ProductStrings.barcodeScanHint,
+    suffixIcon: IconButton(
+      tooltip: ProductStrings.scan,
+      onPressed: saving ? null : () => _scan(unit),
+      icon: const ManagerSvgIcon(
+        StringIcon.icScan,
+        size: 20,
+        color: BaseColor.tetCrimsonText,
+      ),
+    ),
+  );
+
+  Future<void> _createWithBaseUnit() {
     if (_units.first.name.text.trim().isEmpty) {
       _units.first.name.text = _base.text.trim();
     }
     _units.first.rate.text = '1';
     return _create();
   }
-
-  Widget _productIdentifiers() => ProductFields(
-    children: [
-      ProductField(
-        label: ProductStrings.sku,
-        controller: _sku,
-        validator: ProductInput.requiredText,
-      ),
-      ProductField(
-        label: ProductStrings.baseUnit,
-        controller: _base,
-        validator: ProductInput.requiredText,
-      ),
-    ],
-  );
-
-  Widget _unitPanel(_UnitFields unit) => ProductPanel(
-    key: ObjectKey(unit),
-    color: BaseColor.lavender,
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: BaseSpacing.space8,
-      children: [
-        if (_units.length > 1)
-          Align(
-            alignment: Alignment.centerRight,
-            child: IconButton(
-              tooltip: ProductStrings.removeUnit,
-              onPressed: saving ? null : () => _remove(unit),
-              icon: const Icon(Icons.remove_circle_outline),
-            ),
-          ),
-        _unitIdentity(unit),
-        _unitPrice(unit),
-        UnitPreview(name: unit.name, rate: unit.rate, baseController: _base),
-      ],
-    ),
-  );
-
-  Widget _unitIdentity(_UnitFields unit) => ProductFields(
-    children: [
-      ProductField(
-        label: ProductStrings.unitName,
-        controller: unit.name,
-        validator: ProductInput.requiredText,
-      ),
-      ProductField(
-        label: ProductStrings.rate,
-        controller: unit.rate,
-        validator: ProductInput.positiveInt,
-        keyboardType: TextInputType.number,
-      ),
-    ],
-  );
-
-  Widget _unitPrice(_UnitFields unit) => ProductFields(
-    children: [
-      ProductField(
-        label: ProductStrings.price,
-        controller: unit.price,
-        validator: ProductInput.money,
-        inputFormatters: const [BaseMoneyInputFormatter()],
-        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-      ),
-      ProductField(
-        label: ProductStrings.barcode,
-        controller: unit.barcode,
-        suffixIcon: IconButton(
-          tooltip: ProductStrings.scan,
-          onPressed: saving ? null : () => _scan(unit),
-          icon: const Icon(Icons.qr_code_scanner),
-        ),
-      ),
-    ],
-  );
 
   Future<void> _scan(_UnitFields unit) async {
     FocusManager.instance.primaryFocus?.unfocus();

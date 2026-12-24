@@ -78,6 +78,34 @@ void main() {
       throwsFormatException,
     );
   });
+  test('Status filters reset paging and apply to all pages', () async {
+    final requests = <Uri>[];
+    final repository = InvoiceRepository(_historyApi(requests));
+    final controller = InvoiceController(repository);
+    await controller.selectFilter(InvoiceFilter.completed);
+    await controller.more();
+    expect(requests.last.queryParameters['page'], '2');
+    expect(requests.last.queryParameters['status'], 'COMPLETED');
+    await controller.selectFilter(InvoiceFilter.refunded);
+    expect(requests.last.queryParameters['page'], '1');
+    expect(requests.last.queryParameters['status'], 'REFUNDED');
+    final count = requests.length;
+    await controller.selectFilter(InvoiceFilter.refunded);
+    expect(requests, hasLength(count));
+    expect(requests.last.queryParameters.containsKey('shiftId'), isFalse);
+    await controller.selectFilter(InvoiceFilter.cancelled);
+    await controller.more();
+    expect(requests.last.queryParameters['page'], '2');
+    expect(requests.last.queryParameters['status'], 'CANCELLED');
+    await controller.selectFilter(InvoiceFilter.all);
+    expect(requests.last.queryParameters['page'], '1');
+    await controller.more();
+    expect(requests.last.queryParameters['page'], '2');
+    expect(requests.last.queryParameters.containsKey('status'), isFalse);
+    expect(requests.last.queryParameters.containsKey('shiftId'), isFalse);
+    await repository.history(1, shiftId: 7, status: 'COMPLETED');
+    expect(requests.last.queryParameters['shiftId'], '7');
+  });
   test('History keeps dates, removes duplicates and resets pages', _history);
   test('PDF sends Vietnamese item details and handles cancellation', _pdf);
   test('Retry after 404 only fetches the same invoice', _retryDetail);

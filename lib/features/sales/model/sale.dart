@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:math';
+import 'package:mini_mart_flutter/features/sales/model/vietqr_payment.dart';
 
 import 'package:mini_mart_flutter/features/product/model/product.dart';
 import 'package:mini_mart_flutter/features/shift/model/shift_cash.dart';
@@ -19,26 +20,38 @@ class SaleLine {
 }
 
 class SaleAttempt {
-  const SaleAttempt(this.key, this.payload);
+  const SaleAttempt(this.key, this.payload, {this.useQr = false, this.qr});
+  final bool useQr;
+  final VietQrPayment? qr;
+  SaleAttempt withQr(VietQrPayment payment) =>
+      SaleAttempt(key, payload, useQr: true, qr: payment);
 
   factory SaleAttempt.create(
     int shiftId,
     Iterable<SaleLine> lines,
     List<Map<String, Object>> payments, {
     int discount = 0,
+    String reason = '',
   }) => SaleAttempt(_newKey(), {
     'shiftId': shiftId,
     'items': lines.map((line) => line.toJson()).toList(growable: false),
     'payments': payments,
+    if (discount > 0) 'discountReason': reason.trim(),
     if (discount > 0) 'discountAmount': ShiftCash.toJson(discount),
-  });
+  }, useQr: payments.any((item) => item['method'] == 'BANK'));
 
   factory SaleAttempt.decode(String value) {
-    if (jsonDecode(value) case {
+    final data = jsonDecode(value);
+    if (data case {
       'key': final String key,
       'payload': final Map<String, Object?> payload,
     }) {
-      return SaleAttempt(key, payload);
+      return SaleAttempt(
+        key,
+        payload,
+        useQr: data['useQr'] == true,
+        qr: data['qr'] == null ? null : VietQrPayment.parse(data['qr']),
+      );
     }
     throw const FormatException();
   }
@@ -64,7 +77,12 @@ class SaleAttempt {
     throw const FormatException();
   }
 
-  String encode() => jsonEncode({'key': key, 'payload': payload});
+  String encode() => jsonEncode({
+    'key': key,
+    'payload': payload,
+    'useQr': useQr,
+    'qr': qr?.toJson(),
+  });
 
   static String _newKey() {
     final random = Random.secure();

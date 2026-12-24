@@ -10,6 +10,10 @@ class BaseBottomNavigation extends StatelessWidget {
     this.maxWidth = BaseSize.dashboardFooterMaxWidth,
   });
 
+  const BaseBottomNavigation.floating({super.key, required this.child})
+    : padding = const EdgeInsets.fromLTRB(16, 8, 16, 16),
+      maxWidth = BaseSize.dashboardFooterMaxWidth;
+
   final Widget child;
   final EdgeInsetsGeometry padding;
   final double maxWidth;

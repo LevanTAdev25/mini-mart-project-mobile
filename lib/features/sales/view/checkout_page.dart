@@ -1,13 +1,13 @@
-import 'package:mini_mart_flutter/base/widget/base_details.dart';
+import 'package:mini_mart_flutter/features/invoice/view/invoice_bottom_sheet.dart';
 import 'package:flutter/material.dart';
+import 'package:mini_mart_flutter/features/sales/view/vietqr_page.dart';
 import 'package:get/get.dart';
 import 'package:mini_mart_flutter/base/form/base_money_input_formatter.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
-import 'package:mini_mart_flutter/const/base_spacing.dart';
+
 import 'package:mini_mart_flutter/const/sales_strings.dart';
 import 'package:mini_mart_flutter/const/invoice_strings.dart';
-import 'package:mini_mart_flutter/core/routes/app_pages.dart';
-import 'package:mini_mart_flutter/features/product/view/product_widgets.dart';
+
 import 'package:mini_mart_flutter/features/sales/controller/sales_controller.dart';
 import 'package:mini_mart_flutter/features/sales/model/sale.dart';
 import 'package:mini_mart_flutter/features/sales/view/sales_widgets.dart';
@@ -24,9 +24,9 @@ class CheckoutPage extends StatefulWidget {
 
 class _CheckoutPageState extends State<CheckoutPage> {
   final _discount = TextEditingController();
+  final _reason = TextEditingController();
   final _cash = TextEditingController();
   SalePayment _payment = SalePayment.cash;
-  SaleReceipt? _receipt;
 
   SalesController get _sales => widget.sales;
   int? get _cashAmount => ShiftCash.parseInput(_cash.text);
@@ -42,227 +42,214 @@ class _CheckoutPageState extends State<CheckoutPage> {
   @override
   void dispose() {
     _discount.dispose();
+    _reason.dispose();
     _cash.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) {
-    final receipt = _receipt;
-    if (receipt != null) return _success(receipt);
-    return Obx(_checkout);
-  }
+  Widget build(BuildContext context) => Obx(_checkout);
 
   Widget _checkout() {
     final pending = _sales.pending.value;
+    final qr = pending?.qr;
+    if (qr != null) {
+      return VietQrPage(sales: _sales, qr: qr, onPaid: _showSuccess);
+    }
     final sending = _sales.isLoadingOverlay.value;
     final due = pending?.total ?? _sales.amountDue(_discount.text);
-    final total = due ?? _sales.total;
     final error = due == null
         ? SalesStrings.discountError
         : _sales.checkoutError.value;
+    final shift = pending?.payload['shiftId'] ?? _sales.shiftId.value;
     return PopScope(
       canPop: !sending,
-      child: ProductLayout(
-        title: SalesStrings.cart,
-        footer: SaleFooter(
-          label: pending == null ? SalesStrings.pay : SalesStrings.pendingRetry,
-          onPressed:
-              due == null || sending || (pending == null && _sales.cart.isEmpty)
-              ? null
-              : _submit,
-          icon: Icons.arrow_forward_rounded,
-          loading: sending,
-        ),
+      child: saleLayout(
+        context,
+        title: SalesStrings.checkTitle,
+        subtitle: shift == null
+            ? SalesStrings.shiftChanged
+            : '${SalesStrings.shift}$shift · ${SalesStrings.safe}',
         body: IgnorePointer(
           ignoring: sending,
-          child: _checkoutBody(pending, total, error),
+          child: _checkoutBody(pending, due, error, sending),
         ),
       ),
     );
   }
 
-  Widget _checkoutBody(SaleAttempt? pending, int total, String? error) =>
-      ListView(
-        padding: BaseSpacing.employeeAccountBody,
-        children: [
-          ProductHeading(
-            eyebrow: SalesStrings.barcodeEyebrow,
-            title: pending == null
-                ? SalesStrings.cart
-                : SalesStrings.pendingTitle,
-            subtitle: pending == null
-                ? SalesStrings.cartHint
-                : SalesStrings.pendingHint,
-          ),
-          const SizedBox(height: BaseSpacing.space12),
-          if (error != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: BaseSpacing.space12),
-              child: ProductPanel(color: BaseColor.pink, child: Text(error)),
-            ),
-          if (pending == null) ..._cartLines() else ..._attemptDetails(pending),
-          ..._summary(pending, total),
-        ],
-      );
-
-  Widget _discountPanel(SaleAttempt? pending) => ProductPanel(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: BaseSpacing.space12,
+  Widget _summary(int? due) => salePanel(
+    Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 8,
       children: [
-        ProductSection(
-          title: InvoiceStrings.subtotal,
-          trailing: saleMoney(
-            pending == null ? _sales.total : pending.total + pending.discount,
-          ),
+        Text(
+          '${SalesStrings.details} (${_sales.cart.length})',
+          style: posBold(13),
         ),
-        if (pending == null)
-          ProductField(
-            label: SalesStrings.discount,
-            controller: _discount,
-            suffixIcon: const Icon(
-              Icons.local_offer_outlined,
-              color: BaseColor.primary,
+        if (_sales.cart.isEmpty) const Text(SalesStrings.emptyCart),
+        for (final line in _sales.cart.values) _line(line),
+        const Divider(height: 1, color: BaseColor.posLine),
+        if (_sales.canDiscount) ...[
+          saleRow(InvoiceStrings.subtotal, saleMoney(_sales.total)),
+          _amountInput(_discount, SalesStrings.discount),
+          if (due != null && due < _sales.total)
+            TextFormField(
+              controller: _reason,
+              maxLength: 500,
+              decoration: const InputDecoration(labelText: SalesStrings.reason),
             ),
-            inputFormatters: const [
-              BaseMoneyInputFormatter(allowDecimal: false),
-            ],
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          )
-        else
-          ProductSection(
-            title: InvoiceStrings.discount,
-            trailing: saleMoney(pending.discount),
-          ),
+        ] else
+          saleRow(SalesStrings.managerDiscount, saleMoney(0)),
+        saleRow(
+          SalesStrings.amountDue,
+          saleMoney(due ?? _sales.total),
+          strong: true,
+        ),
       ],
     ),
   );
 
-  List<Widget> _summary(SaleAttempt? pending, int total) => [
-    if (pending != null || _sales.cart.isNotEmpty) ...[
-      _discountPanel(pending),
-      const SizedBox(height: BaseSpacing.space12),
+  Widget _line(SaleLine line) => Row(
+    spacing: 10,
+    children: [
+      Expanded(
+        child: Text(
+          '${line.quantity} × ${line.unit.name} ${line.product.name}',
+          style: posText(12, color: BaseColor.posMuted),
+        ),
+      ),
+      Text(saleMoney(line.total), style: posBold(12)),
     ],
-    BaseAmount(
-      label: pending == null ? SalesStrings.amountDue : SalesStrings.total,
-      amount: saleMoney(total),
-    ),
-    if (pending == null && _sales.cart.isNotEmpty) _paymentOptions(total),
-  ];
+  );
 
-  List<Widget> _cartLines() {
-    if (_sales.cart.isEmpty) {
-      return const [
-        ProductPanel(child: Text(SalesStrings.emptyCart)),
-        SizedBox(height: BaseSpacing.space8),
-      ];
-    }
-    return [
-      for (final line in _sales.cart.values)
-        Padding(
-          padding: const EdgeInsets.only(bottom: BaseSpacing.space8),
-          child: _line(line),
-        ),
-    ];
-  }
-
-  Widget _line(SaleLine line) => ProductPanel(
-    child: Row(
+  Widget _pending(SaleAttempt pending) => salePanel(
+    Column(
+      spacing: 10,
       children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ProductSection(title: line.product.name),
-              Text('${line.unit.name} · ${saleMoney(line.unitPrice)}'),
-            ],
-          ),
-        ),
-        SaleQuantity(
-          quantity: line.quantity,
-          onAdd: () {
-            final error = _sales.add(line.product, line.unit);
-            if (error != null) showProductMessage(context, error);
-          },
-          onRemove: () => _sales.remove(line),
-        ),
+        Text(SalesStrings.pendingTitle, style: posBold(16)),
+        const Text(SalesStrings.pendingHint),
+        if (pending.discount > 0)
+          saleRow(InvoiceStrings.discount, saleMoney(pending.discount)),
+        ..._breakdown(pending.payments),
+        saleRow(SalesStrings.total, saleMoney(pending.total), strong: true),
       ],
     ),
   );
 
-  List<Widget> _attemptDetails(SaleAttempt pending) => [
-    for (final payment in pending.payments)
-      Padding(
-        padding: const EdgeInsets.only(bottom: BaseSpacing.space8),
-        child: ProductPanel(
-          child: ProductSection(
-            title: payment.$1 == 'CASH'
-                ? SalesStrings.cashAmount
-                : SalesStrings.bankAmount,
-            trailing: saleMoney(payment.$2),
-          ),
-        ),
+  List<Widget> _breakdown(List<(String, int)> payments) => [
+    for (final part in payments)
+      saleRow(
+        part.$1 == 'CASH' ? SalesStrings.cash : SalesStrings.bank,
+        saleMoney(part.$2),
       ),
   ];
 
-  Widget _paymentOptions(int total) => Padding(
-    padding: const EdgeInsets.only(top: BaseSpacing.space12),
-    child: Column(
+  Widget _options(int due) => salePanel(
+    Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: BaseSpacing.space8,
+      spacing: 12,
       children: [
-        const ProductSection(title: SalesStrings.payment),
+        Text(SalesStrings.payment, style: posBold(13)),
         Wrap(
-          spacing: BaseSpacing.space8,
+          spacing: 6,
+          runSpacing: 6,
           children: [
             _choice(SalePayment.cash, SalesStrings.cash),
             _choice(SalePayment.bank, SalesStrings.bank),
-            _choice(SalePayment.split, SalesStrings.split, enabled: total > 1),
+            _choice(SalePayment.split, SalesStrings.split),
           ],
         ),
-        if (_payment == SalePayment.split) _splitPayment(total),
+        if (_payment == SalePayment.split)
+          ..._split(due)
+        else
+          _paymentRow(_payment == SalePayment.cash, due),
       ],
     ),
   );
 
-  Widget _choice(SalePayment value, String label, {bool enabled = true}) =>
-      ChoiceChip(
-        showCheckmark: false,
-        selectedColor: BaseColor.lime,
-        avatar: Icon(switch (value) {
-          SalePayment.cash => Icons.payments_outlined,
-          SalePayment.bank => Icons.account_balance_outlined,
-          SalePayment.split => Icons.call_split,
-        }, size: 18),
-        label: Text(label),
-        selected: _payment == value,
-        onSelected: enabled ? (_) => setState(() => _payment = value) : null,
+  Widget _choice(SalePayment method, String name) => saleChip(
+    name,
+    _payment == method,
+    onTap: () {
+      _sales.checkoutError.value = null;
+      setState(() => _payment = method);
+    },
+  );
+
+  Widget _amountInput(TextEditingController input, String label) =>
+      TextFormField(
+        controller: input,
+        inputFormatters: input == _discount
+            ? const [BaseMoneyInputFormatter(allowDecimal: false)]
+            : null,
+        keyboardType: TextInputType.numberWithOptions(
+          decimal: input != _discount,
+        ),
+        onChanged: (_) {
+          _sales.checkoutError.value = null;
+          setState(() {});
+        },
+        decoration: InputDecoration(
+          labelText: label,
+          prefixIcon: input == _cash
+              ? Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: posIcon('wallet', 16),
+                )
+              : null,
+        ),
       );
 
-  Widget _splitPayment(int total) {
+  List<Widget> _split(int due) {
     final cash = _cashAmount;
-    return Column(
-      spacing: BaseSpacing.space8,
+    final valid = cash != null && cash > 0 && cash < due;
+    return [
+      _amountInput(_cash, SalesStrings.cashAmount),
+      _paymentRow(false, valid ? due - cash : 0),
+      if (valid)
+        Container(
+          color: BaseColor.posMint,
+          padding: const EdgeInsets.all(10),
+          child: Row(
+            spacing: 8,
+            children: [
+              posIcon('checkcircle', 16),
+              Expanded(
+                child: Text(
+                  '${SalesStrings.matched} ${saleMoney(due)}',
+                  style: posText(11, color: BaseColor.posGreen),
+                ),
+              ),
+            ],
+          ),
+        )
+      else
+        Text(SalesStrings.splitHint, style: posText(11, color: BaseColor.pos)),
+    ];
+  }
+
+  Widget _paymentRow(bool cash, int amount) => Container(
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(
+      color: BaseColor.loginFill,
+      border: Border.all(color: BaseColor.loginBorder),
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Row(
+      spacing: 10,
       children: [
-        TextField(
-          controller: _cash,
-          onChanged: (_) => setState(() {}),
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: const InputDecoration(
-            labelText: SalesStrings.cashAmount,
-            helperText: SalesStrings.splitHint,
-            helperMaxLines: 2,
+        posIcon(cash ? 'wallet' : 'bank', 16),
+        Expanded(
+          child: Text(
+            cash ? SalesStrings.cash : SalesStrings.bank,
+            style: posText(12),
           ),
         ),
-        if (cash != null && cash > 0 && cash < total)
-          ProductSection(
-            title: SalesStrings.bankAmount,
-            trailing: saleMoney(total - cash),
-          ),
+        Text(saleMoney(amount), style: posBold(14)),
       ],
-    );
-  }
+    ),
+  );
 
   Future<void> _submit() async {
     FocusScope.of(context).unfocus();
@@ -270,49 +257,102 @@ class _CheckoutPageState extends State<CheckoutPage> {
       _payment,
       cash: _cashAmount,
       discount: _discount.text,
+      reason: _reason.text,
     );
-    if (mounted && receipt != null) setState(() => _receipt = receipt);
+    if (receipt != null) await _showSuccess(receipt);
   }
 
-  Widget _success(SaleReceipt receipt) => ProductLayout(
-    title: SalesStrings.title,
-    footer: SaleFooter(
-      label: SalesStrings.newOrder,
-      onPressed: () => Navigator.of(context).pop(true),
-      icon: Icons.arrow_forward_rounded,
-    ),
-    body: ListView(
-      padding: BaseSpacing.employeeAccountBody,
-      children: [
-        const Icon(
-          Icons.check_circle_outline,
-          color: BaseColor.primary,
-          size: 52,
-        ),
-        const SizedBox(height: BaseSpacing.space12),
-        ProductHeading(
-          eyebrow: SalesStrings.barcodeEyebrow,
-          title: SalesStrings.success,
-          subtitle: '${SalesStrings.orderCode} · ${receipt.code}',
-        ),
-        const SizedBox(height: BaseSpacing.space12),
-        ProductPanel(
-          color: BaseColor.lime,
-          child: ProductSection(
-            title: SalesStrings.total,
-            trailing: saleMoney(receipt.total),
+  Future<void> _showSuccess(SaleReceipt receipt) async {
+    if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => PopScope(
+        canPop: false,
+        child: Dialog(
+          insetPadding: const EdgeInsets.all(16),
+          backgroundColor: Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(22),
+          ),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(20),
+            child: _confirmation(dialogContext, receipt),
           ),
         ),
-        const SizedBox(height: BaseSpacing.space12),
-        _viewInvoice(receipt),
+      ),
+    );
+  }
+
+  void _newOrder(BuildContext dialogContext) {
+    if (!mounted || ModalRoute.of(dialogContext)?.isCurrent != true) return;
+    Navigator.pop(dialogContext);
+    Navigator.pop(context, true);
+  }
+
+  Widget _paidDetails() => salePanel(
+    Column(
+      spacing: 8,
+      children: [
+        ..._breakdown(_sales.paid),
+        saleRow(SalesStrings.stockOut, SalesStrings.fefo),
+      ],
+    ),
+    padding: 12,
+  );
+
+  Widget _checkoutBody(
+    SaleAttempt? pending,
+    int? due,
+    String? error,
+    bool sending,
+  ) => SingleChildScrollView(
+    padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 12,
+      children: [
+        if (pending == null) _summary(due) else _pending(pending),
+        if (pending == null && due != null && due > 0) _options(due),
+        if (error != null)
+          Text(error, style: posText(13, color: BaseColor.pos)),
+        if (sending)
+          const LinearProgressIndicator()
+        else
+          saleAction(
+            pending == null
+                ? '${SalesStrings.pay} · ${saleMoney(due ?? 0)}'
+                : SalesStrings.pendingRetry,
+            due == null ||
+                    (pending == null &&
+                        (_sales.cart.isEmpty || _sales.shiftId.value == null))
+                ? null
+                : _submit,
+          ),
       ],
     ),
   );
 
-  Widget _viewInvoice(SaleReceipt receipt) => OutlinedButton.icon(
-    onPressed: () =>
-        Get.toNamed<void>(AppPages.invoiceDetail, arguments: receipt.id),
-    icon: const Icon(Icons.receipt_long_outlined),
-    label: const Text(InvoiceStrings.view),
-  );
+  Widget _confirmation(BuildContext dialogContext, SaleReceipt receipt) =>
+      Column(
+        spacing: 14,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          CircleAvatar(
+            radius: 30,
+            backgroundColor: BaseColor.posMint,
+            child: posIcon('success', 28),
+          ),
+          Text(SalesStrings.success, style: posBold(18)),
+          Text(saleMoney(receipt.total), style: posBold(26, BaseColor.pos)),
+          saleChip('${SalesStrings.orderCode}: ${receipt.code}', false),
+          _paidDetails(),
+          saleAction(SalesStrings.newOrder, () => _newOrder(dialogContext)),
+          saleAction(
+            InvoiceStrings.view,
+            () => showInvoiceSheet(dialogContext, receipt.id),
+            secondary: true,
+          ),
+        ],
+      );
 }

@@ -1,0 +1,294 @@
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+import 'package:mini_mart_flutter/base/api/base_api.dart';
+import 'package:mini_mart_flutter/base/form/base_text_form_field.dart';
+import 'package:mini_mart_flutter/base/widget/base_bottom_sheet.dart';
+import 'package:mini_mart_flutter/const/base_color.dart';
+import 'package:mini_mart_flutter/const/cashier_strings.dart';
+import 'package:mini_mart_flutter/const/string_value.dart';
+import 'package:mini_mart_flutter/core/routes/app_pages.dart';
+import 'package:mini_mart_flutter/core/service/auth_service.dart';
+import 'package:mini_mart_flutter/features/dashboard/model/dashboard_access.dart';
+import 'package:mini_mart_flutter/features/sales/view/sales_widgets.dart';
+import 'package:mini_mart_flutter/features/shift/controller/shift_controller.dart';
+import 'package:mini_mart_flutter/features/shift/controller/shift_sheet_controller.dart';
+import 'package:mini_mart_flutter/features/shift/model/shift_cash.dart';
+import 'package:mini_mart_flutter/features/shift/repository/shift_repository.dart';
+import 'package:mini_mart_flutter/features/shift/view/shift_result_view.dart';
+
+Future<void> showOpeningSheet(
+  BuildContext context,
+  ShiftController controller,
+) => showBaseBottomSheet(
+  context,
+  (sheet) => Obx(() => _content(sheet, controller)),
+  dismissible: true,
+);
+
+DashboardAccess get shiftAccess =>
+    DashboardAccess.fromRole(Get.find<AuthService>().getToken()?.user?.role);
+
+Future<void> showPersonalShift(BuildContext context) async {
+  if (shiftAccess == DashboardAccess.manager) {
+    await Get.toNamed<void>(AppPages.shifts);
+    return;
+  }
+  await showShiftSheet(context);
+}
+
+Future<void> showShiftSheet(BuildContext context, {int? closingId}) =>
+    showBaseBottomSheet(
+      context,
+      (context) => GetBuilder<ShiftSheetController>(
+        global: false,
+        init: ShiftSheetController(ShiftRepository(BaseApi().dio)),
+        builder: (controller) => Obx(() {
+          final screen = controller.screen.value;
+          if (closingId != null &&
+              (screen == ShiftScreen.opening ||
+                  screen == ShiftScreen.closing &&
+                      controller.current?.id != closingId)) {
+            return saleAction(
+              StringValue.dashboardRetry,
+              () => Navigator.pop(context),
+            );
+          }
+          return _content(context, controller);
+        }),
+      ),
+      dismissible: true,
+    );
+
+Widget _content(BuildContext context, ShiftController c) {
+  final busy = c.busy;
+  final screen = c.screen.value;
+  return PopScope(
+    canPop: !busy,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      spacing: 12,
+      children: [
+        ..._fields(context, c, screen),
+        if (c.error.value case final message?)
+          Text(message, style: posBold(13, BaseColor.pos)),
+        // The native drag handle sits outside the form's hit-test area.
+        if (busy)
+          OverlayPortal(
+            controller: OverlayPortalController()..show(),
+            overlayChildBuilder: (_) => const ModalBarrier(dismissible: false),
+            child: const LinearProgressIndicator(color: BaseColor.pos),
+          ),
+        ..._actions(context, c, screen),
+        if (screen != ShiftScreen.loading &&
+            shiftAccess == DashboardAccess.admin)
+          _historyButton(busy),
+      ],
+    ),
+  );
+}
+
+Widget _historyButton(bool busy) => TextButton.icon(
+  onPressed: busy ? null : () => Get.toNamed<void>(AppPages.shiftHistory),
+  icon: const Icon(Icons.history_rounded),
+  label: const Text(StringValue.shiftHistoryTitle),
+);
+
+List<Widget> _fields(
+  BuildContext context,
+  ShiftController c,
+  ShiftScreen screen,
+) {
+  switch (screen) {
+    case ShiftScreen.opening:
+      return [
+        Text(CashierStrings.open, style: posBold(20)),
+        Text(
+          CashierStrings.openingHint,
+          style: posText(13, color: BaseColor.posMuted),
+        ),
+        _cash(CashierStrings.openingLabel, c.openingCash),
+        _amounts(c),
+        _notice(CashierStrings.openingNotice),
+      ];
+    case ShiftScreen.closing:
+      return c is ShiftSheetController ? _closing(c) : [];
+    case ShiftScreen.result:
+      return buildShiftResult(
+        context,
+        c.current!.id,
+        c.result!,
+        c.submittedNote,
+      );
+    case ShiftScreen.loading:
+      return [const LinearProgressIndicator(color: BaseColor.pos)];
+    default:
+      return [];
+  }
+}
+
+Widget _cash(String label, TextEditingController field) => BaseTextFormField(
+  label: label,
+  hintText: StringValue.shiftOpeningHint,
+  controller: field,
+  inputStyle: posBold(20, BaseColor.pos),
+  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+  suffixIcon: Center(
+    widthFactor: 1,
+    child: Text(StringValue.shiftCurrency, style: posBold(16)),
+  ),
+);
+
+Widget _amounts(ShiftController c) => IntrinsicHeight(
+  child: Row(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 6,
+    children: [
+      for (final amount
+          in c is ShiftSheetController
+              ? ShiftSheetController.amounts
+              : ShiftCash.quickAmounts)
+        Expanded(child: _option(c, amount)),
+    ],
+  ),
+);
+
+Widget _option(ShiftController c, int amount) {
+  final selected = c.openingSelection.value == amount;
+  return Semantics(
+    selected: selected,
+    child: OutlinedButton(
+      onPressed: () => c.selectOpening(amount),
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(0, 42),
+        padding: const EdgeInsets.all(3),
+        backgroundColor: selected ? BaseColor.loginCanvas : BaseColor.white,
+        side: BorderSide(color: selected ? BaseColor.pos : BaseColor.posLine),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+      child: Text(
+        shiftMoney(amount),
+        textAlign: TextAlign.center,
+        style: posBold(12, selected ? BaseColor.pos : BaseColor.loginLabel),
+      ),
+    ),
+  );
+}
+
+List<Widget> _closing(ShiftSheetController c) {
+  final shift = c.current!;
+  final expected = c.closingExpectedCash;
+  return [
+    Text(
+      '${StringValue.shiftClosingTitle} #${shift.id} ${CashierStrings.reconcile}',
+      style: posBold(19),
+    ),
+    salePanel(
+      Column(
+        spacing: 8,
+        children: [
+          saleRow(StringValue.shiftOpeningCash, shiftMoney(shift.openingCash)),
+          if (expected != null) ...[
+            saleRow(
+              CashierStrings.revenue,
+              shiftMoney(expected - shift.openingCash),
+            ),
+            const Divider(height: 1, color: BaseColor.posLine),
+            saleRow(
+              StringValue.shiftExpectedCash,
+              shiftMoney(expected),
+              strong: true,
+            ),
+          ],
+        ],
+      ),
+    ),
+    _cash(CashierStrings.actual, c.actualCash),
+    ValueListenableBuilder(
+      valueListenable: c.actualCash,
+      builder: (_, _, _) => _explanation(c),
+    ),
+  ];
+}
+
+Widget _explanation(ShiftSheetController c) {
+  final variance = c.variance;
+  final mismatch = variance != null && variance != 0;
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 10,
+    children: [
+      if (mismatch)
+        _notice(
+          '${CashierStrings.variance}: ${shiftMoney(variance)}\n${StringValue.shiftClosingInfo}',
+        ),
+      BaseTextFormField(
+        label: mismatch ? CashierStrings.note : StringValue.shiftNote,
+        hintText: StringValue.shiftNoteHint,
+        controller: c.note,
+        maxLines: 2,
+        keyboardType: TextInputType.multiline,
+      ),
+    ],
+  );
+}
+
+Widget _notice(String label) => Container(
+  padding: const EdgeInsets.all(12),
+  decoration: BoxDecoration(
+    color: BaseColor.splashCream,
+    borderRadius: BorderRadius.circular(12),
+  ),
+  child: Row(
+    spacing: 8,
+    children: [
+      const Icon(Icons.info_outline, color: BaseColor.pos, size: 18),
+      Expanded(
+        child: Text(label, style: posText(12, color: BaseColor.loginRed)),
+      ),
+    ],
+  ),
+);
+
+List<Widget> _actions(
+  BuildContext context,
+  ShiftController c,
+  ShiftScreen screen,
+) {
+  switch (screen) {
+    case ShiftScreen.opening:
+      return [
+        saleAction(CashierStrings.confirm, () async {
+          await c.open();
+          if (context.mounted && c.screen.value == ShiftScreen.active) {
+            Navigator.pop(context);
+          }
+        }),
+      ];
+    case ShiftScreen.closing:
+      if (c is! ShiftSheetController) return [];
+      return [
+        ValueListenableBuilder(
+          valueListenable: c.actualCash,
+          builder: (_, _, _) => saleAction(
+            (c.variance ?? 0) == 0
+                ? StringValue.shiftConfirmClose
+                : CashierStrings.submitNote,
+            c.close,
+          ),
+        ),
+        saleAction(CashierStrings.recount, c.actualCash.clear, secondary: true),
+      ];
+    case ShiftScreen.loadError:
+      return [saleAction(StringValue.dashboardRetry, c.loadCurrent)];
+    case ShiftScreen.result:
+      return [
+        saleAction(
+          StringValue.shiftBackToDashboard,
+          () => Navigator.pop(context),
+        ),
+      ];
+    default:
+      return [];
+  }
+}

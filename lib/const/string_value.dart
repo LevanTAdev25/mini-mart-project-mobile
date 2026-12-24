@@ -1,3 +1,5 @@
+import 'package:mini_mart_flutter/const/base_font.dart';
+
 abstract final class StringValue {
   static const apiHealth = '/health';
   static const checkServer = 'Kiểm tra kết nối',
@@ -40,11 +42,17 @@ abstract final class StringValue {
   static const inventoryImportRoute = '/inventory-import';
 
   static const splashTitle = 'Mini mart';
+  static const authFont = BaseFont.family;
+  static const buttonFont = 'Inter';
+  static const splashBrand = 'MINI MART';
+  static const splashSlogan = 'Bán hàng nhanh · Quản lý kho thông minh';
+  static const splashChecking = 'Đang kiểm tra phiên đăng nhập...';
+  static const splashVersion = 'Phiên bản 2.0 · Mobile POS';
+  static const loginBrand = 'Mini Mart Pro';
+  static const loginSubtitle = 'Quản lý bán hàng';
   static const splashLoginButton = 'sang man login';
 
-  static const loginTitle = "Đăng nhập";
-  static const loginStoreHandbook = 'SỔ TAY CỬA HÀNG';
-  static const loginWelcome = 'Chào bạn!';
+  static const loginWelcome = 'Đăng nhập tài khoản';
   static const loginDescription = 'Đăng nhập để bắt đầu ngày làm việc.';
   static const loginUsernameLabel = 'Tên đăng nhập';
   static const loginUsernameHint = 'Nhập tên đăng nhập';
@@ -54,7 +62,8 @@ abstract final class StringValue {
   static const loginPasswordRequired = 'Vui lòng nhập mật khẩu.';
   static const loginShowPassword = 'Hiện mật khẩu';
   static const loginHidePassword = 'Ẩn mật khẩu';
-  static const loginAccountHelp = 'Chưa có tài khoản? Hỏi quản trị viên.';
+  static const loginAccountHelp =
+      'Tài khoản do Quản trị viên cấp. Liên hệ quản lý nếu cần đặt lại mật khẩu.';
   static const loginButton = 'Đăng nhập';
   static const loginInvalidCredentials =
       'Tên đăng nhập hoặc mật khẩu chưa đúng.';
@@ -248,6 +257,8 @@ abstract final class StringValue {
   static const apiApproveShiftPath = '/api/shifts/approve';
   static const apiCreateUserPath = '/api/users';
   static const apiProductsPath = '/api/products';
+  static const apiVietQrPath = '/api/payments/vietqr';
+  static const vietQrHost = 'img.vietqr.io';
   static const apiCheckoutPath = '/api/pos/checkout';
   static const apiOrdersPath = '/api/orders';
   static const apiSalesReportPath = '/api/reports/sales';

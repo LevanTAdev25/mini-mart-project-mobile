@@ -19,6 +19,7 @@ class DashboardController extends BaseGetxController {
   final DashboardAccess access;
   static const _minRefreshDuration = Duration(milliseconds: 1200);
   final _shiftStatus = DashboardShiftStatus.loading.obs;
+  final _cashierName = StringValue.employeeCashier.obs;
   final _managerRefreshing = false.obs;
   final managerSummary = const ManagerHomeSummary().obs;
   final managerLoading = false.obs;
@@ -32,6 +33,9 @@ class DashboardController extends BaseGetxController {
   String shiftError = StringValue.dashboardShiftError;
 
   DashboardShiftStatus get shiftStatus => _shiftStatus.value;
+  String get cashierName => _cashierName.value;
+  String get cashierInitials =>
+      ManagerHomeSummary(displayName: cashierName).initials;
   bool get managerRefreshing => _managerRefreshing.value;
 
   List<RevenueBarPoint> get activeChartBars =>
@@ -61,6 +65,7 @@ class DashboardController extends BaseGetxController {
   void onInit() {
     super.onInit();
     loadShift();
+    if (access == DashboardAccess.cashier) _loadCashierName();
     if (access == DashboardAccess.manager) loadManagerHome();
   }
 
@@ -152,6 +157,12 @@ class DashboardController extends BaseGetxController {
           : sixMonthBars.length - 1;
     }
     chartLoading.value = false;
+  }
+
+  Future<void> _loadCashierName() async {
+    final name = await _safe(_fetchDisplayName);
+    if (isClosed || name == null || name.isEmpty) return;
+    _cashierName.value = name;
   }
 
   Future<String> _fetchDisplayName() async {

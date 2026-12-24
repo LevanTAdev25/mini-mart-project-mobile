@@ -14,8 +14,11 @@ class BaseTextFormField extends StatefulWidget {
     this.inputFormatters,
     this.autofillHints,
     this.suffixIcon,
+    this.prefixIcon,
     this.maxLines = 1,
     this.labelColor,
+    this.labelWeight = FontWeight.w700,
+    this.labelGap = 4,
     this.inputStyle,
     this.obscureText = false,
     this.isSensitive = false,
@@ -31,8 +34,11 @@ class BaseTextFormField extends StatefulWidget {
   final List<TextInputFormatter>? inputFormatters;
   final Iterable<String>? autofillHints;
   final Widget? suffixIcon;
+  final Widget? prefixIcon;
   final int maxLines;
   final Color? labelColor;
+  final FontWeight labelWeight;
+  final double labelGap;
   final TextStyle? inputStyle;
   final bool obscureText;
   final bool isSensitive;
@@ -88,11 +94,11 @@ class _BaseTextFormFieldState extends State<BaseTextFormField> {
             style: TextStyle(
               color: widget.labelColor ?? colors.onSurface,
               fontSize: 12,
-              fontWeight: FontWeight.w700,
+              fontWeight: widget.labelWeight,
             ),
           ),
         ),
-        const SizedBox(height: 4),
+        SizedBox(height: widget.labelGap),
         _buildInput(colors),
       ],
     );
@@ -122,6 +128,7 @@ class _BaseTextFormFieldState extends State<BaseTextFormField> {
             TextStyle(fontSize: 13, color: colors.onSurface),
         decoration: InputDecoration(
           hintText: widget.hintText,
+          prefixIcon: widget.prefixIcon,
           suffixIcon: widget.suffixIcon,
           errorMaxLines: 2,
         ),

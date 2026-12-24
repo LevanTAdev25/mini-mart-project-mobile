@@ -1,3 +1,4 @@
+import 'package:mini_mart_flutter/features/shift/repository/shift_repository.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
 import 'package:mini_mart_flutter/base/api/base_api.dart';
@@ -15,13 +16,17 @@ class InvoiceBinding extends Bindings {
   @override
   void dependencies() {
     final id = detail ? Get.arguments as String? ?? '' : null;
+    final access = DashboardAccess.fromRole(
+      Get.find<AuthService>().getToken()?.user?.role,
+    );
     Get.lazyPut(
       () => InvoiceController(
         InvoiceRepository(BaseApi().dio),
         orderId: id,
-        canRefund: DashboardAccess.fromRole(
-          Get.find<AuthService>().getToken()?.user?.role,
-        ).canSupervise,
+        canRefund: access.canSupervise,
+        cashierShifts: !detail && access == DashboardAccess.cashier
+            ? ShiftRepository(BaseApi().dio)
+            : null,
       ),
       tag: detail ? AppPages.invoiceDetail : null,
     );

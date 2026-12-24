@@ -12,15 +12,30 @@ class ProductRepository {
   Future<List<Product>> inactiveProducts() => _products(true);
 
   Future<List<Product>> _products(bool inactive) async {
-    final response = await _dio.getUri<Object?>(
-      _uri(StringValue.apiProductsPath).replace(
-        queryParameters: inactive ? const {'is_active': 'false'} : null,
-      ),
-    );
-    if (response.data case final List<Object?> products) {
-      return products.map(Product.fromJson).toList(growable: false);
+    final products = <Product>[];
+    for (var page = 1; ; page++) {
+      final uri = _uri(StringValue.apiProductsPath).replace(
+        queryParameters: {
+          if (inactive) 'is_active': 'false',
+          'page': page.toString(),
+          'pageSize': '100',
+        },
+      );
+      final response = await _dio.getUri<Object?>(uri);
+      if (response.data case final List<Object?> rows when page == 1) {
+        return rows.map(Product.fromJson).toList(growable: false);
+      }
+      if (response.data case {
+        'rows': final List<Object?> rows,
+        'page': final int current,
+        'hasMore': final bool more,
+      } when current == page && (!more || rows.isNotEmpty)) {
+        products.addAll(rows.map(Product.fromJson));
+        if (!more) return products;
+        continue;
+      }
+      throw const FormatException();
     }
-    throw const FormatException();
   }
 
   Future<Product> findBarcode(String barcode) async {

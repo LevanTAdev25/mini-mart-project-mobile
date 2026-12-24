@@ -23,6 +23,31 @@ abstract final class InvoiceStrings {
   static String staff(int id, int shiftId) =>
       '$cashier #$id · $shift #$shiftId';
   static const title = 'Hóa đơn';
+  static const orders = 'Lịch sử đơn hàng';
+  static const done = 'Hoàn tất';
+  static const cancelledOrders = 'Đơn hủy';
+  static const cancelled = 'Đã hủy';
+  static const returned = 'Đã hoàn';
+  static const returns = 'Đã hoàn trả';
+  static const today = 'Hôm nay';
+  static const yesterday = 'Hôm qua';
+
+  static String orderTime(DateTime instant, DateTime now) {
+    final d = vietnam(instant);
+    final local = vietnam(now);
+    final days = DateTime.utc(
+      local.year,
+      local.month,
+      local.day,
+    ).difference(DateTime.utc(d.year, d.month, d.day)).inDays;
+    final day = switch (days) {
+      0 => today,
+      1 => yesterday,
+      _ => date(d),
+    };
+    return '$day, ${_two(d.hour)}:${_two(d.minute)}';
+  }
+
   static const history = 'Lịch sử hóa đơn';
   static const description = 'Tra cứu đơn đã bán';
   static const detail = 'Hóa đơn bán hàng';

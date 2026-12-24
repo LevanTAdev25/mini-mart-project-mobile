@@ -8,12 +8,20 @@ class InvoiceRepository {
   Uri get _orders =>
       Uri.parse(_dio.options.baseUrl).resolve(StringValue.apiOrdersPath);
 
-  Future<InvoicePage> history(int page, {DateTime? from, DateTime? to}) async {
+  Future<InvoicePage> history(
+    int page, {
+    DateTime? from,
+    DateTime? to,
+    int? shiftId,
+    String? status,
+  }) async {
     final data = await _get(
       _orders.replace(
         queryParameters: {
           'page': page.toString(),
           'pageSize': '20',
+          if (shiftId != null) 'shiftId': shiftId.toString(),
+          if (status case final String filter) 'status': filter,
           if (from != null) 'from': from.toIso8601String().split('T').first,
           if (to != null) 'to': to.toIso8601String().split('T').first,
         },

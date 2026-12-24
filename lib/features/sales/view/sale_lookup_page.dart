@@ -1,14 +1,17 @@
+import 'dart:math' as math;
+
+import 'package:flutter/services.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:mini_mart_flutter/base/widget/base_widget.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
-import 'package:mini_mart_flutter/const/base_spacing.dart';
 import 'package:mini_mart_flutter/const/sales_strings.dart';
 import 'package:mini_mart_flutter/features/product/model/product.dart';
 import 'package:mini_mart_flutter/features/product/view/product_scanner_page.dart';
 import 'package:mini_mart_flutter/features/product/view/product_widgets.dart';
 import 'package:mini_mart_flutter/features/sales/controller/sales_controller.dart';
 import 'package:mini_mart_flutter/features/sales/view/sales_widgets.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
 
 class SaleLookupPage extends StatefulWidget {
   const SaleLookupPage({
@@ -29,16 +32,13 @@ class _SaleLookupPageState extends State<SaleLookupPage> {
   final _focus = FocusNode();
   Product? _match;
   String? _error;
-  bool _notFound = false;
+  bool _camera = false;
   bool _loading = false;
 
   @override
   void initState() {
     super.initState();
-    if (!widget.scanOnOpen) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _scan();
-    });
+    _camera = widget.scanOnOpen && ProductScannerPage.supported;
   }
 
   @override
@@ -49,197 +49,374 @@ class _SaleLookupPageState extends State<SaleLookupPage> {
   }
 
   @override
-  Widget build(BuildContext context) => ProductLayout(
-    title: SalesStrings.barcodeTitle,
-    footer: _footer(),
-    body: ListView(
-      padding: BaseSpacing.employeeAccountBody,
-      children: [
-        const ProductHeading(
-          eyebrow: SalesStrings.barcodeEyebrow,
-          title: SalesStrings.barcodeTitle,
-          subtitle: SalesStrings.barcodeHint,
+  Widget build(BuildContext context) {
+    if (_camera) {
+      return AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle.light,
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          body: LayoutBuilder(builder: _cameraView),
         ),
-        const SizedBox(height: BaseSpacing.space12),
-        _barcodeField(),
-        const SizedBox(height: BaseSpacing.space12),
-        if (_loading) Center(child: BaseWidget.buildLoading()),
-        if (_match case final product?) _matchPanel(product),
-        if (_error case final error?) _errorPanel(error),
-      ],
-    ),
-  );
-
-  Widget _barcodeField() => TextField(
-    controller: _input,
-    focusNode: _focus,
-    readOnly: _loading,
-    onChanged: (_) => setState(_clearResult),
-    onSubmitted: (_) => _lookup(),
-    textInputAction: TextInputAction.search,
-    decoration: InputDecoration(
-      labelText: SalesStrings.barcode,
-      suffixIcon: IconButton(
-        tooltip: SalesStrings.scan,
-        onPressed: _loading ? null : _scan,
-        icon: const Icon(Icons.qr_code_scanner),
-      ),
-    ),
-  );
-
-  Widget _matchPanel(Product product) {
-    final unit = product.units.single;
-    return Column(
-      spacing: BaseSpacing.space10,
-      children: [
-        ProductPanel(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: BaseSpacing.space6,
-            children: [
-              const Chip(
-                label: Text(SalesStrings.found),
-                backgroundColor: BaseColor.lime,
-              ),
-              ProductSection(title: product.name),
-              Text('${product.sku} · ${SalesStrings.unit} ${unit.name}'),
-              const Divider(),
-              ProductSection(
-                title: SalesStrings.price,
-                trailing: salePrice(unit.price),
-              ),
-            ],
-          ),
-        ),
-        _link(SalesStrings.anotherBarcode, SalesStrings.barcodeHint, _reset),
-      ],
+      );
+    }
+    return saleLayout(
+      context,
+      title: SalesStrings.scanTitle,
+      trailing: _shiftBadge(),
+      body: _body(),
     );
   }
 
-  Widget _errorPanel(String error) => Column(
-    spacing: BaseSpacing.space10,
-    children: [
-      ProductPanel(
-        color: BaseColor.pink,
+  Widget _shiftBadge() =>
+      saleChip('${SalesStrings.shift}${widget.sales.shiftId.value}', true);
+
+  Widget _body() {
+    if (_loading) return Center(child: BaseWidget.buildLoading());
+    if (_match case final product?) {
+      return Align(
+        alignment: Alignment.bottomCenter,
+        child: SingleChildScrollView(child: _actions(product)),
+      );
+    }
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 12,
           children: [
-            if (_notFound) const ProductSection(title: SalesStrings.notFound),
-            Text(error),
+            _manual(),
+            if (_error case final error?)
+              Text(error, style: posText(13, color: BaseColor.pos)),
+            _manualSearch(),
           ],
         ),
       ),
-      _link(
-        SalesStrings.searchByName,
-        SalesStrings.returnToSales,
-        () => Navigator.of(context).pop(),
-      ),
-    ],
-  );
-
-  Widget _link(String title, String subtitle, VoidCallback onTap) => Card(
-    margin: EdgeInsets.zero,
-    color: BaseColor.surface,
-    child: ListTile(
-      title: Text(title),
-      subtitle: Text(subtitle),
-      trailing: const Icon(Icons.chevron_right, color: BaseColor.primary),
-      onTap: onTap,
-    ),
-  );
-
-  Widget _footer() {
-    final unit = _match?.units.single;
-    if (unit != null) {
-      return SaleFooter(
-        label: '${SalesStrings.addOne} ${unit.name} ${SalesStrings.intoCart}',
-        onPressed: _add,
-      );
-    }
-    if (_notFound) {
-      return SaleFooter(label: SalesStrings.tryAnother, onPressed: _reset);
-    }
-    return SaleFooter(
-      label: SalesStrings.barcodeTitle,
-      onPressed: _input.text.trim().isEmpty ? null : _lookup,
-      loading: _loading,
     );
   }
 
-  Future<void> _lookup({bool addToCart = false}) async {
+  TextStyle _overlayText(double size) => posBold(
+    size,
+    Colors.white,
+  ).copyWith(shadows: const [Shadow(blurRadius: 5), Shadow(blurRadius: 2)]);
+
+  Rect _window(Size size) {
+    final width = math.min(260.0, size.width * 0.8);
+    final height = math.min(width, size.height * 0.29);
+    return Rect.fromCenter(
+      center: Offset(size.width / 2, size.height / 2 - 26),
+      width: width,
+      height: height,
+    );
+  }
+
+  Widget _cameraView(BuildContext context, BoxConstraints bounds) {
+    final window = _window(bounds.biggest);
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Positioned.fill(
+          child: MobileScanner(
+            fit: BoxFit.cover,
+            scanWindow: window,
+            onDetect: _detect,
+            errorBuilder: (_, _) => Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 40),
+                child: Text(
+                  SalesStrings.cameraUnavailable,
+                  textAlign: TextAlign.center,
+                  style: _overlayText(13),
+                ),
+              ),
+            ),
+          ),
+        ),
+        if (_match == null && !_loading) ...[
+          Positioned.fromRect(
+            rect: window,
+            child: IgnorePointer(child: _frame()),
+          ),
+          Positioned(
+            top: window.bottom + 16,
+            left: 20,
+            right: 20,
+            child: _guide(),
+          ),
+        ],
+        _cameraControls(),
+      ],
+    );
+  }
+
+  Widget _cameraControls() => SafeArea(
+    child: Column(
+      children: [
+        _cameraHeader(),
+        Expanded(
+          child: _loading
+              ? Center(child: BaseWidget.buildLoading(colorIcon: Colors.white))
+              : Align(
+                  alignment: Alignment.bottomCenter,
+                  child: SingleChildScrollView(child: _actions(_match)),
+                ),
+        ),
+      ],
+    ),
+  );
+
+  Widget _cameraHeader() => Padding(
+    padding: const EdgeInsets.fromLTRB(8, 8, 16, 0),
+    child: Row(
+      children: [
+        const BackButton(color: Colors.white),
+        Expanded(
+          child: Text(
+            SalesStrings.scanTitle,
+            style: _overlayText(16),
+            textAlign: TextAlign.center,
+          ),
+        ),
+        _shiftBadge(),
+      ],
+    ),
+  );
+
+  Widget _frame() => DecoratedBox(
+    decoration: BoxDecoration(
+      border: Border.all(color: Colors.red, width: 2),
+      borderRadius: BorderRadius.circular(24),
+    ),
+    child: const Center(
+      child: Divider(
+        indent: 20,
+        endIndent: 20,
+        color: Colors.amber,
+        thickness: 3,
+      ),
+    ),
+  );
+
+  Widget _actions([Product? product]) => Padding(
+    padding: const EdgeInsets.all(20),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 8,
+      children: [
+        if (product != null) _result(product),
+        if (product == null)
+          TextButton(
+            onPressed: () => _reset(false),
+            child: Text(
+              SalesStrings.barcodeHint,
+              style: _overlayText(13),
+              textAlign: TextAlign.center,
+            ),
+          ),
+        if (product != null)
+          TextButton(
+            onPressed: () => _reset(widget.scanOnOpen),
+            child: Text(
+              SalesStrings.anotherBarcode,
+              style: _camera ? _overlayText(13) : null,
+            ),
+          ),
+        _manualSearch(),
+      ],
+    ),
+  );
+
+  void _detect(BarcodeCapture capture) {
+    if (!_camera ||
+        _match != null ||
+        _loading ||
+        !mounted ||
+        ModalRoute.of(context)?.isCurrent != true) {
+      return;
+    }
+    final code = ProductScannerPage.productCode(capture.barcodes);
+    if (code == null) return;
+    _input.text = code;
+    _lookup();
+  }
+
+  Widget _manual() => Column(
+    spacing: 16,
+    children: [
+      TextField(
+        controller: _input,
+        focusNode: _focus,
+        onSubmitted: (_) => _lookup(),
+        decoration: InputDecoration(
+          filled: false,
+          labelText: SalesStrings.barcode,
+          suffixIcon: IconButton(
+            tooltip: SalesStrings.scan,
+            onPressed: () => _reset(true),
+            icon: const Icon(Icons.qr_code_scanner),
+          ),
+        ),
+      ),
+      saleAction(SalesStrings.barcodeTitle, _lookup),
+    ],
+  );
+
+  Widget _result(Product p) {
+    final u = p.units.single;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 12,
+      children: [
+        Text(
+          SalesStrings.found,
+          style: _camera ? _overlayText(12) : posBold(11, BaseColor.posGreen),
+        ),
+        Text(
+          '${_input.text} · ${SalesStrings.stock}: ${p.availableBaseQty ?? SalesStrings.stockUnavailable} ${p.baseUnit}',
+          style: _camera ? _overlayText(12) : posText(12),
+        ),
+        Text(p.name, style: _camera ? _overlayText(16) : posBold(16)),
+        Text(
+          '${SalesStrings.unit}: ${u.name} (${SalesStrings.convert} ${u.rate} ${p.baseUnit}) · ${p.sku}',
+          style: _camera
+              ? _overlayText(12)
+              : posText(12, color: BaseColor.posMuted),
+        ),
+        Text(
+          salePrice(u.price),
+          style: _camera ? _overlayText(22) : posBold(22, BaseColor.pos),
+        ),
+        saleAction(
+          '${SalesStrings.addOne} ${u.name} ${SalesStrings.intoCart}',
+          () => _addProduct(p),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _lookup() async {
     final code = _input.text.trim();
     if (code.isEmpty || _loading || !widget.sales.canAct) return;
     _focus.unfocus();
+    final camera = _camera;
     setState(() {
-      _clearResult();
+      _error = null;
       _loading = true;
     });
     try {
       final product = await widget.sales.lookup(code);
-      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
-      if (addToCart) {
-        _addProduct(product);
+      if (mounted) setState(() => _match = product);
+    } catch (failure) {
+      if (!mounted) return;
+      if (failure is DioException && failure.response?.statusCode == 404) {
+        setState(() => _loading = false);
+        await _missing(code, camera);
         return;
       }
-      setState(() => _match = product);
-    } catch (failure) {
-      if (mounted) {
-        setState(() {
-          _notFound =
-              failure is DioException && failure.response?.statusCode == 404;
-          _error = _notFound
-              ? SalesStrings.notFoundHint
-              : SalesController.message(failure, SalesStrings.lookupError);
-        });
-      }
+      setState(() {
+        _camera = false;
+        _error = SalesController.message(failure, SalesStrings.lookupError);
+      });
     } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
 
-  void _clearResult() {
-    _error = null;
-    _notFound = false;
-    _match = null;
-  }
-
-  void _reset() {
-    _input.clear();
-    setState(_clearResult);
-    _focus.requestFocus();
-  }
-
-  Future<void> _scan() async {
-    if (_loading || ModalRoute.of(context)?.isCurrent != true) return;
-    if (!ProductScannerPage.supported) {
-      showProductMessage(context, SalesStrings.cameraUnavailable);
+  Future<void> _missing(String code, bool camera) async {
+    final again = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => _warning(dialog, code, camera),
+    );
+    if (!mounted) return;
+    if (again == false) {
+      Navigator.pop(context);
       return;
     }
-    _focus.unfocus();
-    final code = await Navigator.of(context).push<String>(
-      MaterialPageRoute(builder: (_) => const ProductScannerPage()),
-    );
-    if (!mounted || code == null) return;
-    _input.text = code;
-    await _lookup(addToCart: true);
+    _reset(camera);
   }
 
-  void _add() {
-    final product = _match;
-    if (product == null) return;
-    _addProduct(product);
+  void _reset(bool camera) {
+    _input.clear();
+    setState(() {
+      _error = camera && !ProductScannerPage.supported
+          ? SalesStrings.cameraUnavailable
+          : null;
+      _camera = camera && ProductScannerPage.supported;
+      _match = null;
+    });
+    if (!_camera) _focus.requestFocus();
   }
 
   void _addProduct(Product product) {
     final error = widget.sales.add(product, product.units.single);
     if (error != null) {
-      if (_match == null) {
-        setState(() => _error = error);
-        return;
-      }
       showProductMessage(context, error);
       return;
     }
-    Navigator.of(context).pop(product);
+    Navigator.pop(context, product);
   }
+
+  Widget _guide() => Text(
+    SalesStrings.guide,
+    textAlign: TextAlign.center,
+    style: _overlayText(12),
+  );
+
+  Widget _manualSearch() {
+    if (_camera) {
+      return SizedBox(
+        width: double.infinity,
+        child: OutlinedButton(
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size(0, 48),
+            side: const BorderSide(color: Colors.white),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+          ),
+          onPressed: () => Navigator.pop(context),
+          child: Text(SalesStrings.searchByName, style: _overlayText(14)),
+        ),
+      );
+    }
+    return saleAction(
+      SalesStrings.searchByName,
+      () => Navigator.pop(context),
+      secondary: true,
+    );
+  }
+
+  Widget _warning(BuildContext dialog, String code, bool camera) => Dialog(
+    insetPadding: const EdgeInsets.all(16),
+    backgroundColor: Colors.white,
+    child: SingleChildScrollView(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        spacing: 16,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          CircleAvatar(
+            radius: 30,
+            backgroundColor: BaseColor.notice,
+            child: posIcon('alert', 24),
+          ),
+          Text(SalesStrings.notFound, style: posBold(18)),
+          saleChip('${SalesStrings.scanned}: $code', false),
+          Text(
+            SalesStrings.notFoundHint,
+            textAlign: TextAlign.center,
+            style: posText(12),
+          ),
+          saleAction(
+            camera ? SalesStrings.rescan : SalesStrings.tryAnother,
+            () => Navigator.pop(dialog, true),
+          ),
+          saleAction(
+            SalesStrings.searchByName,
+            () => Navigator.pop(dialog, false),
+            secondary: true,
+          ),
+        ],
+      ),
+    ),
+  );
 }

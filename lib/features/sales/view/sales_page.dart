@@ -1,3 +1,5 @@
+import 'package:mini_mart_flutter/features/shift/view/shift_bottom_sheet.dart';
+import 'package:mini_mart_flutter/base/appbar/base_account_menu.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:mini_mart_flutter/base/button/base_primary_button.dart';
@@ -15,14 +17,16 @@ import 'package:mini_mart_flutter/features/sales/view/sale_lookup_page.dart';
 import 'package:mini_mart_flutter/features/sales/view/sales_widgets.dart';
 
 class SalesPage extends StatefulWidget {
-  const SalesPage({super.key});
+  const SalesPage({super.key, this.onChanged});
+  final VoidCallback? onChanged;
 
   @override
-  State<SalesPage> createState() => _SalesPageState();
+  State<SalesPage> createState() => SalesPageState();
 }
 
-class _SalesPageState extends State<SalesPage> {
+class SalesPageState extends State<SalesPage> {
   final _sales = Get.find<SalesController>();
+  bool _scanOnOpen = false;
   final _selection = <int, int>{};
   final _search = TextEditingController();
 
@@ -39,10 +43,24 @@ class _SalesPageState extends State<SalesPage> {
     final error = _sales.loadError.value;
     final active = _sales.shiftId.value != null;
     final ready = !loading && error == null && pending == null && active;
-    return ProductLayout(
-      title: SalesStrings.title,
+    if (ready && _scanOnOpen) {
+      _scanOnOpen = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted &&
+            TickerMode.valuesOf(context).enabled &&
+            ModalRoute.of(context)?.isCurrent == true) {
+          _openLookup(scanOnOpen: true);
+        }
+      });
+    }
+    return saleLayout(
+      context,
+      subtitle: active
+          ? '${SalesStrings.shift}${_sales.shiftId.value} · ${SalesStrings.live}'
+          : null,
+      title: SalesStrings.pos,
       body: _body(loading, pending, error, active),
-      footer: ready ? _cartButton() : null,
+      footer: ready ? _nav() : null,
     );
   });
 
@@ -86,124 +104,206 @@ class _SalesPageState extends State<SalesPage> {
 
   Widget _catalog() {
     final visible = _sales.visibleProducts;
-    return ListView.builder(
-      padding: BaseSpacing.employeeAccountBody,
-      itemCount: visible.isEmpty ? 2 : visible.length + 1,
-      itemBuilder: (context, index) {
-        if (index == 0) return _heading();
-        if (visible.isEmpty) {
-          return const ProductPanel(child: Text(SalesStrings.noProducts));
-        }
-        return Padding(
-          padding: const EdgeInsets.only(bottom: BaseSpacing.space8),
-          child: _product(visible[index - 1]),
-        );
-      },
+    final count = visible.length;
+    return RefreshIndicator(
+      onRefresh: _sales.load,
+      child: ListView.builder(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        itemCount: count == 0 ? 2 : count + 1,
+        itemBuilder: (_, i) {
+          if (i == 0) return _heading();
+          if (count == 0) return salePanel(const Text(SalesStrings.noProducts));
+
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: _product(visible[i - 1]),
+          );
+        },
+      ),
     );
   }
 
-  Widget _heading() => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    spacing: BaseSpacing.space10,
-    children: [
-      const ProductHeading(
-        eyebrow: SalesStrings.shiftOpen,
-        title: SalesStrings.addTitle,
-        subtitle: SalesStrings.addHint,
-      ),
-      BasePrimaryButton(
-        label: SalesStrings.scan,
-        trailingIcon: Icons.qr_code_scanner,
-        onPressed: () => _openLookup(scanOnOpen: true),
-      ),
-      TextField(
-        controller: _search,
-        onChanged: (query) => _sales.query.value = query,
-        decoration: InputDecoration(
-          hintText: SalesStrings.search,
-          prefixIcon: const Icon(Icons.search),
-          suffixIcon: IconButton(
-            tooltip: SalesStrings.barcodeTitle,
-            icon: const Icon(Icons.qr_code_scanner, color: BaseColor.primary),
-            onPressed: _openLookup,
+  Widget _heading() => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: Row(
+      spacing: 8,
+      children: [
+        Expanded(
+          child: TextField(
+            controller: _search,
+            onChanged: (value) => _sales.query.value = value,
+            style: posText(13),
+            decoration: InputDecoration(
+              hintText: SalesStrings.search,
+              fillColor: Colors.white,
+              prefixIcon: IconButton(
+                tooltip: SalesStrings.barcodeTitle,
+                onPressed: _openLookup,
+                icon: posIcon('search', 16),
+              ),
+            ),
           ),
         ),
-      ),
-      const SizedBox(height: BaseSpacing.space2),
-    ],
+        _scanButton(false),
+      ],
+    ),
   );
 
-  Widget _product(Product product) => Obx(() {
+  Widget _scanButton(bool center) => IconButton.filled(
+    tooltip: SalesStrings.scan,
+    onPressed: () => _openLookup(scanOnOpen: true),
+    style: IconButton.styleFrom(
+      backgroundColor: BaseColor.pos,
+      minimumSize: Size.square(center ? 48 : 44),
+      shape: center
+          ? const CircleBorder()
+          : RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    ),
+    icon: posIcon(center ? 'scan1' : 'scan', center ? 24 : 20),
+  );
+
+  Widget _product(Product p) => Obx(() {
     final selected =
-        product.units.firstWhereOrNull(
-          (unit) => unit.id == _selection[product.id],
-        ) ??
-        product.units.firstOrNull;
-    final current = _sales.cart[selected?.id];
-    final inCart = _sales.cart.values.any(
-      (line) => line.product.id == product.id,
-    );
-    return ProductPanel(
-      color: inCart ? BaseColor.lavender : BaseColor.surface,
-      child: Column(
+        p.units.firstWhereOrNull((u) => u.id == _selection[p.id]) ??
+        p.units.firstOrNull;
+    final line = _sales.cart[selected?.id];
+    final active = _sales.cart.values.any((l) => l.product.id == p.id);
+    return salePanel(
+      Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 2,
         children: [
-          _productHeader(product, selected, current),
-          if (product.units.length > 1) _unitChoices(product, selected),
+          _productHeader(p, selected, line),
+          if (selected == null) const Text(SalesStrings.unitUnavailable),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final u in p.units)
+                saleChip(
+                  '${u.name} · ${salePrice(u.price)}',
+                  selected == u && (active || _selection.containsKey(p.id)),
+                  onTap: () => setState(() => _selection[p.id] = u.id),
+                ),
+            ],
+          ),
         ],
       ),
+      active: active,
+      padding: 10,
     );
   });
 
-  Widget _productHeader(Product product, ProductUnit? unit, SaleLine? line) =>
-      Row(
-        children: [
-          const CircleAvatar(
-            backgroundColor: BaseColor.paleLavender,
-            foregroundColor: BaseColor.primary,
-            child: Icon(Icons.inventory_2_outlined),
-          ),
-          const SizedBox(width: BaseSpacing.space10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                ProductSection(title: product.name),
-                Text(
-                  unit == null
-                      ? SalesStrings.unitUnavailable
-                      : '${salePrice(unit.price)} / ${unit.name}',
-                ),
-              ],
-            ),
-          ),
-          if (unit != null)
-            SaleQuantity(
-              quantity: line?.quantity ?? 0,
-              onAdd: () => _add(product, unit),
-              onRemove: line == null ? null : () => _sales.remove(line),
-            ),
-        ],
-      );
+  Widget _stock(Product p) {
+    final qty = p.availableBaseQty;
+    final low = qty != null && qty <= p.threshold;
+    final stock = qty == null
+        ? SalesStrings.stockUnavailable
+        : '${SalesStrings.stock}: $qty ${p.baseUnit}';
+    final suffix = low ? ' (${SalesStrings.low})' : '';
+    return Text(
+      '${p.sku} · $stock$suffix',
+      style: posText(11, color: low ? Colors.deepOrange : BaseColor.posMuted),
+    );
+  }
 
-  Widget _unitChoices(Product product, ProductUnit? selected) => Wrap(
-    spacing: BaseSpacing.space6,
+  Widget _cartButton() {
+    if (_sales.count == 0) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(16),
+        child: Ink(
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFF600C1D), BaseColor.pos],
+            ),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: InkWell(
+            onTap: _openCheckout,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+              child: Row(children: [_cartTotal(), _checkoutLabel()]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _cartTotal() => Expanded(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          '${_sales.count} ${SalesStrings.inCart}',
+          style: posText(11, color: BaseColor.splashGold),
+        ),
+        Text(saleMoney(_sales.total), style: posBold(16, Colors.white)),
+      ],
+    ),
+  );
+
+  Widget _nav() => Column(
+    mainAxisSize: MainAxisSize.min,
     children: [
-      for (final unit in product.units)
-        ChoiceChip(
-          label: Text('${unit.name} · ${salePrice(unit.price)}'),
-          selected: unit.id == selected?.id,
-          onSelected: (_) => setState(() => _selection[product.id] = unit.id),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Obx(_cartButton),
+      ),
+      if (!_sales.isCashier)
+        posNavigation(
+          CashierTab.sales,
+          _navigate,
+          scanButton: _scanButton(true),
         ),
     ],
   );
 
-  Widget _cartButton() => SaleFooter(
-    label:
-        '${SalesStrings.cart} · ${_sales.count}     ${saleMoney(_sales.total)}',
-    onPressed: _sales.count == 0 ? null : _openCheckout,
-    icon: Icons.arrow_forward_rounded,
-  );
+  Future<void> _navigate(CashierTab tab) async {
+    if (!_sales.canAct) return;
+    if (tab == CashierTab.sales) {
+      if (_sales.count > 0) return _openCheckout();
+      return _sales.load();
+    }
+    if (tab == CashierTab.home) {
+      await Navigator.maybePop(context);
+      return;
+    }
+    if (tab == CashierTab.profile) return _profileMenu();
+    await Get.toNamed<void>(AppPages.invoices);
+  }
+
+  Future<void> requestScan() async {
+    if (!_sales.canAct ||
+        _sales.pending.value != null ||
+        _sales.loadError.value != null) {
+      return;
+    }
+    if (_sales.isShowLoading.value) {
+      _scanOnOpen = true;
+      return;
+    }
+    if (_sales.shiftId.value != null) return _openLookup(scanOnOpen: true);
+    _scanOnOpen = true;
+    await _openShift();
+    if (mounted && _sales.shiftId.value == null) _scanOnOpen = false;
+  }
+
+  void _profileMenu() {
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (_) => const SafeArea(
+        child: ListTile(
+          title: Text(SalesStrings.profile),
+          trailing: BaseAccountMenu(),
+        ),
+      ),
+    );
+  }
 
   void _add(Product product, ProductUnit unit) {
     final error = _sales.add(product, unit);
@@ -212,12 +312,15 @@ class _SalesPageState extends State<SalesPage> {
 
   Future<void> _openShift() async {
     if (!_sales.canAct) return;
-    await Get.toNamed<void>(AppPages.shifts);
-    if (mounted) await _sales.load();
+    await showShiftSheet(context);
+    if (!mounted) return;
+    widget.onChanged?.call();
+    await _sales.load();
   }
 
   Future<void> _openLookup({bool scanOnOpen = false}) async {
     if (!_sales.canAct) return;
+    FocusScope.of(context).unfocus();
     final product = await Navigator.of(context).push<Product>(
       MaterialPageRoute(
         builder: (_) => SaleLookupPage(sales: _sales, scanOnOpen: scanOnOpen),
@@ -228,19 +331,64 @@ class _SalesPageState extends State<SalesPage> {
     setState(() => _selection[product.id] = unit.id);
     final quantity = _sales.cart[unit.id]?.quantity;
     if (quantity == null) return;
-    showProductMessage(
-      context,
-      '${SalesStrings.addedToCart}: ${product.name} · $quantity ${unit.name}',
-    );
+    final message =
+        '${SalesStrings.addedToCart}: ${product.name} · $quantity ${unit.name}';
+    ScaffoldMessenger.of(context)
+      ..removeCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message, maxLines: 2, overflow: TextOverflow.ellipsis),
+          behavior: SnackBarBehavior.floating,
+          margin: const EdgeInsets.fromLTRB(16, 0, 16, 180),
+          duration: const Duration(seconds: 3),
+        ),
+      );
   }
 
   Future<void> _openCheckout() async {
     if (!_sales.canAct) return;
-    final completed = await Navigator.of(context).push<bool>(
+    _sales.checkoutError.value = null;
+    final paid = await Navigator.of(context).push<bool>(
       MaterialPageRoute(builder: (_) => CheckoutPage(sales: _sales)),
     );
-    if (mounted && (completed == true || _sales.shiftId.value == null)) {
+    if (mounted && paid == true) widget.onChanged?.call();
+    if (mounted && !_sales.isLoadingOverlay.value) {
       await _sales.load();
     }
   }
+
+  Widget _productHeader(Product p, ProductUnit? selected, SaleLine? line) =>
+      Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(p.name, style: posBold(13)),
+                _stock(p),
+              ],
+            ),
+          ),
+          if (selected != null)
+            saleQuantity(
+              line?.quantity ?? 0,
+              () => _add(p, selected),
+              line == null ? null : () => _sales.remove(line),
+            ),
+        ],
+      );
+
+  Widget _checkoutLabel() => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(20),
+    ),
+    child: Row(
+      children: [
+        Text(SalesStrings.checkout, style: posBold(10, BaseColor.pos)),
+        posIcon('chevronright', 14),
+      ],
+    ),
+  );
 }

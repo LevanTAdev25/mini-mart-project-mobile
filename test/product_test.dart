@@ -1,3 +1,5 @@
+import 'package:dio/dio.dart';
+import 'package:mini_mart_flutter/features/product/repository/product_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mini_mart_flutter/features/product/controller/product_controller.dart';
 import 'package:mini_mart_flutter/features/product/model/product.dart';
@@ -5,6 +7,7 @@ import 'package:mini_mart_flutter/features/product/view/product_scanner_page.dar
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 void main() {
+  _paginationTest();
   group('Restore candidates', _conflictTests);
   const qr = Barcode(format: BarcodeFormat.qrCode, rawValue: '8931234567890');
   const empty = Barcode(format: BarcodeFormat.code128, rawValue: ' ');
@@ -67,5 +70,45 @@ void _conflictTests() {
   });
   test('Rejects conflicting SKU and barcode on different products', () {
     expect(ProductController.uniqueConflict(items, 'CAM', {'00123'}), isNull);
+  });
+}
+
+void _paginationTest() {
+  test('Loads every product page with the same filter', () async {
+    final dio = Dio(BaseOptions(baseUrl: 'https://example.invalid'));
+    final pages = <int>[];
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (request, handler) {
+          final query = request.uri.queryParameters;
+          expect(query['is_active'], 'false');
+          final page = int.parse(query['page']!);
+          pages.add(page);
+          handler.resolve(
+            Response(
+              requestOptions: request,
+              statusCode: 200,
+              data: {
+                'page': page,
+                'pageSize': 1,
+                'hasMore': page == 1,
+                'rows': [
+                  {
+                    'id': page,
+                    'sku': 'S$page',
+                    'name': 'Item',
+                    'base_unit': 'box',
+                    'units': [],
+                  },
+                ],
+              },
+            ),
+          );
+        },
+      ),
+    );
+    final products = await ProductRepository(dio).inactiveProducts();
+    expect(products.map((p) => p.id), [1, 2]);
+    expect(pages, [1, 2]);
   });
 }

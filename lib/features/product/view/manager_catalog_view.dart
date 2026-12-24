@@ -1,3 +1,6 @@
+import 'package:mini_mart_flutter/base/widget/base_details.dart';
+import 'package:mini_mart_flutter/const/string_value.dart';
+import 'package:mini_mart_flutter/features/dashboard/view/dashboard.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -13,10 +16,19 @@ import 'package:mini_mart_flutter/features/dashboard/view/manager_home_widgets.d
 import 'package:mini_mart_flutter/features/inventory/model/stock.dart';
 import 'package:mini_mart_flutter/features/product/controller/product_controller.dart';
 import 'package:mini_mart_flutter/features/product/model/product.dart';
+import 'package:mini_mart_flutter/features/product/model/product_input.dart';
 import 'package:mini_mart_flutter/src/string_icon.dart';
 
-class ManagerCatalogView extends StatelessWidget {
-  const ManagerCatalogView({
+String _catalogPrice(Product product) {
+  final unit =
+      product.units.firstWhereOrNull((unit) => unit.rate == 1) ??
+      product.units.firstOrNull;
+  if (unit == null) return ProductStrings.emptyValue;
+  return '${ProductInput.displayMoney(unit.price)} ${ProductStrings.currency}';
+}
+
+class SharedCatalogView extends StatelessWidget {
+  const SharedCatalogView({
     super.key,
     required this.controller,
     required this.onCreate,
@@ -39,7 +51,7 @@ class ManagerCatalogView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (embedded) return _buildPage(context);
+    if (embedded && controller.canManage) return _buildPage(context);
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark.copyWith(
@@ -88,7 +100,13 @@ class ManagerCatalogView extends StatelessWidget {
               ),
             ),
           ),
-          if (!embedded)
+          if (!embedded && controller.access == DashboardAccess.admin)
+            DashboardNavigation(
+              tabs: controller.access.tabs,
+              selected: DashboardDestination.catalog,
+              onSelected: onNavigate,
+            ),
+          if (!embedded && controller.access == DashboardAccess.manager)
             ManagerBottomNav(
               selected: DashboardDestination.inventory,
               onSelect: onNavigate,
@@ -118,18 +136,19 @@ class ManagerCatalogView extends StatelessWidget {
               child: Text(ProductStrings.products, style: _CatalogType.title),
             ),
             const SizedBox(width: 8),
-            Flexible(
-              flex: 2,
-              child: Align(
-                alignment: Alignment.centerRight,
-                child: _CatalogButton(
-                  label: ProductStrings.createNew,
-                  icon: StringIcon.icPlus,
-                  primary: true,
-                  onPressed: onCreate,
+            if (controller.canManage)
+              Flexible(
+                flex: 2,
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: _CatalogButton(
+                    label: ProductStrings.createNew,
+                    icon: StringIcon.icPlus,
+                    primary: true,
+                    onPressed: onCreate,
+                  ),
                 ),
               ),
-            ),
           ],
         ),
       ),
@@ -137,7 +156,7 @@ class ManagerCatalogView extends StatelessWidget {
   }
 
   Widget _buildCatalog() {
-    final inactive = controller.inactive.value;
+    final inactive = controller.canManage && controller.inactive.value;
     final loading = controller.isShowLoading.value;
     final failure = controller.loadError.value;
     final products = controller.visibleProducts;
@@ -155,10 +174,11 @@ class ManagerCatalogView extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16),
             sliver: _buildResults(products, inactive, loading, failure),
           ),
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-            sliver: SliverToBoxAdapter(child: _buildListFooter(inactive)),
-          ),
+          if (controller.canManage)
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+              sliver: SliverToBoxAdapter(child: _buildListFooter(inactive)),
+            ),
         ],
       ),
     );
@@ -168,31 +188,32 @@ class ManagerCatalogView extends StatelessWidget {
     return Column(
       spacing: 14,
       children: [
-        Row(
-          spacing: 8,
-          children: [
-            Expanded(
-              child: _CatalogButton(
-                label: StockStrings.batches,
-                onPressed: () => onOpenStock(StockTab.batches),
+        if (controller.canManage)
+          Row(
+            spacing: 8,
+            children: [
+              Expanded(
+                child: _CatalogButton(
+                  label: StockStrings.batches,
+                  onPressed: () => onOpenStock(StockTab.batches),
+                ),
               ),
-            ),
-            const Expanded(
-              child: _CatalogButton(
-                label: ProductStrings.products,
-                selected: true,
+              const Expanded(
+                child: _CatalogButton(
+                  label: ProductStrings.products,
+                  selected: true,
+                ),
               ),
-            ),
-            Expanded(
-              child: _CatalogButton(
-                label: ProductStrings.catalogMovements,
-                onPressed: () => onOpenStock(StockTab.movements),
+              Expanded(
+                child: _CatalogButton(
+                  label: ProductStrings.catalogMovements,
+                  onPressed: () => onOpenStock(StockTab.movements),
+                ),
               ),
-            ),
-          ],
-        ),
+            ],
+          ),
         _buildSearch(),
-        _buildStatusTabs(inactive, loading),
+        if (controller.canManage) _buildStatusTabs(inactive, loading),
       ],
     );
   }
@@ -223,7 +244,12 @@ class ManagerCatalogView extends StatelessWidget {
     decoration: _CatalogType.searchDecoration.copyWith(
       suffixIcon: IconButton(
         tooltip: ProductStrings.scan,
-        onPressed: onScanProduct,
+        onPressed:
+            controller.canManage ||
+                (!controller.isShowLoading.value &&
+                    controller.loadError.value == null)
+            ? onScanProduct
+            : null,
         icon: const ManagerSvgIcon(
           StringIcon.icScan,
           size: 20,
@@ -262,6 +288,7 @@ class ManagerCatalogView extends StatelessWidget {
           itemCount: products.length,
           itemBuilder: (_, index) => _SellingProductRow(
             product: products[index],
+            showPrice: !controller.canManage,
             onTap: () => onOpenProduct(products[index]),
           ),
           separatorBuilder: (_, _) => const Padding(
@@ -342,7 +369,13 @@ class ManagerCatalogView extends StatelessWidget {
 }
 
 class _SellingProductRow extends StatelessWidget {
-  const _SellingProductRow({required this.product, required this.onTap});
+  const _SellingProductRow({
+    required this.product,
+    required this.onTap,
+    required this.showPrice,
+  });
+
+  final bool showPrice;
 
   final Product product;
   final VoidCallback onTap;
@@ -350,7 +383,7 @@ class _SellingProductRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final quantity = product.availableBaseQty;
-    final low = product.hasLowStock;
+    final low = !showPrice && product.hasLowStock;
     final color = low ? BaseColor.tetRedIcon : BaseColor.tetBurgundy;
     return Material(
       type: MaterialType.transparency,
@@ -394,10 +427,10 @@ class _SellingProductRow extends StatelessWidget {
 
   Widget _buildDetails(int? quantity, Color color) {
     final identity = _buildIdentity();
-    if (quantity == null) return identity;
+    if (!showPrice && quantity == null) return identity;
 
     final stock = Text(
-      '$quantity ${product.baseUnit}',
+      showPrice ? _catalogPrice(product) : '$quantity ${product.baseUnit}',
       style: _CatalogType.body.copyWith(color: color),
     );
     return LayoutBuilder(
@@ -425,7 +458,7 @@ class _SellingProductRow extends StatelessWidget {
   }
 
   Widget _buildIdentity() {
-    final subtitle = product.hasLowStock
+    final subtitle = !showPrice && product.hasLowStock
         ? ProductStrings.catalogLowStock
         : ProductStrings.catalogUnitCount(product.units.length);
     return Column(
@@ -456,10 +489,7 @@ class _InactiveProductCard extends StatelessWidget {
         spacing: 12,
         children: [
           Text(product.name, style: _CatalogType.heading),
-          Text(
-            '${product.sku} · ${ProductStrings.catalogInactive}',
-            style: _CatalogType.secondary,
-          ),
+          ..._inactiveDetails(product),
           if (quantity != null) _buildStock(quantity),
           _CatalogButton(
             label: ProductStrings.restore,
@@ -469,6 +499,33 @@ class _InactiveProductCard extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  List<Widget> _inactiveDetails(Product product) {
+    final unit = product.units.firstWhereOrNull((u) => u.rate == 1);
+    final barcode = ProductInput.optionalText(
+      unit?.barcode ?? StringValue.empty,
+    );
+    final price = unit == null
+        ? ProductStrings.emptyValue
+        : '${ProductInput.displayMoney(unit.price)} ${ProductStrings.currency}';
+    return [
+      BaseDetailRow(label: ProductStrings.productCode, value: product.sku),
+      BaseDetailRow(label: ProductStrings.baseUnit, value: product.baseUnit),
+      BaseDetailRow(
+        label: ProductStrings.sellingUnits,
+        value: product.units.length.toString(),
+      ),
+      BaseDetailRow(
+        label: ProductStrings.sellingPrice,
+        value: price,
+        valueColor: BaseColor.tetCrimsonText,
+      ),
+      BaseDetailRow(
+        label: ProductStrings.barcodeLabel,
+        value: barcode ?? ProductStrings.emptyValue,
+      ),
+    ];
   }
 
   Widget _buildStock(int quantity) => Row(

@@ -1,7 +1,10 @@
+import 'package:mini_mart_flutter/features/shift/model/shift.dart';
 import 'package:get/get.dart';
 import 'package:mini_mart_flutter/base/api/base_error_response.dart';
 import 'package:mini_mart_flutter/base/controller/base_getx_controller.dart';
 import 'package:mini_mart_flutter/const/string_value.dart';
+import 'package:mini_mart_flutter/core/service/auth_service.dart';
+import 'package:mini_mart_flutter/features/dashboard/model/dashboard_access.dart';
 import 'package:mini_mart_flutter/features/shift/model/shift_history.dart';
 import 'package:mini_mart_flutter/features/shift/repository/shift_repository.dart';
 
@@ -22,6 +25,20 @@ class ShiftHistoryController extends BaseGetxController {
   int _page = 0;
   int _request = 0;
 
+  bool get isCashier => !requiresCashierId;
+  final current = Rxn<OpenShift>();
+  final currentFailed = false.obs;
+
+  Future<void> loadCurrent() async {
+    currentFailed.value = false;
+    try {
+      current.value = await _repository.current();
+    } catch (_) {
+      current.value = null;
+      currentFailed.value = true;
+    }
+  }
+
   bool get loading => isShowLoading.value;
 
   @override
@@ -33,10 +50,19 @@ class ShiftHistoryController extends BaseGetxController {
   Future<void> filterBy(ShiftHistoryStatus? status) async {
     if (selectedStatus.value == status) return;
     selectedStatus.value = status;
-    await reload();
+    await _reset();
   }
 
-  Future<void> reload() {
+  Future<void> reload() async {
+    final role = Get.find<AuthService>().getToken()?.user?.role;
+    await Future.wait([
+      _reset(),
+      if (DashboardAccess.fromRole(role) != DashboardAccess.manager)
+        loadCurrent(),
+    ]);
+  }
+
+  Future<void> _reset() {
     _page = 0;
     rows.clear();
     hasMore.value = false;

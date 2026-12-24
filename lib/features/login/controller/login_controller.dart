@@ -3,6 +3,8 @@ import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
 import 'package:mini_mart_flutter/base/api/base_error_response.dart';
 import 'package:mini_mart_flutter/base/controller/base_getx_controller.dart';
+import 'package:mini_mart_flutter/const/base_color.dart';
+import 'package:mini_mart_flutter/const/cashier_strings.dart';
 import 'package:mini_mart_flutter/const/string_value.dart';
 import 'package:mini_mart_flutter/core/routes/app_pages.dart';
 import 'package:mini_mart_flutter/core/service/auth_service.dart';
@@ -21,6 +23,17 @@ class LoginController extends BaseGetxController {
   final _obscurePassword = true.obs;
 
   bool get obscurePassword => _obscurePassword.value;
+
+  @override
+  void onReady() {
+    super.onReady();
+    if (isClosed || Get.arguments != CashierStrings.passwordChanged) return;
+    Get.rawSnackbar(
+      message: CashierStrings.passwordChanged,
+      backgroundColor: BaseColor.posGreen,
+      duration: const Duration(seconds: 4),
+    );
+  }
 
   void togglePasswordVisibility() => _obscurePassword.toggle();
 

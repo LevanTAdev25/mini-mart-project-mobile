@@ -1,4 +1,16 @@
 abstract final class StringIcon {
+  static const splashBackground = 'assets/images/splash_background.png';
+  static const splashLogo = 'assets/images/splash_logo.png';
+  static const brand = 'assets/images/official_logo_art.png';
+  static const hero = 'assets/images/tet_hero_art.png';
+  static const middle = 'assets/images/tet_middle_art.png';
+  static const footer = 'assets/images/tet_footer_art.png';
+  static const loginButton = 'assets/images/button_bg.png';
+  static const flowers = 'assets/images/login_flowers.png';
+  static const user = 'assets/images/icon_user.png';
+  static const lock = 'assets/images/icon_lock.png';
+  static const eye = 'assets/images/icon_eye.png';
+  static const shield = 'assets/images/icon_shield_check.png';
   static const appLogo = 'assets/images/app_logo.png';
   static const dashboardMascot = 'assets/images/login_mascot.png';
 

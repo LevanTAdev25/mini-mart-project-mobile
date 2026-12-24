@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import 'package:mini_mart_flutter/base/responsive/base_fit_text.dart';
 import 'package:mini_mart_flutter/base/widget/base_skeleton.dart';
 import 'package:mini_mart_flutter/base/widget/base_widget.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
@@ -14,13 +15,14 @@ import 'package:mini_mart_flutter/features/inventory/view/manager_batch_pages.da
 import 'package:mini_mart_flutter/features/product/view/manager_product_ui.dart';
 import 'package:mini_mart_flutter/src/string_icon.dart';
 
-class ManagerInventoryView extends StatelessWidget {
-  const ManagerInventoryView({
+class SharedInventoryView extends StatelessWidget {
+  const SharedInventoryView({
     super.key,
     required this.controller,
     required this.onBack,
     required this.onImport,
     this.onOpenProducts,
+    this.onAdjust,
     this.embedded = false,
   });
 
@@ -29,6 +31,7 @@ class ManagerInventoryView extends StatelessWidget {
   final VoidCallback onImport;
   final VoidCallback? onOpenProducts;
   final bool embedded;
+  final void Function(BuildContext, StockRow)? onAdjust;
 
   @override
   Widget build(BuildContext context) {
@@ -91,10 +94,8 @@ class ManagerInventoryView extends StatelessWidget {
           _HeaderBackButton(onTap: onBack),
           const SizedBox(width: 12),
           Expanded(
-            child: Text(
+            child: BaseFitText(
               title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
               style: const TextStyle(
                 fontSize: 19,
                 fontWeight: FontWeight.w800,
@@ -276,15 +277,32 @@ class ManagerInventoryView extends StatelessWidget {
       for (var i = 0; i < rows.length; i++) ...[
         if (i > 0) const SizedBox(height: 12),
         switch (tab) {
-          StockTab.batches => _BatchCard(
-            row: rows[i],
-            onTap: () => _openBatchDetail(context, rows[i]),
-          ),
+          StockTab.batches => _batch(context, rows[i]),
           StockTab.low => _LowStockCard(row: rows[i], onImport: onImport),
           StockTab.movements => _MovementCard(row: rows[i]),
         },
       ],
     ];
+  }
+
+  Widget _batch(BuildContext context, StockRow row) {
+    final card = _BatchCard(
+      row: row,
+      onTap: () => _openBatchDetail(context, row),
+    );
+    final adjust = onAdjust;
+    if (adjust == null || row.id == null) return card;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 6,
+      children: [
+        card,
+        ManagerSecondaryButton(
+          label: StockStrings.adjust,
+          onPressed: () => adjust(context, row),
+        ),
+      ],
+    );
   }
 
   Widget _buildSkeletons() {
@@ -415,10 +433,9 @@ class _FilterPill extends StatelessWidget {
                   : BaseColor.tetGoldTileBorder,
             ),
           ),
-          child: Text(
+          child: BaseFitText(
             label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+            alignment: Alignment.center,
             style: TextStyle(
               fontSize: 13.5,
               fontWeight: FontWeight.w700,
@@ -465,21 +482,23 @@ class _BatchCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: badgeBg,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Text(
-                    row.status,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: badgeColor,
+                Flexible(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: badgeBg,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      row.status,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: badgeColor,
+                      ),
                     ),
                   ),
                 ),

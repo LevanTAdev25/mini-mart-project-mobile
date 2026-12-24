@@ -1,34 +1,37 @@
+import 'package:mini_mart_flutter/base/widget/base_details.dart';
+import 'package:mini_mart_flutter/features/sales/view/sales_widgets.dart';
+import 'package:mini_mart_flutter/const/cashier_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:mini_mart_flutter/base/appbar/base_app_bar.dart';
 import 'package:mini_mart_flutter/base/button/base_primary_button.dart';
 import 'package:mini_mart_flutter/base/widget/base_widget.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
-import 'package:mini_mart_flutter/const/base_size.dart';
 import 'package:mini_mart_flutter/const/base_spacing.dart';
 import 'package:mini_mart_flutter/const/string_value.dart';
 import 'package:mini_mart_flutter/features/shift/controller/shift_history_controller.dart';
 import 'package:mini_mart_flutter/features/shift/model/shift_history.dart';
+import 'package:mini_mart_flutter/features/shift/view/shift_current_card.dart';
 import 'package:mini_mart_flutter/features/shift/view/shift_result_view.dart';
 
 class ShiftHistoryPage extends BaseGetWidget<ShiftHistoryController> {
   const ShiftHistoryPage({super.key});
 
   @override
-  Widget buildWidgets() => BaseWidget(
-    appBar: BaseAppBar.section(title: StringValue.shiftHistoryTitle),
-    backgroundColor: BaseColor.canvas,
-    body: Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: BaseSize.contentMaxWidth),
-        child: Obx(_list),
-      ),
+  Widget buildWidgets() => Builder(
+    builder: (context) => saleLayout(
+      context,
+      title: controller.isCashier
+          ? CashierStrings.history
+          : StringValue.shiftHistoryTitle,
+      subtitle: controller.isCashier ? CashierStrings.historyHint : null,
+      body: Obx(_list),
     ),
   );
 
   Widget _list() {
     final entries = controller.rows.toList(growable: false);
     final filters = _filters(controller.selectedStatus.value);
+    final hero = _current();
     final footer = _listFooter(entries.isEmpty);
     return RefreshIndicator(
       onRefresh: controller.reload,
@@ -38,13 +41,33 @@ class ShiftHistoryPage extends BaseGetWidget<ShiftHistoryController> {
         itemCount: entries.length + 2,
         separatorBuilder: (_, _) => const SizedBox(height: BaseSpacing.space12),
         itemBuilder: (context, index) {
-          if (index == 0) return filters;
+          if (index == 0) {
+            return hero == null
+                ? filters
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 14,
+                    children: [hero, filters],
+                  );
+          }
           if (index > entries.length) return footer;
           return _entryCard(context, entries[index - 1]);
         },
       ),
     );
   }
+
+  Widget? _current() {
+    if (controller.currentFailed.value) return _currentError();
+    final shift = controller.current.value;
+    if (shift == null) return null;
+    return buildShiftCurrentCard(shift);
+  }
+
+  Widget _currentError() => BaseNotice(
+    StringValue.dashboardShiftError,
+    retry: controller.loadCurrent,
+  );
 
   Widget _filters(ShiftHistoryStatus? selected) {
     return Wrap(
@@ -56,7 +79,7 @@ class ShiftHistoryPage extends BaseGetWidget<ShiftHistoryController> {
             label: Text(_statusLabel(status)),
             selected: selected == status,
             showCheckmark: false,
-            selectedColor: BaseColor.lavender,
+            selectedColor: BaseColor.splashCream,
             onSelected: (_) => controller.filterBy(status),
           ),
       ],
@@ -94,44 +117,61 @@ class ShiftHistoryPage extends BaseGetWidget<ShiftHistoryController> {
   }
 
   Widget _entryCard(BuildContext context, ShiftHistoryEntry entry) {
-    final text = Theme.of(context).textTheme;
-    return Card(
-      key: ValueKey(entry.id),
-      margin: EdgeInsets.zero,
-      elevation: 0,
-      color: BaseColor.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(BaseSize.radius13),
-        side: const BorderSide(color: BaseColor.outline),
-      ),
+    final color = switch (entry.status) {
+      ShiftHistoryStatus.closed => BaseColor.posMint,
+      ShiftHistoryStatus.open => BaseColor.posChip,
+      ShiftHistoryStatus.pendingApproval => BaseColor.notice,
+    };
+    return Material(
+      color: BaseColor.white,
       clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: BaseColor.posLine),
+      ),
       child: ExpansionTile(
         key: PageStorageKey(entry.id),
-        title: Text(
-          shiftCode(entry.id),
-          style: text.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+        shape: const Border(),
+        title: Wrap(
+          spacing: 10,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(shiftCode(entry.id), style: posBold(15)),
+            BaseBadge(_statusLabel(entry.status), color: color),
+          ],
         ),
-        subtitle: Text(
-          '${_statusLabel(entry.status)} · ${shiftTime(entry.openedAt)}',
-          style: text.bodySmall?.copyWith(color: BaseColor.muted),
-        ),
-        childrenPadding: const EdgeInsets.fromLTRB(
-          BaseSpacing.space16,
-          0,
-          BaseSpacing.space16,
-          BaseSpacing.space16,
-        ),
+        subtitle: _summary(entry),
+        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         expandedCrossAxisAlignment: CrossAxisAlignment.start,
         children: _entryDetails(context, entry),
       ),
     );
   }
 
+  Widget _summary(ShiftHistoryEntry entry) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        shiftTime(entry.openedAt),
+        style: posText(12, color: BaseColor.posMuted),
+      ),
+      if (entry.closedAt case final end?)
+        Text(
+          '${StringValue.shiftClosedAt} ${shiftTime(end)}',
+          style: posText(12, color: BaseColor.posMuted),
+        ),
+      if (entry.variance case final delta?)
+        Text(
+          '${CashierStrings.variance}: ${shiftMoney(delta)}',
+          style: posBold(12, delta == 0 ? BaseColor.posGreen : BaseColor.pos),
+        ),
+    ],
+  );
+
   List<Widget> _entryDetails(BuildContext context, ShiftHistoryEntry entry) {
     return [
       Text('${StringValue.shiftOpenedAt} ${shiftTime(entry.openedAt)}'),
-      if (entry.closedAt case final closedAt?)
-        Text('${StringValue.shiftClosedAt} ${shiftTime(closedAt)}'),
       const SizedBox(height: BaseSpacing.space8),
       shiftCashRow(context, StringValue.shiftOpeningCash, entry.openingCash),
       for (final (label, amount) in [

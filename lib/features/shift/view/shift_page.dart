@@ -2,18 +2,18 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:mini_mart_flutter/base/appbar/base_app_bar.dart';
 import 'package:mini_mart_flutter/base/button/base_primary_button.dart';
-import 'package:mini_mart_flutter/base/form/base_money_input_formatter.dart';
-import 'package:mini_mart_flutter/base/form/base_text_form_field.dart';
 import 'package:mini_mart_flutter/base/widget/base_widget.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
 import 'package:mini_mart_flutter/const/base_size.dart';
 import 'package:mini_mart_flutter/const/base_spacing.dart';
 import 'package:mini_mart_flutter/const/string_value.dart';
 import 'package:mini_mart_flutter/core/routes/app_pages.dart';
+import 'package:mini_mart_flutter/features/dashboard/model/dashboard_access.dart';
 import 'package:mini_mart_flutter/features/shift/controller/shift_controller.dart';
 import 'package:mini_mart_flutter/features/shift/model/shift.dart';
-import 'package:mini_mart_flutter/features/shift/model/shift_cash.dart';
+import 'package:mini_mart_flutter/features/shift/view/shift_bottom_sheet.dart';
 import 'package:mini_mart_flutter/features/shift/view/pending_shifts_view.dart';
+import 'package:mini_mart_flutter/features/shift/view/shift_current_card.dart';
 import 'package:mini_mart_flutter/features/shift/view/shift_result_view.dart';
 
 class ShiftPage extends BaseGetWidget<ShiftController> {
@@ -110,7 +110,6 @@ class ShiftPage extends BaseGetWidget<ShiftController> {
     return switch (screen) {
       ShiftScreen.opening => _opening(context),
       ShiftScreen.active => _active(context, controller.current!),
-      ShiftScreen.closing => _closing(context, controller.current!),
       ShiftScreen.result => buildShiftResult(
         context,
         controller.current!.id,
@@ -144,68 +143,10 @@ class ShiftPage extends BaseGetWidget<ShiftController> {
         StringValue.shiftReadyTitle,
         StringValue.shiftOpeningDescription,
       ),
-      shiftCard(
-        color: BaseColor.deepPurple,
-        child: BaseTextFormField(
-          label: StringValue.shiftOpeningCash.toUpperCase(),
-          labelColor: BaseColor.white,
-          hintText: StringValue.shiftOpeningHint,
-          controller: controller.openingCash,
-          inputFormatters: const [BaseMoneyInputFormatter()],
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          suffixIcon: _currency(),
-          inputStyle: Theme.of(context).textTheme.headlineSmall?.copyWith(
-            color: BaseColor.ink,
-            fontWeight: FontWeight.w900,
-          ),
-        ),
-      ),
-      Text(
-        StringValue.shiftQuickAmounts,
-        style: Theme.of(context).textTheme.titleSmall,
-      ),
-      _quickAmounts(),
-      shiftInfo(StringValue.shiftOpeningInfo),
       _historyShortcut(),
       if (controller.canApprove) _pendingShortcut(),
     ];
   }
-
-  Widget _quickAmounts() {
-    return Obx(() {
-      final selected = controller.openingSelection.value;
-      return IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: BaseSpacing.space8,
-          children: [
-            for (final amount in ShiftCash.quickAmounts)
-              Expanded(child: _amountButton(amount, selected == amount)),
-          ],
-        ),
-      );
-    });
-  }
-
-  Widget _amountButton(int amount, bool selected) => Semantics(
-    selected: selected,
-    child: OutlinedButton(
-      onPressed: () => controller.selectOpening(amount),
-      style: OutlinedButton.styleFrom(
-        minimumSize: const Size(0, kMinInteractiveDimension),
-        padding: const EdgeInsets.all(BaseSpacing.space4),
-        backgroundColor: selected ? BaseColor.lavender : BaseColor.surface,
-        foregroundColor: selected ? BaseColor.primary : BaseColor.ink,
-        side: BorderSide(
-          color: selected ? BaseColor.primary : BaseColor.outline,
-        ),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(BaseSize.radius12),
-        ),
-      ),
-      child: Text(shiftMoney(amount), textAlign: TextAlign.center),
-    ),
-  );
 
   List<Widget> _active(BuildContext context, OpenShift shift) {
     return [
@@ -215,18 +156,21 @@ class ShiftPage extends BaseGetWidget<ShiftController> {
         StringValue.shiftActiveTitle,
         StringValue.shiftActiveDescription,
       ),
-      _activeCard(context, shift),
-      shiftCard(
-        child: shiftCashRow(
-          context,
-          StringValue.shiftOpeningCash,
-          shift.openingCash,
+      if (shiftAccess == DashboardAccess.manager) ...[
+        _activeCard(context, shift),
+        shiftCard(
+          child: shiftCashRow(
+            context,
+            StringValue.shiftOpeningCash,
+            shift.openingCash,
+          ),
         ),
-      ),
+      ] else
+        buildShiftCurrentCard(shift, showStartTime: true),
       _shortcut(
         StringValue.shiftClosingTitle,
         StringValue.shiftClosingShortcut,
-        controller.beginClosing,
+        () => _closeShift(context, shift.id),
       ),
       _historyShortcut(),
       if (controller.canApprove) _pendingShortcut(),
@@ -264,44 +208,13 @@ class ShiftPage extends BaseGetWidget<ShiftController> {
     );
   }
 
-  List<Widget> _closing(BuildContext context, OpenShift shift) {
-    return [
-      shiftHeading(
-        context,
-        '${shiftCode(shift.id).toUpperCase()} / ${StringValue.shiftClosingEyebrow}',
-        StringValue.shiftClosingSubtitle,
-        StringValue.shiftClosingDescription,
-      ),
-      shiftInfo(
-        '${shiftCode(shift.id)} · ${StringValue.shiftActiveStatus}\n'
-        '${StringValue.shiftOpeningCash}: ${shiftMoney(shift.openingCash)}',
-        icon: Icons.schedule_rounded,
-      ),
-      if (controller.closingExpectedCash case final expectedCash?)
-        shiftCard(
-          child: shiftCashRow(
-            context,
-            StringValue.shiftExpectedCash,
-            expectedCash,
-          ),
-        ),
-      BaseTextFormField(
-        label: StringValue.shiftActualCash,
-        hintText: StringValue.shiftActualCashHint,
-        controller: controller.actualCash,
-        inputFormatters: const [BaseMoneyInputFormatter()],
-        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        suffixIcon: _currency(),
-      ),
-      BaseTextFormField(
-        label: StringValue.shiftNote,
-        hintText: StringValue.shiftNoteHint,
-        controller: controller.note,
-        maxLines: 3,
-        keyboardType: TextInputType.multiline,
-      ),
-      shiftInfo(StringValue.shiftClosingInfo),
-    ];
+  Future<void> _closeShift(BuildContext context, int id) async {
+    final shifts = controller;
+    await showShiftSheet(
+      Navigator.of(context, rootNavigator: true).overlay!.context,
+      closingId: id,
+    );
+    if (!shifts.isClosed) await shifts.loadCurrent();
   }
 
   Widget _pendingShortcut() => _shortcut(
@@ -380,17 +293,15 @@ class ShiftPage extends BaseGetWidget<ShiftController> {
       ShiftScreen.opening => (
         StringValue.shiftOpeningTitle,
         Icons.arrow_forward_rounded,
-        controller.open,
+        () => showOpeningSheet(
+          Navigator.of(context, rootNavigator: true).overlay!.context,
+          controller,
+        ),
       ),
       ShiftScreen.active => (
         StringValue.dashboardResumeSales,
         null,
         () => _leave(context),
-      ),
-      ShiftScreen.closing => (
-        StringValue.shiftConfirmClose,
-        Icons.check_rounded,
-        controller.close,
       ),
       ShiftScreen.result => (
         StringValue.shiftBackToDashboard,
@@ -432,14 +343,6 @@ class ShiftPage extends BaseGetWidget<ShiftController> {
       _ => (StringValue.shiftBackToDashboard, null, () => _leave(context)),
     };
   }
-
-  Widget _currency() => const Center(
-    widthFactor: 1,
-    child: Text(
-      StringValue.shiftCurrency,
-      style: TextStyle(color: BaseColor.primary),
-    ),
-  );
 
   void _back(BuildContext context, ShiftScreen screen) {
     switch (screen) {

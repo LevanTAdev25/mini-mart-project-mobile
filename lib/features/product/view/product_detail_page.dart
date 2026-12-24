@@ -2,10 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:mini_mart_flutter/base/widget/base_snack_bar.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
-import 'package:mini_mart_flutter/const/base_spacing.dart';
 import 'package:mini_mart_flutter/const/product_strings.dart';
 import 'package:mini_mart_flutter/core/routes/app_pages.dart';
-import 'package:mini_mart_flutter/features/dashboard/model/dashboard_access.dart';
 import 'package:mini_mart_flutter/features/dashboard/view/manager_home_widgets.dart';
 import 'package:mini_mart_flutter/features/product/controller/product_controller.dart';
 import 'package:mini_mart_flutter/features/product/model/product.dart';
@@ -32,93 +30,50 @@ class ProductDetailPage extends StatefulWidget {
 
 class _ProductDetailPageState extends BaseProductForm<ProductDetailPage> {
   late var _product = widget.product;
-  late final _name = TextEditingController(text: _product.name);
-  late final _threshold = TextEditingController(
-    text: _product.threshold.toString(),
-  );
-  late final _sku = TextEditingController(text: _product.sku);
-
   @override
   ProductController get products => widget.products;
 
   @override
-  void dispose() {
-    _name.dispose();
-    _sku.dispose();
-    _threshold.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    if (products.access == DashboardAccess.manager) {
-      return _buildManagerDetail(context);
-    }
-    return formPage(
+    return ManagerProductScaffold(
       title: ProductStrings.detail,
-      action: ProductStrings.saveDetails,
-      showFooter: products.canManage,
-      onSubmit: _save,
-      fields: [
-        ProductHeading(
-          eyebrow: ProductStrings.detailEyebrow,
-          title: _product.name,
-          subtitle: '${ProductStrings.baseUnit} · ${_product.baseUnit}',
-        ),
-        ..._detailFields(),
-        _status(),
-        const ProductSection(title: ProductStrings.units),
-        for (final unit in _product.units) _buildUnit(unit),
+      trailing: !products.canManage
+          ? null
+          : ManagerPrimaryButton(
+              label: ProductStrings.edit,
+              compact: true,
+              onPressed: saving ? null : _openEditProduct,
+            ),
+      children: [
+        _buildSummaryCard(),
+        _buildUnitsCard(),
         if (products.canManage) ...[
-          FilledButton.tonalIcon(
-            onPressed: saving ? null : () => _editUnit(null),
-            icon: const Icon(Icons.add),
-            label: const Text(ProductStrings.addUnit),
+          _buildManagerBatchActions(),
+          ManagerDangerButton(
+            label: ProductStrings.stopBusiness,
+            onPressed: saving ? null : _confirmDeactivation,
           ),
-          StockThresholdPanel(_threshold),
         ],
       ],
     );
   }
 
-  Widget _buildManagerDetail(BuildContext context) {
-    return ManagerProductScaffold(
-      title: ProductStrings.detail,
-      trailing: ManagerPrimaryButton(
-        label: ProductStrings.edit,
-        compact: true,
-        onPressed: saving ? null : _openEditProduct,
-      ),
-      children: [
-        _buildManagerSummaryCard(),
-        _buildManagerUnitsCard(),
-        _buildManagerBatchActions(),
-        ManagerDangerButton(
-          label: ProductStrings.stopBusiness,
-          onPressed: saving ? null : _confirmDeactivation,
-        ),
-      ],
-    );
-  }
-
-  Widget _buildManagerSummaryCard() {
-    final stock = _product.availableBaseQty;
-    final stockText = stock == null
-        ? ProductStrings.emptyValue
-        : '$stock ${_product.baseUnit}';
+  Widget _buildSummaryCard() {
     return ManagerProductCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 10,
         children: [
-          Row(
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: 8,
+            runSpacing: 4,
             children: [
               _badge(
                 _product.sku,
                 BaseColor.tetCreamSurface,
                 BaseColor.tetCrimsonText,
               ),
-              const Spacer(),
               _badge(
                 ProductStrings.selling,
                 const Color(0xFFECFDF5),
@@ -134,21 +89,34 @@ class _ProductDetailPageState extends BaseProductForm<ProductDetailPage> {
               color: BaseColor.tetInk,
             ),
           ),
-          _infoRow(
-            ProductStrings.availableStock,
-            stockText,
-            valueColor: BaseColor.tetCrimsonText,
-          ),
-          _infoRow(
-            ProductStrings.lowStockThreshold,
-            '${_product.threshold} ${_product.baseUnit}',
-          ),
+          if (products.canManage)
+            ..._stockFields()
+          else
+            _infoRow(ProductStrings.baseUnit, _product.baseUnit),
         ],
       ),
     );
   }
 
-  Widget _buildManagerUnitsCard() {
+  List<Widget> _stockFields() {
+    final stock = _product.availableBaseQty;
+    final stockText = stock == null
+        ? ProductStrings.emptyValue
+        : '$stock ${_product.baseUnit}';
+    return [
+      _infoRow(
+        ProductStrings.availableStock,
+        stockText,
+        valueColor: BaseColor.tetCrimsonText,
+      ),
+      _infoRow(
+        ProductStrings.lowStockThreshold,
+        '${_product.threshold} ${_product.baseUnit}',
+      ),
+    ];
+  }
+
+  Widget _buildUnitsCard() {
     return ManagerProductCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -164,74 +132,39 @@ class _ProductDetailPageState extends BaseProductForm<ProductDetailPage> {
           const SizedBox(height: 8),
           for (var i = 0; i < _product.units.length; i++) ...[
             if (i > 0) const Divider(height: 1, color: BaseColor.tetGoldBorder),
-            _buildManagerUnitRow(_product.units[i]),
+            _buildUnitRow(_product.units[i]),
           ],
-          const SizedBox(height: 12),
-          ManagerSecondaryButton(
-            label: ProductStrings.addUnit,
-            onPressed: saving ? null : () => _editUnit(null),
-          ),
+          if (products.canManage) ...[
+            const SizedBox(height: 12),
+            ManagerSecondaryButton(
+              label: ProductStrings.addUnit,
+              onPressed: saving ? null : () => _editUnit(null),
+            ),
+          ],
         ],
       ),
     );
   }
 
-  Widget _buildManagerUnitRow(ProductUnit unit) {
+  Widget _buildUnitRow(ProductUnit unit) {
     final price =
         '${ProductInput.displayMoney(unit.price)} ${ProductStrings.currency}';
     final rateLabel = unit.rate == 1
         ? ProductStrings.baseUnitShort
         : '${unit.rate} ${_product.baseUnit}';
     return InkWell(
-      onTap: saving ? null : () => _editUnit(unit),
+      onTap: !products.canManage || saving ? null : () => _editUnit(unit),
       borderRadius: BorderRadius.circular(10),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 12),
         child: Row(
           children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Wrap(
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Text(
-                        unit.name,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: BaseColor.tetInk,
-                        ),
-                      ),
-                      Text(
-                        ' · $rateLabel',
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w500,
-                          color: BaseColor.tetMuted,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    unit.barcode ?? ProductStrings.noBarcode,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      color: BaseColor.tetMuted,
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            Expanded(child: _unitDescription(unit, rateLabel)),
             const SizedBox(width: 8),
             Flexible(
-              flex: 0,
               child: Text(
                 price,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.end,
                 style: const TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
@@ -239,17 +172,51 @@ class _ProductDetailPageState extends BaseProductForm<ProductDetailPage> {
                 ),
               ),
             ),
-            const SizedBox(width: 4),
-            const ManagerSvgIcon(
-              StringIcon.icChevronRight,
-              size: 18,
-              color: BaseColor.tetNavMuted,
-            ),
+            if (products.canManage) ...[
+              const SizedBox(width: 4),
+              const ManagerSvgIcon(
+                StringIcon.icChevronRight,
+                size: 18,
+                color: BaseColor.tetNavMuted,
+              ),
+            ],
           ],
         ),
       ),
     );
   }
+
+  Widget _unitDescription(ProductUnit unit, String rateLabel) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    spacing: 3,
+    children: [
+      Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(
+            unit.name,
+            style: const TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: BaseColor.tetInk,
+            ),
+          ),
+          Text(
+            ' · $rateLabel',
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w500,
+              color: BaseColor.tetMuted,
+            ),
+          ),
+        ],
+      ),
+      Text(
+        unit.barcode ?? ProductStrings.noBarcode,
+        style: const TextStyle(fontSize: 13, color: BaseColor.tetMuted),
+      ),
+    ],
+  );
 
   Widget _buildManagerBatchActions() {
     return Row(
@@ -323,7 +290,7 @@ class _ProductDetailPageState extends BaseProductForm<ProductDetailPage> {
   }
 
   Future<void> _openEditProduct() async {
-    if (!products.hasSession) return;
+    if (!products.canManage || !products.hasSession) return;
     final updated = await Navigator.of(context).push<Product>(
       MaterialPageRoute(
         builder: (_) => EditProductPage(products: products, product: _product),
@@ -334,77 +301,8 @@ class _ProductDetailPageState extends BaseProductForm<ProductDetailPage> {
     BaseSnackBar.success(context, ProductStrings.saved);
   }
 
-  List<Widget> _detailFields() {
-    if (products.canManage) {
-      return [
-        ProductField(
-          label: ProductStrings.name,
-          controller: _name,
-          validator: ProductInput.requiredText,
-        ),
-        ProductField(
-          label: ProductStrings.sku,
-          controller: _sku,
-          validator: ProductInput.requiredText,
-        ),
-      ];
-    }
-    return [
-      ProductPanel(child: Text('${ProductStrings.name} · ${_product.name}')),
-      ProductPanel(child: Text('${ProductStrings.sku} · ${_product.sku}')),
-    ];
-  }
-
-  Widget _status() => ProductPanel(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: BaseSpacing.space4,
-      children: [
-        Row(
-          children: [
-            const Expanded(child: ProductSection(title: ProductStrings.status)),
-            Chip(
-              label: const Text(ProductStrings.active),
-              backgroundColor: BaseColor.lime,
-              visualDensity: VisualDensity.compact,
-              side: BorderSide.none,
-            ),
-          ],
-        ),
-        if (products.canManage) ...[
-          const Text(ProductStrings.deactivateHint),
-          TextButton(
-            style: TextButton.styleFrom(
-              foregroundColor: Theme.of(context).colorScheme.error,
-            ),
-            onPressed: _confirmDeactivation,
-            child: const Text(ProductStrings.deactivate),
-          ),
-        ],
-      ],
-    ),
-  );
-
-  Widget _buildUnit(ProductUnit unit) {
-    final price = ProductInput.displayMoney(unit.price);
-    return Card(
-      margin: EdgeInsets.zero,
-      color: BaseColor.surface,
-      child: ListTile(
-        title: Text(unit.name),
-        subtitle: Text(
-          '$price ${ProductStrings.currency} · ${unit.barcode ?? ProductStrings.noBarcode}',
-        ),
-        trailing: products.canManage
-            ? const Icon(Icons.chevron_right, color: BaseColor.primary)
-            : null,
-        onTap: products.canManage ? () => _editUnit(unit) : null,
-      ),
-    );
-  }
-
   Future<void> _editUnit(ProductUnit? unit) async {
-    if (!products.hasSession) return;
+    if (!products.canManage || !products.hasSession) return;
     final updated = await Navigator.of(context).push<Product>(
       MaterialPageRoute(
         builder: (_) =>
@@ -414,23 +312,6 @@ class _ProductDetailPageState extends BaseProductForm<ProductDetailPage> {
     if (!mounted || updated == null) return;
     setState(() => _product = updated);
     BaseSnackBar.success(context, ProductStrings.unitSaved);
-  }
-
-  Future<void> _save() async {
-    final name = _name.text.trim();
-    final sku = _sku.text.trim();
-    final threshold = int.tryParse(_threshold.text);
-    if (name == _product.name &&
-        sku == _product.sku &&
-        threshold == _product.threshold) {
-      return;
-    }
-    await submit(() => products.saveDetails(_product, name, sku, threshold!), (
-      updated,
-    ) {
-      setState(() => _product = updated);
-      showProductMessage(context, ProductStrings.saved);
-    });
   }
 
   Future<void> _confirmDeactivation() async {

@@ -1,3 +1,5 @@
+import 'package:mini_mart_flutter/features/shift/repository/shift_repository.dart';
+import 'package:mini_mart_flutter/const/string_value.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:mini_mart_flutter/features/invoice/invoice_pdf.dart';
@@ -7,11 +9,58 @@ import 'package:mini_mart_flutter/const/invoice_strings.dart';
 import 'package:mini_mart_flutter/features/invoice/model/invoice.dart';
 import 'package:mini_mart_flutter/features/invoice/repository/invoice_repository.dart';
 
+enum InvoiceFilter {
+  all(null),
+  currentShift(null),
+  completed('COMPLETED'),
+  refunded('REFUNDED'),
+  cancelled('CANCELLED');
+
+  const InvoiceFilter(this.status);
+  final String? status;
+}
+
 class InvoiceController extends BaseGetxController {
-  InvoiceController(this.repository, {this.orderId, this.canRefund = false});
+  InvoiceController(
+    this.repository, {
+    this.orderId,
+    this.canRefund = false,
+    this.cashierShifts,
+  });
   final InvoiceRepository repository;
   final String? orderId;
   final bool canRefund;
+  final ShiftRepository? cashierShifts;
+  bool get isCashierHistory => cashierShifts != null;
+  final selectedFilter = Rxn<InvoiceFilter>();
+  final shiftId = RxnInt();
+
+  Future<void> selectFilter(InvoiceFilter filter) async {
+    if (selectedFilter.value == filter) return;
+    selectedFilter.value = filter;
+    await reload();
+  }
+
+  Future<bool> _resolveShift(int request) async {
+    final shifts = cashierShifts;
+    final filter = selectedFilter.value;
+    if (shifts == null || _page > 0) return true;
+    if (filter != null && filter != InvoiceFilter.currentShift) return true;
+    final shift = await shifts.current();
+    if (isClosed || request != _request) return false;
+    shiftId.value = shift?.id;
+    if (shift != null) {
+      selectedFilter.value = InvoiceFilter.currentShift;
+      return true;
+    }
+    if (filter == null) {
+      selectedFilter.value = InvoiceFilter.all;
+      return true;
+    }
+    error.value = StringValue.dashboardShiftClosed;
+    return false;
+  }
+
   bool get refundable => canRefund && detail.value?.status == 'COMPLETED';
 
   Future<String?> refund(Invoice order) async {
@@ -94,11 +143,16 @@ class InvoiceController extends BaseGetxController {
         if (current()) detail.value = result;
         return;
       }
+      if (!await _resolveShift(request) || !current()) return;
       final dates = range.value;
       final result = await repository.history(
         _page + 1,
         from: dates?.start,
         to: dates?.end,
+        status: selectedFilter.value?.status,
+        shiftId: selectedFilter.value == InvoiceFilter.currentShift
+            ? shiftId.value
+            : null,
       );
       if (!current()) return;
       _page++;

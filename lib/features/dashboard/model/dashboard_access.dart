@@ -1,5 +1,6 @@
 enum DashboardDestination {
   overview,
+  profile,
   catalog,
   sales,
   shifts,
@@ -56,11 +57,18 @@ enum DashboardAccess {
     unknown => const [],
   };
 
-  List<DashboardDestination> get tabs => [
-    DashboardDestination.overview,
-    if (this != unknown) DashboardDestination.catalog,
-    if (canSell) DashboardDestination.sales,
-    if (canManageShifts) DashboardDestination.shifts,
-    if (canSupervise) DashboardDestination.reports,
-  ];
+  List<DashboardDestination> get tabs => this == cashier
+      ? const [
+          DashboardDestination.overview,
+          DashboardDestination.sales,
+          DashboardDestination.invoices,
+          DashboardDestination.profile,
+        ]
+      : [
+          DashboardDestination.overview,
+          if (this != unknown) DashboardDestination.catalog,
+          if (canSell) DashboardDestination.sales,
+          if (canManageShifts) DashboardDestination.shifts,
+          if (canSupervise) DashboardDestination.reports,
+        ];
 }

@@ -407,13 +407,14 @@ abstract class BaseProductForm<T extends StatefulWidget> extends State<T> {
     IconData? actionIcon,
     bool canSave = true,
     bool showFooter = true,
+    Widget? navigation,
   }) => PopScope(
     canPop: !saving,
     child: ProductLayout(
       title: title,
       footer: showFooter
           ? _footer(action, canSave ? onSubmit : null, actionIcon)
-          : null,
+          : navigation,
       body: _formBody(fields),
     ),
   );
