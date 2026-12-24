@@ -17,8 +17,24 @@ class AuthService extends GetxService {
   Future<Map<String, dynamic>> profile() => _account.profile();
 
   Future<void> changePassword(String current, String next) async {
-    await _account.changePassword(current, next);
-    await clearSession();
+    final generation = _generation;
+    await _rotation;
+    if (_leaving || generation != _generation) throw const FormatException();
+    final previous = getToken();
+    if (previous == null) throw const FormatException();
+    cancelRefresh();
+    try {
+      final data = await _account.changePassword(current, next);
+      if (_leaving || generation != _generation) return;
+      if (data is Map && data['accessToken'] is String) {
+        await _saveReplacement(data, previous);
+      } else {
+        await clearSession();
+      }
+    } catch (_) {
+      if (generation == _generation) scheduleRefresh(afterRotation: true);
+      rethrow;
+    }
   }
 
   Future<AuthService> init() async {
@@ -109,7 +125,11 @@ class AuthService extends GetxService {
       data: {'refreshToken': previous.refreshToken},
     );
     if (_leaving || !identical(getToken(), previous)) return;
-    if (response.data case {
+    await _saveReplacement(response.data, previous);
+  }
+
+  Future<void> _saveReplacement(Object? data, LoginResponse previous) async {
+    if (data case {
       'accessToken': final String access,
       'refreshToken': final String refresh,
     } when isAccessTokenValid(access.trim()) && refresh.trim().isNotEmpty) {

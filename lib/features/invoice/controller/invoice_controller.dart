@@ -26,6 +26,7 @@ class InvoiceController extends BaseGetxController {
     this.orderId,
     this.canRefund = false,
     this.cashierShifts,
+    this.canRefundCash = false,
   });
   final InvoiceRepository repository;
   final String? orderId;
@@ -61,16 +62,33 @@ class InvoiceController extends BaseGetxController {
     return false;
   }
 
+  final bool canRefundCash;
+  final status = RxnString();
+
+  Future<void> filterOrder(String? state, int? shift) {
+    status.value = state;
+    shiftId.value = shift;
+    return reload();
+  }
+
   bool get refundable => canRefund && detail.value?.status == 'COMPLETED';
 
-  Future<String?> refund(Invoice order) async {
+  Future<String?> refund(
+    Invoice order,
+    String note, {
+    bool cash = false,
+  }) async {
+    if (note.trim().length < 3 || (cash && !canRefundCash)) return null;
     if (!refundable || isLoadingOverlay.value || detail.value != order) {
       return null;
     }
     isLoadingOverlay.value = true;
     var result = InvoiceStrings.refunded;
     try {
-      await repository.refund(order.id);
+      final shift = cash ? await repository.currentShiftId() : null;
+      if (cash && shift == null) return InvoiceStrings.needShift;
+      if (isClosed || detail.value != order) return null;
+      await repository.refund(order.id, note, cashShift: shift);
     } on BaseErrorResponse catch (error) {
       result =
           error.serverMessage ?? error.message ?? InvoiceStrings.checkStatus;
@@ -149,10 +167,12 @@ class InvoiceController extends BaseGetxController {
         _page + 1,
         from: dates?.start,
         to: dates?.end,
-        status: selectedFilter.value?.status,
-        shiftId: selectedFilter.value == InvoiceFilter.currentShift
-            ? shiftId.value
-            : null,
+        status: selectedFilter.value?.status ?? status.value,
+        shiftId: isCashierHistory
+            ? (selectedFilter.value == InvoiceFilter.currentShift
+                  ? shiftId.value
+                  : null)
+            : shiftId.value,
       );
       if (!current()) return;
       _page++;

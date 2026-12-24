@@ -24,6 +24,7 @@ class InvoiceBinding extends Bindings {
         InvoiceRepository(BaseApi().dio),
         orderId: id,
         canRefund: access.canSupervise,
+        canRefundCash: access == DashboardAccess.manager,
         cashierShifts: !detail && access == DashboardAccess.cashier
             ? ShiftRepository(BaseApi().dio)
             : null,

@@ -62,11 +62,13 @@ extension ReportQuery on ReportFilter {
   );
 }
 
-typedef BestSeller = ({String name, int qty, int revenue});
+int? _money(Object? value) => value == null ? null : ShiftCash.fromJson(value);
+typedef BestSeller = ({String name, int qty, int revenue, int? grossRevenue});
 BestSeller parseBestSeller(dynamic item) => (
   name: item['name'] as String,
   qty: item['totalBaseQty'] as int,
-  revenue: ShiftCash.fromJson(item['revenue']),
+  revenue: ShiftCash.fromJson(item['netRevenue'] ?? item['revenue']),
+  grossRevenue: _money(item['grossRevenue']),
 );
 
 typedef ReportRow = ({
@@ -76,6 +78,10 @@ typedef ReportRow = ({
   int? cost,
   int? profit,
   int missing,
+  int? refundedCount,
+  int? refundedTotal,
+  int? inventoryLoss,
+  int? netProfit,
 });
 typedef SalesReport = ({List<ReportRow> rows, int orders, int revenue});
 
@@ -116,6 +122,10 @@ ReportRow _parseRow(Object? item, ReportGroup group) {
       cost: missing > 0 ? null : ShiftCash.fromJson(cost),
       profit: missing > 0 ? null : ShiftCash.fromJson(profit),
       missing: missing,
+      refundedCount: item['refundedCount'] as int?,
+      refundedTotal: _money(item['refundedTotal']),
+      inventoryLoss: _money(item['inventoryLoss']),
+      netProfit: _money(item['netProfitEstimate']),
     );
   }
   throw const FormatException();

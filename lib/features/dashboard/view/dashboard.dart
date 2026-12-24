@@ -10,6 +10,7 @@ import 'package:mini_mart_flutter/features/dashboard/view/profile_page.dart';
 import 'package:mini_mart_flutter/features/shift/view/shift_bottom_sheet.dart';
 import 'package:mini_mart_flutter/const/inventory_strings.dart';
 import 'package:flutter/material.dart';
+import 'package:mini_mart_flutter/base/button/base_button.dart';
 import 'package:get/get.dart';
 import 'package:mini_mart_flutter/base/appbar/base_app_bar.dart';
 import 'package:mini_mart_flutter/base/navigation/base_bottom_navigation.dart';
@@ -93,7 +94,7 @@ class DashboardPage extends GetView<DashboardController> {
         AppPages.inventory,
       DashboardDestination.reports when access.canSupervise =>
         AppPages.salesReport,
-      DashboardDestination.accounts when access == DashboardAccess.admin =>
+      DashboardDestination.accounts when access.canSupervise =>
         AppPages.employeeAccount,
       _ => null,
     };
@@ -176,54 +177,40 @@ class _DashboardTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (label, _, icon) = destination.presentation;
-    final color = selected ? BaseColor.primary : BaseColor.muted;
-    return _button(context, label, color, icon);
-  }
-
-  Widget _button(
-    BuildContext context,
-    String label,
-    Color color,
-    IconData icon,
-  ) {
-    return Semantics(
+    final color = BaseButtonAppearance.dashboardNav.foreground(selected);
+    return BaseButton.decorated(
       selected: selected,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: BaseSpacing.space4,
-            vertical: BaseSpacing.space8,
+      onPressed: onTap,
+      height: BaseBottomNavigation.itemMinimumHeight,
+      padding: const EdgeInsets.symmetric(
+        horizontal: BaseSpacing.space4,
+        vertical: BaseSpacing.space8,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: BaseButtonAppearance.dashboardNav.navIndicator(selected),
+              borderRadius: BorderRadius.circular(BaseSize.radius12),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(BaseSpacing.space8),
+              child: Icon(icon, color: color, size: BaseSize.icon17),
+            ),
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _icon(icon, color),
-              const SizedBox(height: BaseSpacing.space2),
-              BaseFitText(
-                label,
-                alignment: Alignment.center,
-                style: Theme.of(
-                  context,
-                ).textTheme.labelSmall?.copyWith(color: color),
-              ),
-            ],
+          const SizedBox(height: BaseSpacing.space2),
+          BaseFitText(
+            label,
+            alignment: Alignment.center,
+            style: Theme.of(
+              context,
+            ).textTheme.labelSmall?.copyWith(color: color),
           ),
-        ),
+        ],
       ),
     );
   }
-
-  Widget _icon(IconData icon, Color color) => DecoratedBox(
-    decoration: BoxDecoration(
-      color: selected ? BaseColor.lavender : BaseColor.transparent,
-      borderRadius: BorderRadius.circular(BaseSize.radius12),
-    ),
-    child: Padding(
-      padding: const EdgeInsets.all(BaseSpacing.space8),
-      child: Icon(icon, color: color, size: BaseSize.icon17),
-    ),
-  );
 }
 
 extension on DashboardDestination {

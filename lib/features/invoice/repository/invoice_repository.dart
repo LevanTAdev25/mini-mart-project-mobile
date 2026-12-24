@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:mini_mart_flutter/features/shift/repository/shift_repository.dart';
 import 'package:mini_mart_flutter/const/string_value.dart';
 import 'package:mini_mart_flutter/features/invoice/model/invoice.dart';
 
@@ -38,18 +39,28 @@ class InvoiceRepository {
     throw const FormatException();
   }
 
-  Future<void> refund(String id) async {
+  Future<int?> currentShiftId() async =>
+      (await ShiftRepository(_dio).current())?.id;
+
+  Future<void> refund(String id, String note, {int? cashShift}) async {
+    if (note.trim().length < 3 || (cashShift != null && cashShift <= 0)) {
+      throw const FormatException();
+    }
     if (!RegExp(r'^[0-9]+$').hasMatch(id)) {
       throw const FormatException();
     }
     final response = await _dio.postUri<Object?>(
       _orders.replace(pathSegments: [..._orders.pathSegments, id, 'return']),
-      data: {},
+      data: {
+        'note': note.trim(),
+        'refundMethod': cashShift == null ? 'BANK' : 'CASH',
+        'refundShiftId': ?cashShift,
+      },
     );
     if (response.data case {
-      'orderId': final String returned,
+      'orderId': final Object returned,
       'status': 'REFUNDED',
-    } when returned == id) {
+    } when returned.toString() == id) {
       return;
     }
     throw const FormatException();

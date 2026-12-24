@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mini_mart_flutter/const/base_text_styles.dart';
 import 'package:mini_mart_flutter/base/form/base_money_input_formatter.dart';
 import 'package:mini_mart_flutter/base/widget/base_snack_bar.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
@@ -85,14 +86,7 @@ class _EditUnitPageState extends BaseProductForm<EditUnitPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 4,
         children: [
-          Text(
-            widget.product.name,
-            style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
-              color: BaseColor.tetInk,
-            ),
-          ),
+          Text(widget.product.name, style: BaseTextStyles.sectionTitle),
           Text(
             ProductStrings.baseUnitSummary(
               widget.product.sku,

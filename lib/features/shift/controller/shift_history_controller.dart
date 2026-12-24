@@ -1,5 +1,7 @@
 import 'package:mini_mart_flutter/features/shift/model/shift.dart';
 import 'package:get/get.dart';
+import 'package:mini_mart_flutter/features/employee_account/repository/employee_account_repository.dart';
+import 'package:mini_mart_flutter/features/shift/model/shift_cash.dart';
 import 'package:mini_mart_flutter/base/api/base_error_response.dart';
 import 'package:mini_mart_flutter/base/controller/base_getx_controller.dart';
 import 'package:mini_mart_flutter/const/string_value.dart';
@@ -9,15 +11,13 @@ import 'package:mini_mart_flutter/features/shift/model/shift_history.dart';
 import 'package:mini_mart_flutter/features/shift/repository/shift_repository.dart';
 
 class ShiftHistoryController extends BaseGetxController {
-  ShiftHistoryController(
-    this._repository, {
-    required this.requiresCashierId,
-    this.cashierId,
-  });
+  ShiftHistoryController(this._repository, {this.employees});
 
   final ShiftRepository _repository;
-  final bool requiresCashierId;
-  final int? cashierId;
+  final EmployeeAccountRepository? employees;
+  final staff = <int, String>{}.obs;
+  final staffFailed = false.obs;
+  final cashierId = RxnInt();
   final selectedStatus = Rxn<ShiftHistoryStatus>();
   final rows = <ShiftHistoryEntry>[].obs;
   final hasMore = false.obs;
@@ -25,7 +25,11 @@ class ShiftHistoryController extends BaseGetxController {
   int _page = 0;
   int _request = 0;
 
-  bool get isCashier => !requiresCashierId;
+  bool get isCashier =>
+      DashboardAccess.fromRole(
+        Get.find<AuthService>().getToken()?.user?.role,
+      ) ==
+      DashboardAccess.cashier;
   final current = Rxn<OpenShift>();
   final currentFailed = false.obs;
 
@@ -44,7 +48,58 @@ class ShiftHistoryController extends BaseGetxController {
   @override
   void onInit() {
     super.onInit();
+    loadStaff();
     reload();
+  }
+
+  Future<void> loadStaff() async {
+    if (employees == null) return;
+    staffFailed.value = false;
+    try {
+      final names = <int, String>{};
+      for (var page = 1; !isClosed; page++) {
+        final result = await employees!.list(page, null, null);
+        final previous = names.length;
+        for (final user in result.rows) {
+          names[user.id] = user.username;
+        }
+        if (!result.more) break;
+        if (names.length == previous) throw const FormatException();
+      }
+      if (!isClosed) staff.assignAll(names);
+    } catch (_) {
+      if (!isClosed) staffFailed.value = true;
+    }
+  }
+
+  Future<void> forceClose(
+    ShiftHistoryEntry entry,
+    String cash,
+    String note,
+  ) async {
+    final actual = ShiftCash.parseInput(cash);
+    if (employees == null ||
+        isLoadingOverlay.value ||
+        actual == null ||
+        entry.status != ShiftHistoryStatus.open ||
+        !rows.contains(entry)) {
+      return;
+    }
+    isLoadingOverlay.value = true;
+    try {
+      await _repository.forceClose(entry.id, actual, note);
+      if (!isClosed) await reload();
+    } catch (failure) {
+      if (!isClosed) {
+        error.value = failure is BaseErrorResponse
+            ? failure.serverMessage ??
+                  failure.message ??
+                  StringValue.shiftCloseError
+            : StringValue.shiftCloseError;
+      }
+    } finally {
+      if (!isClosed) isLoadingOverlay.value = false;
+    }
   }
 
   Future<void> filterBy(ShiftHistoryStatus? status) async {
@@ -57,7 +112,7 @@ class ShiftHistoryController extends BaseGetxController {
     final role = Get.find<AuthService>().getToken()?.user?.role;
     await Future.wait([
       _reset(),
-      if (DashboardAccess.fromRole(role) != DashboardAccess.manager)
+      if (DashboardAccess.fromRole(role) == DashboardAccess.cashier)
         loadCurrent(),
     ]);
   }
@@ -76,18 +131,13 @@ class ShiftHistoryController extends BaseGetxController {
 
   Future<void> _loadPage(int page) async {
     final request = ++_request;
-    final id = cashierId;
-    if (requiresCashierId && (id == null || id <= 0)) {
-      error.value = StringValue.shiftHistoryAccountMissing;
-      return;
-    }
     error.value = null;
     isShowLoading.value = true;
     try {
       final result = await _repository.history(
         page: page,
         status: selectedStatus.value,
-        cashierId: requiresCashierId ? id : null,
+        cashierId: cashierId.value,
       );
       if (!_isCurrent(request)) return;
       _page = page;

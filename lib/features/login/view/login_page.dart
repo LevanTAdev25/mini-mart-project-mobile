@@ -3,7 +3,7 @@ import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
-import 'package:mini_mart_flutter/base/button/base_primary_button.dart';
+import 'package:mini_mart_flutter/base/button/base_button.dart';
 import 'package:mini_mart_flutter/base/form/base_text_form_field.dart';
 import 'package:mini_mart_flutter/base/widget/base_widget.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
@@ -263,7 +263,8 @@ class LoginPage extends BaseGetWidget<LoginController> {
     onFieldSubmitted: password ? (_) => _submit() : null,
   );
 
-  Widget _toggle() => IconButton(
+  Widget _toggle() => BaseButton.action(
+    role: BaseButtonRole.icon,
     tooltip: controller.obscurePassword
         ? StringValue.loginShowPassword
         : StringValue.loginHidePassword,
@@ -313,7 +314,7 @@ class LoginPage extends BaseGetWidget<LoginController> {
       style: FilledButton.styleFrom(
         backgroundColor: Colors.transparent,
         foregroundColor: Colors.white,
-        minimumSize: const Size(0, 48),
+        minimumSize: const Size(double.infinity, 48),
         padding: const EdgeInsets.only(right: 22),
         textStyle: const TextStyle(
           fontFamily: StringValue.buttonFont,
@@ -322,9 +323,10 @@ class LoginPage extends BaseGetWidget<LoginController> {
         ),
       ),
     ),
-    child: BasePrimaryButton(
-      label: StringValue.loginButton,
+    child: BaseButton.action(
+      role: BaseButtonRole.filled,
       onPressed: _submit,
+      child: const Text(StringValue.loginButton),
     ),
   );
 
@@ -352,6 +354,7 @@ class LoginPage extends BaseGetWidget<LoginController> {
       ],
     ),
   );
+
   Widget _buildError() {
     final message = controller.errorMessage.value;
     if (message == null) return const SizedBox.shrink();
@@ -363,7 +366,8 @@ class LoginPage extends BaseGetWidget<LoginController> {
           Text(message, style: TextStyle(color: Get.theme.colorScheme.error)),
           if (message == StringValue.loginConnectionError ||
               message == StringValue.apiServerError)
-            TextButton(
+            BaseButton.action(
+              role: BaseButtonRole.text,
               onPressed: controller.checkConnection,
               child: const Text(StringValue.checkServer),
             ),

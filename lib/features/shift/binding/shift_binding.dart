@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:mini_mart_flutter/features/employee_account/repository/employee_account_repository.dart';
 import 'package:get/get.dart';
 import 'package:mini_mart_flutter/base/api/base_api.dart';
 import 'package:mini_mart_flutter/core/routes/app_pages.dart';
@@ -17,6 +18,7 @@ class ShiftBinding extends Bindings {
   ShiftController createController() => ShiftController(
     ShiftRepository(BaseApi().dio),
     canApprove: _access.canSupervise,
+    userId: Get.find<AuthService>().getToken()?.user?.id,
     approvalOnly: approvalOnly,
   );
 
@@ -28,7 +30,8 @@ class ShiftBinding extends Bindings {
 }
 
 class ShiftMiddleware extends SessionMiddleware {
-  ShiftMiddleware({this.approvalOnly = false});
+  ShiftMiddleware({this.approvalOnly = false, this.history = false});
+  final bool history;
 
   final bool approvalOnly;
 
@@ -37,6 +40,9 @@ class ShiftMiddleware extends SessionMiddleware {
     final redirect = super.redirect(route);
     if (redirect != null) return redirect;
     final access = _access;
+    if (!history && !approvalOnly && access == DashboardAccess.admin) {
+      return const RouteSettings(name: AppPages.shiftHistory);
+    }
     if (approvalOnly ? access.canSupervise : access.canManageShifts) {
       return null;
     }
@@ -50,8 +56,9 @@ class ShiftHistoryBinding extends Bindings {
     Get.lazyPut(
       () => ShiftHistoryController(
         ShiftRepository(BaseApi().dio),
-        requiresCashierId: _access.canSupervise,
-        cashierId: Get.find<AuthService>().getToken()?.user?.id,
+        employees: _access.canSupervise
+            ? EmployeeAccountRepository(BaseApi().dio)
+            : null,
       ),
     );
   }

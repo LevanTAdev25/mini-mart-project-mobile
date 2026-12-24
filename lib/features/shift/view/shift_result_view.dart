@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mini_mart_flutter/const/base_text_styles.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
 import 'package:mini_mart_flutter/const/base_size.dart';
 import 'package:mini_mart_flutter/const/base_spacing.dart';
@@ -53,7 +54,7 @@ Widget _balancedCard(BuildContext context, int id) {
           '${shiftCode(id).toUpperCase()} / ${StringValue.shiftClosed}',
           style: text.labelSmall?.copyWith(color: BaseColor.primary),
         ),
-        Text(StringValue.shiftBalanced, style: _titleStyle(context)),
+        Text(StringValue.shiftBalanced, style: BaseTextStyles.screenTitle),
         Text(
           StringValue.shiftBalancedDescription,
           textAlign: TextAlign.center,
@@ -76,7 +77,7 @@ Widget _varianceCard(BuildContext context, int variance) {
         ),
         Text(
           shiftMoney(variance),
-          style: _titleStyle(context)?.copyWith(color: BaseColor.white),
+          style: BaseTextStyles.screenTitle.copyWith(color: BaseColor.white),
         ),
         Text(
           variance < 0 ? StringValue.shiftCashShort : StringValue.shiftCashOver,
@@ -127,13 +128,8 @@ Widget shiftNoteCard(BuildContext context, String note) {
   );
 }
 
-Widget _sectionTitle(BuildContext context, String title) => Text(
-  title,
-  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-    color: BaseColor.ink,
-    fontWeight: FontWeight.w800,
-  ),
-);
+Widget _sectionTitle(BuildContext context, String title) =>
+    Text(title, style: BaseTextStyles.sectionTitle);
 
 Widget shiftCashRow(
   BuildContext context,
@@ -152,10 +148,7 @@ Widget shiftCashRow(
         child: Text(
           shiftMoney(amount),
           textAlign: TextAlign.end,
-          style: style?.copyWith(
-            color: amountColor,
-            fontWeight: FontWeight.w800,
-          ),
+          style: BaseTextStyles.itemTitle.copyWith(color: amountColor),
         ),
       ),
     ],
@@ -206,12 +199,9 @@ Widget shiftHeading(
     children: [
       Text(
         eyebrow,
-        style: text.labelSmall?.copyWith(
-          color: BaseColor.primary,
-          fontWeight: FontWeight.w800,
-        ),
+        style: BaseTextStyles.button.copyWith(color: BaseColor.primary),
       ),
-      Text(title, style: _titleStyle(context)),
+      Text(title, style: BaseTextStyles.screenTitle),
       const SizedBox(height: BaseSpacing.space2),
       Text(
         description,
@@ -220,11 +210,6 @@ Widget shiftHeading(
     ],
   );
 }
-
-TextStyle? _titleStyle(BuildContext context) => Theme.of(context)
-    .textTheme
-    .headlineSmall
-    ?.copyWith(color: BaseColor.ink, fontWeight: FontWeight.w900);
 
 String shiftMoney(int amount) =>
     '${ShiftCash.format(amount)} ${StringValue.shiftCurrency}';

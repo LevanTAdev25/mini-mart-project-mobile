@@ -1,3 +1,4 @@
+import 'package:mini_mart_flutter/base/button/base_button.dart';
 import 'package:mini_mart_flutter/base/widget/base_details.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
 import 'package:mini_mart_flutter/const/base_spacing.dart';
@@ -121,7 +122,8 @@ class _BaseAccountMenuState extends BaseAccountState<BaseAccountMenu> {
           children: details,
         ),
         actions: [
-          TextButton(
+          BaseButton.action(
+            role: BaseButtonRole.text,
             onPressed: () => Navigator.of(dialogContext).pop(),
             child: const Text(StringValue.accountClose),
           ),
@@ -142,6 +144,7 @@ abstract class BaseAccountState<T extends StatefulWidget> extends State<T> {
       barrierDismissible: false,
     );
     if (changed != true) return;
+    await Get.find<AuthService>().clearSession();
     Get.offAllNamed(AppPages.login, arguments: CashierStrings.passwordChanged);
   }
 

@@ -1,3 +1,4 @@
+import 'package:mini_mart_flutter/base/button/base_button.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:mini_mart_flutter/base/widget/base_snack_bar.dart';
@@ -88,7 +89,7 @@ class _AdjustState extends State<_AdjustDialog> {
   @override
   Widget build(BuildContext context) {
     final row = widget.row;
-    final valid = validAdjustment(row.qty, kind, delta);
+    final valid = adjustmentError(row, kind, delta) == null;
     return SafeArea(
       top: false,
       child: SingleChildScrollView(
@@ -116,7 +117,7 @@ class _AdjustState extends State<_AdjustDialog> {
                   trailing: '${row.qty} → ${row.qty + delta!}',
                 ),
               ),
-            ..._actions(valid).reversed,
+            ..._actions(valid && note.trim().length >= 3).reversed,
           ],
         ),
       ),
@@ -138,22 +139,29 @@ class _AdjustState extends State<_AdjustDialog> {
       keyboardType: const TextInputType.numberWithOptions(signed: true),
       decoration: InputDecoration(
         labelText: StockStrings.delta,
-        errorText: delta != null && !valid ? StockStrings.bad : null,
+        errorText: delta == null
+            ? null
+            : adjustmentError(widget.row, kind, delta),
         errorMaxLines: 3,
       ),
       onChanged: (v) => setState(() => delta = int.tryParse(v.trim())),
     ),
     TextField(
-      decoration: const InputDecoration(labelText: StockStrings.note),
-      onChanged: (v) => note = v,
+      decoration: const InputDecoration(
+        labelText: StockStrings.requiredReason,
+        helperText: StockStrings.reasonRequiredError,
+      ),
+      onChanged: (v) => setState(() => note = v),
     ),
   ];
   List<Widget> _actions(bool valid) => [
-    TextButton(
+    BaseButton.action(
+      role: BaseButtonRole.text,
       onPressed: () => Navigator.pop(context),
       child: const Text(InvoiceStrings.cancel),
     ),
-    FilledButton(
+    BaseButton.action(
+      role: BaseButtonRole.filled,
       onPressed: valid
           ? () => Navigator.pop(context, (kind, delta!, note))
           : null,

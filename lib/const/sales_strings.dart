@@ -47,6 +47,7 @@ abstract final class SalesStrings {
       qrCode = 'Nội dung chuyển khoản',
       qrExpires = 'Mã còn hiệu lực',
       qrFailed = 'Chưa xác minh được trạng thái đơn.';
+  static const vietQr = 'VietQR';
   static const discount = 'Giảm giá (₫)';
   static const discountError = 'Nhập mức giảm từ 0 đến tổng tiền hàng.';
   static const title = 'Bán hàng';

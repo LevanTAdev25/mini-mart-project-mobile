@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mini_mart_flutter/const/base_text_styles.dart';
 import 'package:flutter/services.dart';
 
 class BaseTextFormField extends StatefulWidget {
@@ -91,9 +92,8 @@ class _BaseTextFormFieldState extends State<BaseTextFormField> {
         ExcludeSemantics(
           child: Text(
             widget.label,
-            style: TextStyle(
+            style: BaseTextStyles.button.copyWith(
               color: widget.labelColor ?? colors.onSurface,
-              fontSize: 12,
               fontWeight: widget.labelWeight,
             ),
           ),
@@ -123,9 +123,7 @@ class _BaseTextFormFieldState extends State<BaseTextFormField> {
         maxLines: widget.maxLines,
         autocorrect: !widget.isSensitive,
         enableSuggestions: !widget.isSensitive,
-        style:
-            widget.inputStyle ??
-            TextStyle(fontSize: 13, color: colors.onSurface),
+        style: widget.inputStyle ?? BaseTextStyles.body,
         decoration: InputDecoration(
           hintText: widget.hintText,
           prefixIcon: widget.prefixIcon,

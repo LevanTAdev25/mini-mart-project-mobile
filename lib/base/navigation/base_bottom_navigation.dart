@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mini_mart_flutter/base/button/base_button.dart';
 import 'package:mini_mart_flutter/const/base_size.dart';
 
 /// Keeps bottom navigation controls inside the device's safe area.
@@ -14,6 +15,8 @@ class BaseBottomNavigation extends StatelessWidget {
     : padding = const EdgeInsets.fromLTRB(16, 8, 16, 16),
       maxWidth = BaseSize.dashboardFooterMaxWidth;
 
+  static const itemMinimumHeight = BaseButtonSize.icon;
+
   final Widget child;
   final EdgeInsetsGeometry padding;
   final double maxWidth;
@@ -27,7 +30,10 @@ class BaseBottomNavigation extends StatelessWidget {
         child: Center(
           heightFactor: 1,
           child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: maxWidth),
+            constraints: BoxConstraints(
+              maxWidth: maxWidth,
+              minHeight: itemMinimumHeight,
+            ),
             child: child,
           ),
         ),

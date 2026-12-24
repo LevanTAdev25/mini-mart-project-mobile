@@ -1,6 +1,21 @@
 import 'package:mini_mart_flutter/const/base_font.dart';
 
 abstract final class StringValue {
+  static String forceClosePath(int id) => '/api/shifts/$id/force-close';
+  static const apiRoles = '/api/roles';
+  static const apiVietQr = '/api/payments/vietqr';
+  static const forceClose = 'Đóng ca hộ';
+  static const forceReason = 'Lý do đóng ca hộ (3–500 ký tự)';
+  static const closedBy = 'Người đóng ca';
+  static const approvedBy = 'Người duyệt';
+  static const approvedAt = 'Thời điểm duyệt';
+  static const approvalNote = 'Ghi chú duyệt ca';
+  static const selfApproval = 'Bạn không thể tự duyệt ca của mình.';
+  static const pendingPayment =
+      'Còn đơn chờ thanh toán. Kiểm tra hóa đơn trước khi đóng ca.';
+  static const allEmployees = 'Tất cả nhân viên';
+  static const staffLoadFailed = 'Tải lại danh sách nhân viên';
+  static const passwordChanged = 'Đã đổi mật khẩu.';
   static const apiHealth = '/health';
   static const checkServer = 'Kiểm tra kết nối',
       serverReady = 'Máy chủ đã sẵn sàng. Hãy đăng nhập lại.';

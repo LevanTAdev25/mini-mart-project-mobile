@@ -29,11 +29,15 @@ class ShiftController extends BaseGetxController {
   ShiftController(
     this._repository, {
     required this.canApprove,
+    required this.userId,
     this.approvalOnly = false,
   });
 
   final ShiftRepository _repository;
   final bool canApprove;
+  final int? userId;
+  String approvalNote = '';
+  bool get ownShift => userId != null && selectedPending?.cashierId == userId;
   final bool approvalOnly;
   final screen = ShiftScreen.loading.obs;
   final error = RxnString();
@@ -169,6 +173,10 @@ class ShiftController extends BaseGetxController {
       try {
         result = await _repository.close(shift.id, amount, explanation);
       } on BaseErrorResponse catch (failure) {
+        if (failure.statusCode == 409 && !isClosed) {
+          error.value = failure.serverMessage ?? StringValue.pendingPayment;
+          return;
+        }
         if (failure.statusCode != 400 || explanation.isNotEmpty) rethrow;
         if (!isClosed) {
           error.value = failure.serverMessage ?? StringValue.shiftNoteRequired;
@@ -192,6 +200,7 @@ class ShiftController extends BaseGetxController {
   void review(PendingShift shift) {
     if (!canApprove || busy || screen.value != ShiftScreen.pending) return;
     error.value = null;
+    approvalNote = '';
     selectedPending = shift;
     screen.value = ShiftScreen.pendingDetail;
   }
@@ -199,6 +208,7 @@ class ShiftController extends BaseGetxController {
   Future<void> approve() async {
     final shift = selectedPending;
     if (!canApprove ||
+        ownShift ||
         busy ||
         shift == null ||
         screen.value != ShiftScreen.pendingDetail) {
@@ -206,7 +216,7 @@ class ShiftController extends BaseGetxController {
     }
     await _submit(StringValue.shiftApproveError, () async {
       try {
-        await _repository.approve(shift.id);
+        await _repository.approve(shift.id, note: approvalNote);
         if (isClosed) return;
         screen.value = ShiftScreen.approved;
       } on BaseErrorResponse catch (failure) {

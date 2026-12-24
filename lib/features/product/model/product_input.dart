@@ -53,6 +53,16 @@ abstract final class ProductInput {
     return trimmed.isEmpty ? null : trimmed;
   }
 
+  static bool validExpiry(DateTime? expiry, DateTime now) {
+    if (expiry == null) return true;
+    final vn = now.toUtc().add(const Duration(hours: 7));
+    return DateTime.utc(
+      expiry.year,
+      expiry.month,
+      expiry.day,
+    ).isAfter(DateTime.utc(vn.year, vn.month, vn.day));
+  }
+
   static String apiDate(DateTime date) =>
       date.toIso8601String().split('T').first;
 

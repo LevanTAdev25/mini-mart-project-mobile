@@ -1,13 +1,60 @@
 import 'package:dio/dio.dart';
 import 'package:mini_mart_flutter/features/product/repository/product_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mini_mart_flutter/features/product/model/product_input.dart';
 import 'package:mini_mart_flutter/features/product/controller/product_controller.dart';
 import 'package:mini_mart_flutter/features/product/model/product.dart';
 import 'package:mini_mart_flutter/features/product/view/product_scanner_page.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 void main() {
-  _paginationTest();
+  test('POS reads every page and catalog sends trimmed search', () async {
+    final dio = Dio(BaseOptions(baseUrl: 'https://example.invalid'));
+    final queries = <Map<String, dynamic>>[];
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (o, h) {
+          queries.add(o.queryParameters);
+          final page = o.queryParameters['page'];
+          h.resolve(
+            Response(
+              requestOptions: o,
+              statusCode: 200,
+              data: {
+                'rows': [
+                  {
+                    'id': page,
+                    'name': 'A',
+                    'sku': 'S$page',
+                    'base_unit': 'u',
+                    'units': [],
+                  },
+                ],
+                'page': page,
+                'pageSize': 20,
+                'hasMore': page == 1,
+              },
+            ),
+          );
+        },
+      ),
+    );
+    final repository = ProductRepository(dio);
+    expect((await repository.activeProducts()).map((p) => p.id), [1, 2]);
+    await repository.list(inactive: true, page: 1, search: ' A ');
+    expect(queries.last, {
+      'is_active': false,
+      'page': 1,
+      'pageSize': 20,
+      'search': 'A',
+    });
+  });
+
+  test('Reject today in Vietnam even before midnight UTC', () {
+    final now = DateTime.utc(2026, 12, 24, 17);
+    expect(ProductInput.validExpiry(DateTime(2026, 12, 25), now), isFalse);
+    expect(ProductInput.validExpiry(DateTime(2026, 12, 26), now), isTrue);
+  });
   group('Restore candidates', _conflictTests);
   const qr = Barcode(format: BarcodeFormat.qrCode, rawValue: '8931234567890');
   const empty = Barcode(format: BarcodeFormat.code128, rawValue: ' ');
@@ -70,45 +117,5 @@ void _conflictTests() {
   });
   test('Rejects conflicting SKU and barcode on different products', () {
     expect(ProductController.uniqueConflict(items, 'CAM', {'00123'}), isNull);
-  });
-}
-
-void _paginationTest() {
-  test('Loads every product page with the same filter', () async {
-    final dio = Dio(BaseOptions(baseUrl: 'https://example.invalid'));
-    final pages = <int>[];
-    dio.interceptors.add(
-      InterceptorsWrapper(
-        onRequest: (request, handler) {
-          final query = request.uri.queryParameters;
-          expect(query['is_active'], 'false');
-          final page = int.parse(query['page']!);
-          pages.add(page);
-          handler.resolve(
-            Response(
-              requestOptions: request,
-              statusCode: 200,
-              data: {
-                'page': page,
-                'pageSize': 1,
-                'hasMore': page == 1,
-                'rows': [
-                  {
-                    'id': page,
-                    'sku': 'S$page',
-                    'name': 'Item',
-                    'base_unit': 'box',
-                    'units': [],
-                  },
-                ],
-              },
-            ),
-          );
-        },
-      ),
-    );
-    final products = await ProductRepository(dio).inactiveProducts();
-    expect(products.map((p) => p.id), [1, 2]);
-    expect(pages, [1, 2]);
   });
 }

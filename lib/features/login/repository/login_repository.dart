@@ -20,11 +20,13 @@ class LoginRepository {
     return response.data!;
   }
 
-  Future<void> changePassword(String current, String next) async {
-    await _dio.post<void>(
+  Future<Object?> changePassword(String current, String next) async {
+    final response = await _dio.post<Object?>(
       StringValue.apiChangePassword,
       data: {'currentPassword': current, 'newPassword': next},
     );
+    if (response.statusCode != 200) throw const FormatException();
+    return response.data;
   }
 
   Future<LoginResponse> login(LoginModel credentials) async {

@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart' hide Response;
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:mini_mart_flutter/base/api/base_error_response.dart';
+import 'package:mini_mart_flutter/base/button/base_button.dart';
 import 'package:mini_mart_flutter/const/sales_strings.dart';
 import 'package:mini_mart_flutter/const/invoice_strings.dart';
 import 'package:mini_mart_flutter/base/api/base_api.dart';
@@ -85,6 +86,7 @@ void _discountTest() {
     await sales.load();
     await _addScannedUnits(sales);
     await sales.submit(SalePayment.cash, discount: '20001');
+    await sales.submit(SalePayment.cash, discount: '1000');
     expect(api.attempts, isEmpty);
     await sales.submit(
       SalePayment.split,
@@ -136,8 +138,8 @@ void _pendingTests() {
       final sales = api.controller();
       await sales.load();
       await _addScannedUnits(sales);
-      await sales.submit(SalePayment.split, cash: 700000);
-      await sales.submit(SalePayment.split, cash: 700000);
+      await sales.submit(SalePayment.vietQr);
+      await sales.submit(SalePayment.vietQr);
       expect(sales.pending.value?.qr, isNotNull);
       expect(await sales.checkQr(cancel: true), isNull);
       expect(sales.pending.value, isNull);
@@ -361,7 +363,7 @@ Future<void> _testRetry() async {
 
   expect(await sales.submit(SalePayment.split, cash: 3000000), isNull);
   expect(api.attempts, isEmpty);
-  expect(await sales.submit(SalePayment.split, cash: 700000), isNull);
+  expect(await sales.submit(SalePayment.vietQr), isNull);
   expect(sales.pending.value, isNotNull);
   _checkInitialRequest(api.attempts.single);
 
@@ -427,7 +429,9 @@ void _expectScanGeometry(WidgetTester tester, Size size) {
   final camera = tester.getRect(find.byType(MobileScanner));
   final guide = tester.getRect(find.text(SalesStrings.guide));
   final hint = tester.getRect(find.text(SalesStrings.barcodeHint));
-  final button = tester.getRect(find.byType(OutlinedButton));
+  final button = tester.getRect(
+    find.widgetWithText(BaseButton, SalesStrings.searchByName),
+  );
   expect(camera, Offset.zero & size);
   final frame = tester
       .widget<MobileScanner>(find.byType(MobileScanner))
@@ -451,7 +455,7 @@ Future<void> _testLookup(WidgetTester tester) async {
   await tester.pumpAndSettle();
   await tester.enterText(find.byType(TextField), '000');
   await tester.pump();
-  final lookup = find.widgetWithText(FilledButton, SalesStrings.barcodeTitle);
+  final lookup = find.widgetWithText(BaseButton, SalesStrings.barcodeTitle);
   await tester.tap(lookup);
   await tester.pumpAndSettle();
   expect(find.text(SalesStrings.notFound), findsOneWidget);
@@ -463,7 +467,7 @@ Future<void> _testLookup(WidgetTester tester) async {
   await tester.pumpAndSettle();
   expect(find.text(SalesStrings.found), findsOneWidget);
   await tester.ensureVisible(
-    find.widgetWithText(FilledButton, 'Thêm 1 chai vào giỏ'),
+    find.widgetWithText(BaseButton, 'Thêm 1 chai vào giỏ'),
   );
   await tester.pumpAndSettle();
   await tester.tap(find.text('Thêm 1 chai vào giỏ'));
@@ -509,7 +513,7 @@ Future<void> _returnScannedCode(WidgetTester tester, String code) async {
     );
     await tester.pumpAndSettle();
     await tester.ensureVisible(
-      find.widgetWithText(FilledButton, 'Thêm 1 chai vào giỏ'),
+      find.widgetWithText(BaseButton, 'Thêm 1 chai vào giỏ'),
     );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Thêm 1 chai vào giỏ'));
@@ -540,8 +544,7 @@ void _checkInitialRequest(RequestOptions request) {
       {'unit_id': 3, 'qty': 2},
     ],
     'payments': [
-      {'method': 'CASH', 'amount': 7000},
-      {'method': 'BANK', 'amount': 13000},
+      {'method': 'BANK', 'amount': 20000},
     ],
   });
 }
@@ -684,7 +687,9 @@ class _SalesApi {
     if (request.uri.path == StringValue.apiVietQrPath) ...{
       'paymentCode': 'MM123',
       'status': 'PENDING_PAYMENT',
-      'bankAmount': 13000,
+      'bankAmount': ((request.data as Map)['payments'] as List).firstWhere(
+        (p) => (p as Map)['method'] == 'BANK',
+      )['amount'],
       'expiresAt': '2030-01-01T00:00:00Z',
       'qrUrl': 'https://img.vietqr.io/image/test.png',
     },
@@ -755,10 +760,10 @@ void _bankTests() {
       final sales = api.controller(manager: true);
       await sales.load();
       await _addScannedUnits(sales);
-      await sales.submit(SalePayment.bank, discount: '0,50', reason: 'Promo');
+      await sales.submit(SalePayment.vietQr, discount: '0,50', reason: 'Promo');
       expect(sales.checkoutError.value, SalesStrings.qrInvalid);
       expect(api.attempts, isEmpty);
-      await sales.submit(SalePayment.bank);
+      await sales.submit(SalePayment.vietQr);
       expect(api.attempts.single.uri.path, StringValue.apiVietQrPath);
       expect(api.attempts.single.data['payments'], [
         {'method': 'BANK', 'amount': 20000},

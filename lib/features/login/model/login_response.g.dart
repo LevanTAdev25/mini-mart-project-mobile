@@ -59,17 +59,23 @@ class UserAdapter extends TypeAdapter<User> {
     return User(
       id: fields[0] as int?,
       role: fields[1] as String?,
+      username: fields[2] as String?,
+      fullName: fields[3] as String?,
     );
   }
 
   @override
   void write(BinaryWriter writer, User obj) {
     writer
-      ..writeByte(2)
+      ..writeByte(4)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
-      ..write(obj.role);
+      ..write(obj.role)
+      ..writeByte(2)
+      ..write(obj.username)
+      ..writeByte(3)
+      ..write(obj.fullName);
   }
 
   @override

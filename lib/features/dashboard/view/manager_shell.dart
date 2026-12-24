@@ -211,7 +211,8 @@ class _ManagerShellState extends State<ManagerShell> {
 
   void _selectTab(DashboardDestination tab) {
     if (!Get.find<SessionGuard>().allowAction()) return;
-    if (tab == DashboardDestination.inventory && !_visited.contains(tab)) {
+    if (tab == DashboardDestination.inventory) {
+      if (_selected == tab && !_showingProducts.value) return;
       _openInventory(StockTab.batches);
       return;
     }

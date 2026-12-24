@@ -10,7 +10,8 @@ import 'package:mini_mart_flutter/features/employee_account/model/create_employe
 import 'package:mini_mart_flutter/features/employee_account/repository/employee_account_repository.dart';
 
 class EmployeeAccountController extends BaseGetxController {
-  EmployeeAccountController(this._repository);
+  EmployeeAccountController(this._repository, {required this.admin});
+  final bool admin;
 
   static const _nameLimit = 100;
   static const _usernameLimit = 50;
@@ -115,15 +116,18 @@ class EmployeeAccountController extends BaseGetxController {
     String role,
     bool enabled,
   ) async {
+    if (!admin) throw const FormatException();
     await _repository.update(user, name, role, enabled);
     await loadStaff();
   }
 
-  Future<void> reset(Employee user, String value) =>
-      _repository.reset(user, value);
+  Future<void> reset(Employee user, String value) async {
+    if (!admin) throw const FormatException();
+    await _repository.reset(user, value);
+  }
 
   Future<bool> createAccount() async {
-    if (isClosed || isLoadingOverlay.value) return false;
+    if (!admin || isClosed || isLoadingOverlay.value) return false;
     errorMessage.value = null;
     if (formKey.currentState?.validate() != true) return false;
 

@@ -30,7 +30,8 @@ class EmployeeAccountRepository {
     bool active,
   ) async {
     if (user.role == 'ADMIN' ||
-        !EmployeeRole.values.any((r) => r.apiValue == role)) {
+        (user.role != role &&
+            !EmployeeRole.values.any((r) => r.apiValue == role))) {
       throw const FormatException();
     }
     final changes = {

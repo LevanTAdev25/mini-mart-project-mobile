@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mini_mart_flutter/base/button/base_button.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:mini_mart_flutter/base/navigation/base_bottom_navigation.dart';
 import 'package:mini_mart_flutter/base/responsive/base_adaptive_grid.dart';
@@ -12,16 +13,11 @@ import 'package:mini_mart_flutter/src/string_icon.dart';
 typedef ManagerOpItem = ({String label, String icon, VoidCallback onTap});
 
 class ManagerSvgIcon extends StatelessWidget {
-  const ManagerSvgIcon(
-    this.asset, {
-    super.key,
-    required this.size,
-    required this.color,
-  });
+  const ManagerSvgIcon(this.asset, {super.key, required this.size, this.color});
 
   final String asset;
   final double size;
-  final Color color;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
@@ -29,7 +25,10 @@ class ManagerSvgIcon extends StatelessWidget {
       asset,
       width: size,
       height: size,
-      colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
+      colorFilter: ColorFilter.mode(
+        color ?? IconTheme.of(context).color!,
+        BlendMode.srcIn,
+      ),
       excludeFromSemantics: true,
     );
   }
@@ -181,7 +180,9 @@ class ManagerBottomNav extends StatelessWidget {
           active: selected == DashboardDestination.inventory,
           onTap: () => onSelect(DashboardDestination.inventory),
         ),
-        _ScanFab(onTap: onScan),
+        Expanded(
+          child: Center(child: _ScanFab(onTap: onScan)),
+        ),
         _NavTab(
           label: ManagerHomeStrings.navShiftsAndOrders,
           icon: StringIcon.icClipboardCheck,
@@ -214,11 +215,13 @@ class _NavTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = active ? BaseColor.tetBurgundy : BaseColor.tetNavMuted;
+    final color = BaseButtonAppearance.nav.foreground(active);
     return Expanded(
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
+      child: BaseButton.decorated(
+        onPressed: onTap,
+        selected: active,
+        height: BaseBottomNavigation.itemMinimumHeight,
+        appearance: BaseButtonAppearance.nav,
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -237,7 +240,7 @@ class _NavTab extends StatelessWidget {
                 width: 14,
                 height: 3,
                 decoration: BoxDecoration(
-                  color: BaseColor.tetBurgundy,
+                  color: BaseButtonAppearance.nav.navIndicator(active),
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -258,42 +261,14 @@ class _ScanFab extends StatelessWidget {
   Widget build(BuildContext context) {
     return Tooltip(
       message: ManagerHomeStrings.navScanTooltip,
-      child: Material(
-        color: BaseColor.transparent,
-        child: InkWell(
-          onTap: onTap,
-          customBorder: const CircleBorder(),
-          child: Container(
-            width: 50,
-            height: 50,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(color: BaseColor.tetGoldFabBorder, width: 2),
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  BaseColor.tetButtonStart,
-                  BaseColor.tetButtonMid,
-                  BaseColor.tetButtonEnd,
-                ],
-              ),
-              boxShadow: const [
-                BoxShadow(
-                  color: BaseColor.tetFabShadow,
-                  blurRadius: 14,
-                  spreadRadius: -2,
-                  offset: Offset(0, 6),
-                ),
-              ],
-            ),
-            alignment: Alignment.center,
-            child: const ManagerSvgIcon(
-              StringIcon.icScan,
-              size: 24,
-              color: BaseColor.white,
-            ),
-          ),
+      child: BaseButton.decorated(
+        onPressed: onTap,
+        height: 50,
+        width: 50,
+        appearance: BaseButtonAppearance.scan,
+        child: const Center(
+          heightFactor: 1,
+          child: ManagerSvgIcon(StringIcon.icScan, size: 24),
         ),
       ),
     );

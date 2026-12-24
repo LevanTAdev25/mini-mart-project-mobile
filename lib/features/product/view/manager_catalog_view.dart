@@ -2,12 +2,13 @@ import 'package:mini_mart_flutter/base/widget/base_details.dart';
 import 'package:mini_mart_flutter/const/string_value.dart';
 import 'package:mini_mart_flutter/features/dashboard/view/dashboard.dart';
 import 'package:flutter/material.dart';
+import 'package:mini_mart_flutter/base/button/base_button.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:mini_mart_flutter/base/widget/base_skeleton.dart';
 import 'package:mini_mart_flutter/base/widget/base_widget.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
-import 'package:mini_mart_flutter/const/base_font.dart';
+import 'package:mini_mart_flutter/const/base_text_styles.dart';
 import 'package:mini_mart_flutter/const/base_size.dart';
 import 'package:mini_mart_flutter/const/inventory_strings.dart';
 import 'package:mini_mart_flutter/const/product_strings.dart';
@@ -17,6 +18,7 @@ import 'package:mini_mart_flutter/features/inventory/model/stock.dart';
 import 'package:mini_mart_flutter/features/product/controller/product_controller.dart';
 import 'package:mini_mart_flutter/features/product/model/product.dart';
 import 'package:mini_mart_flutter/features/product/model/product_input.dart';
+import 'package:mini_mart_flutter/features/product/view/manager_product_ui.dart';
 import 'package:mini_mart_flutter/src/string_icon.dart';
 
 String _catalogPrice(Product product) {
@@ -93,7 +95,14 @@ class SharedCatalogView extends StatelessWidget {
                 ),
                 child: Column(
                   children: [
-                    _buildHeader(context),
+                    ManagerCatalogHeader(
+                      title: ProductStrings.products,
+                      onBack: () => onNavigate(DashboardDestination.overview),
+                      actionLabel: controller.canManage
+                          ? ProductStrings.createNew
+                          : null,
+                      onAction: onCreate,
+                    ),
                     Expanded(child: Obx(_buildCatalog)),
                   ],
                 ),
@@ -117,44 +126,6 @@ class SharedCatalogView extends StatelessWidget {
     );
   }
 
-  Widget _buildHeader(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 40),
-        child: Row(
-          children: [
-            _CatalogButton(
-              label: MaterialLocalizations.of(context).backButtonTooltip,
-              icon: StringIcon.icArrowLeft,
-              iconOnly: true,
-              onPressed: () => onNavigate(DashboardDestination.overview),
-            ),
-            const SizedBox(width: 10),
-            const Expanded(
-              flex: 3,
-              child: Text(ProductStrings.products, style: _CatalogType.title),
-            ),
-            const SizedBox(width: 8),
-            if (controller.canManage)
-              Flexible(
-                flex: 2,
-                child: Align(
-                  alignment: Alignment.centerRight,
-                  child: _CatalogButton(
-                    label: ProductStrings.createNew,
-                    icon: StringIcon.icPlus,
-                    primary: true,
-                    onPressed: onCreate,
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
   Widget _buildCatalog() {
     final inactive = controller.canManage && controller.inactive.value;
     final loading = controller.isShowLoading.value;
@@ -167,13 +138,28 @@ class SharedCatalogView extends StatelessWidget {
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
+            padding: const EdgeInsets.fromLTRB(
+              16,
+              ManagerCatalogHeader.tabsTopInset,
+              16,
+              16,
+            ),
             sliver: SliverToBoxAdapter(child: _buildFilters(inactive, loading)),
           ),
           SliverPadding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             sliver: _buildResults(products, inactive, loading, failure),
           ),
+          if (!loading && failure == null && controller.more.value)
+            SliverToBoxAdapter(
+              child: BaseButton.action(
+                role: BaseButtonRole.text,
+                onPressed: controller.loadingMore.value
+                    ? null
+                    : controller.loadMore,
+                child: const Text(ProductStrings.loadMore),
+              ),
+            ),
           if (controller.canManage)
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
@@ -193,20 +179,20 @@ class SharedCatalogView extends StatelessWidget {
             spacing: 8,
             children: [
               Expanded(
-                child: _CatalogButton(
-                  label: StockStrings.batches,
+                child: ManagerProductTab(
+                  label: StockStrings.tabBatches,
                   onPressed: () => onOpenStock(StockTab.batches),
                 ),
               ),
               const Expanded(
-                child: _CatalogButton(
-                  label: ProductStrings.products,
+                child: ManagerProductTab(
+                  label: StockStrings.tabProducts,
                   selected: true,
                 ),
               ),
               Expanded(
-                child: _CatalogButton(
-                  label: ProductStrings.catalogMovements,
+                child: ManagerProductTab(
+                  label: StockStrings.tabMovements,
                   onPressed: () => onOpenStock(StockTab.movements),
                 ),
               ),
@@ -227,7 +213,7 @@ class SharedCatalogView extends StatelessWidget {
           (true, ProductStrings.catalogInactive),
         ])
           Expanded(
-            child: _CatalogButton(
+            child: ManagerProductTab(
               label: label,
               selected: value == inactive,
               onPressed: loading ? null : () => controller.selectStatus(value),
@@ -239,10 +225,11 @@ class SharedCatalogView extends StatelessWidget {
 
   Widget _buildSearch() => TextFormField(
     initialValue: controller.query.value,
-    onChanged: (value) => controller.query.value = value,
+    onChanged: controller.search,
     style: _CatalogType.body,
     decoration: _CatalogType.searchDecoration.copyWith(
-      suffixIcon: IconButton(
+      suffixIcon: BaseButton.action(
+        role: BaseButtonRole.managerScanIcon,
         tooltip: ProductStrings.scan,
         onPressed:
             controller.canManage ||
@@ -250,11 +237,7 @@ class SharedCatalogView extends StatelessWidget {
                     controller.loadError.value == null)
             ? onScanProduct
             : null,
-        icon: const ManagerSvgIcon(
-          StringIcon.icScan,
-          size: 20,
-          color: BaseColor.tetCrimsonText,
-        ),
+        icon: const ManagerSvgIcon(StringIcon.icScan, size: 20),
       ),
     ),
   );
@@ -303,7 +286,8 @@ class SharedCatalogView extends StatelessWidget {
   Widget _buildListState(bool inactive, bool loading, String? failure) {
     final message =
         failure ??
-        (controller.products.isNotEmpty
+        (controller.query.value.trim().isNotEmpty ||
+                controller.products.isNotEmpty
             ? ProductStrings.noResults
             : inactive
             ? ProductStrings.emptyInactive
@@ -323,7 +307,7 @@ class SharedCatalogView extends StatelessWidget {
                   textAlign: TextAlign.center,
                 ),
                 if (failure != null)
-                  _CatalogButton(
+                  ManagerCatalogButton(
                     label: ProductStrings.retry,
                     onPressed: controller.load,
                   ),
@@ -334,23 +318,23 @@ class SharedCatalogView extends StatelessWidget {
 
   Widget _buildListFooter(bool inactive) {
     if (!inactive) {
-      return _CatalogButton(
+      return ManagerCatalogButton(
         label: ProductStrings.viewLowStock,
         outlinedAction: true,
         onPressed: () => onOpenStock(StockTab.low),
       );
     }
-    return const DecoratedBox(
-      decoration: BoxDecoration(
+    return DecoratedBox(
+      decoration: const BoxDecoration(
         color: BaseColor.tetCreamSurface,
         borderRadius: BorderRadius.all(Radius.circular(12)),
       ),
       child: Padding(
-        padding: EdgeInsets.all(12),
+        padding: const EdgeInsets.all(12),
         child: Row(
           spacing: 10,
           children: [
-            ManagerSvgIcon(
+            const ManagerSvgIcon(
               StringIcon.icShieldCheck,
               size: 24,
               color: BaseColor.tetCrimsonText,
@@ -491,7 +475,7 @@ class _InactiveProductCard extends StatelessWidget {
           Text(product.name, style: _CatalogType.heading),
           ..._inactiveDetails(product),
           if (quantity != null) _buildStock(quantity),
-          _CatalogButton(
+          ManagerCatalogButton(
             label: ProductStrings.restore,
             outlinedAction: true,
             onPressed: onRestore,
@@ -595,120 +579,6 @@ class _CatalogSkeleton extends StatelessWidget {
   }
 }
 
-class _CatalogButton extends StatelessWidget {
-  const _CatalogButton({
-    required this.label,
-    this.icon,
-    this.iconOnly = false,
-    this.primary = false,
-    this.outlinedAction = false,
-    this.selected,
-    this.onPressed,
-  });
-
-  final String label;
-  final String? icon;
-  final bool iconOnly;
-  final bool primary;
-  final bool outlinedAction;
-  final bool? selected;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final filled = primary || selected == true;
-    final color = filled
-        ? BaseColor.tetWarmWhite
-        : outlinedAction
-        ? BaseColor.tetCrimsonText
-        : _CatalogType.tabInk;
-    final radius = BorderRadius.circular(outlinedAction ? 13 : 10);
-    return Semantics(
-      selected: selected,
-      button: true,
-      label: iconOnly ? label : null,
-      child: Material(
-        type: MaterialType.transparency,
-        child: Ink(
-          decoration: _decoration(filled, radius),
-          child: InkWell(
-            borderRadius: radius,
-            onTap: onPressed,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: outlinedAction ? 44 : 36),
-              child: Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: iconOnly ? 9 : 12,
-                  vertical: 7,
-                ),
-                child: _buildLabel(color, filled),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  BoxDecoration _decoration(bool filled, BorderRadius radius) {
-    return BoxDecoration(
-      borderRadius: radius,
-      border: Border.all(
-        color: filled ? BaseColor.tetGoldButtonBorder : BaseColor.tetGoldBorder,
-      ),
-      color: filled ? null : BaseColor.tetWarmWhite,
-      gradient: filled
-          ? _CatalogType.primaryGradient
-          : outlinedAction || iconOnly
-          ? _CatalogType.creamGradient
-          : null,
-      boxShadow: [
-        if (filled)
-          const BoxShadow(
-            color: BaseColor.tetNavShadow,
-            blurRadius: 4,
-            offset: Offset(0, 3),
-          ),
-        if (outlinedAction || iconOnly)
-          BoxShadow(
-            color: BaseColor.tetNavShadow.withValues(alpha: 0.07),
-            blurRadius: 3,
-            offset: const Offset(0, 2),
-          ),
-      ],
-    );
-  }
-
-  Widget _buildLabel(Color color, bool filled) {
-    final asset = icon;
-    if (iconOnly && asset != null) {
-      return Center(
-        widthFactor: 1,
-        heightFactor: 1,
-        child: ManagerSvgIcon(asset, size: 22, color: BaseColor.tetInk),
-      );
-    }
-    final style = _CatalogType.action.copyWith(
-      color: color,
-      fontWeight: filled || outlinedAction ? FontWeight.w600 : FontWeight.w500,
-    );
-    if (asset == null) {
-      return Center(
-        heightFactor: 1,
-        child: Text(label, style: style, textAlign: TextAlign.center),
-      );
-    }
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      spacing: 6,
-      children: [
-        ManagerSvgIcon(asset, size: 18, color: color),
-        Flexible(child: Text(label, style: style)),
-      ],
-    );
-  }
-}
-
 const _catalogPanel = BoxDecoration(
   color: BaseColor.white,
   borderRadius: BorderRadius.all(Radius.circular(18)),
@@ -716,8 +586,6 @@ const _catalogPanel = BoxDecoration(
 );
 
 abstract final class _CatalogType {
-  static const _font = BaseFont.family;
-  static const tabInk = Color(0xFF5A4538);
   static const _searchBorder = OutlineInputBorder(
     borderRadius: BorderRadius.all(Radius.circular(12)),
     borderSide: BorderSide(color: BaseColor.tetGoldBorder),
@@ -741,56 +609,16 @@ abstract final class _CatalogType {
         color: BaseColor.tetMuted,
       ),
     ),
-    suffixIconConstraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+    suffixIconConstraints: const BoxConstraints(
+      minWidth: BaseButtonSize.icon,
+      minHeight: BaseButtonSize.icon,
+    ),
     prefixIconConstraints: const BoxConstraints(minWidth: 42, minHeight: 44),
   );
-  static const title = TextStyle(
-    fontFamily: _font,
-    fontSize: 18,
-    fontWeight: FontWeight.w600,
-    color: BaseColor.tetInk,
-  );
-  static const heading = TextStyle(
-    fontFamily: _font,
-    fontSize: 16,
-    fontWeight: FontWeight.w600,
-    color: BaseColor.tetInk,
-  );
-  static const body = TextStyle(
-    fontFamily: _font,
-    fontSize: 14,
-    fontWeight: FontWeight.w500,
-    color: BaseColor.tetInk,
-  );
-  static const secondary = TextStyle(
-    fontFamily: _font,
-    fontSize: 12,
-    height: 17 / 12,
-    color: BaseColor.tetMuted,
-  );
-  static const action = TextStyle(
-    fontFamily: _font,
-    fontSize: 13,
-    height: 18 / 13,
-  );
-  static const notice = TextStyle(
-    fontFamily: _font,
-    fontSize: 13,
-    height: 18 / 13,
+  static const heading = BaseTextStyles.sectionTitle;
+  static const body = BaseTextStyles.body;
+  static const secondary = BaseTextStyles.caption;
+  static final notice = BaseTextStyles.caption.copyWith(
     color: BaseColor.tetCrimsonText,
-  );
-  static const primaryGradient = LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [
-      BaseColor.tetButtonStart,
-      BaseColor.tetButtonMid,
-      BaseColor.tetButtonEnd,
-    ],
-  );
-  static const creamGradient = LinearGradient(
-    begin: Alignment.topCenter,
-    end: Alignment.bottomCenter,
-    colors: [BaseColor.white, BaseColor.tetCanvas],
   );
 }

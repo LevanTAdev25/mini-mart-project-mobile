@@ -10,8 +10,11 @@ class SalesReportRepository {
   static const _top = '/api/reports/top-products';
   static const _valuation = '/api/reports/inventory-valuation';
 
-  Future<int> valuation() async {
-    final response = await _dio.get<Map<String, dynamic>>(_valuation);
+  Future<int> valuation({bool includeInactive = false}) async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      _valuation,
+      queryParameters: {'includeInactive': includeInactive},
+    );
     return ShiftCash.fromJson(response.data?['grandTotalValue']);
   }
 

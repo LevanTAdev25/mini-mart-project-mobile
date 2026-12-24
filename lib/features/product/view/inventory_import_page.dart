@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mini_mart_flutter/base/button/base_button.dart';
 import 'package:get/get.dart';
 import 'package:mini_mart_flutter/base/form/base_money_input_formatter.dart';
 import 'package:mini_mart_flutter/base/widget/base_widget.dart';
@@ -71,7 +72,8 @@ class _InventoryImportPageState extends BaseProductForm<InventoryImportPage> {
     child: Column(
       children: [
         Text(failure),
-        TextButton(
+        BaseButton.action(
+          role: BaseButtonRole.text,
           onPressed: products.load,
           child: const Text(ProductStrings.retry),
         ),
@@ -179,17 +181,21 @@ class _InventoryImportPageState extends BaseProductForm<InventoryImportPage> {
             ),
           ),
         ),
-        IconButton(
+        BaseButton.action(
+          role: BaseButtonRole.icon,
           tooltip: date == null ? label : ProductStrings.clearDate,
           onPressed: date == null
               ? () => _pick(date, update)
               : () => setState(() => update(null)),
           icon: Icon(
             date == null ? Icons.calendar_today_outlined : Icons.close,
-            size: 16,
+            size: 20,
           ),
           padding: EdgeInsets.zero,
-          constraints: const BoxConstraints.tightFor(width: 36, height: 34),
+          constraints: const BoxConstraints.tightFor(
+            width: BaseButtonSize.icon,
+            height: BaseButtonSize.icon,
+          ),
         ),
       ],
     ),
@@ -209,6 +215,10 @@ class _InventoryImportPageState extends BaseProductForm<InventoryImportPage> {
   Future<void> _import() async {
     final production = _production;
     final expiry = _expiry;
+    if (!ProductInput.validExpiry(expiry, DateTime.now())) {
+      setState(() => error = ProductStrings.expiryPast);
+      return;
+    }
     if (production != null && expiry != null && production.isAfter(expiry)) {
       setState(() => error = ProductStrings.dateOrder);
       return;

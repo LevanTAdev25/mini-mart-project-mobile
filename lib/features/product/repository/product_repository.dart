@@ -7,35 +7,46 @@ class ProductRepository {
 
   final Dio _dio;
 
-  Future<List<Product>> activeProducts() => _products(false);
+  Future<List<Product>> activeProducts() => _all(false);
 
-  Future<List<Product>> inactiveProducts() => _products(true);
+  Future<List<Product>> inactiveProducts() => _all(true);
 
-  Future<List<Product>> _products(bool inactive) async {
-    final products = <Product>[];
+  Future<List<Product>> _all(bool inactive) async {
+    final products = <int, Product>{};
     for (var page = 1; ; page++) {
-      final uri = _uri(StringValue.apiProductsPath).replace(
-        queryParameters: {
-          if (inactive) 'is_active': 'false',
-          'page': page.toString(),
-          'pageSize': '100',
-        },
-      );
-      final response = await _dio.getUri<Object?>(uri);
-      if (response.data case final List<Object?> rows when page == 1) {
-        return rows.map(Product.fromJson).toList(growable: false);
+      final result = await list(inactive: inactive, page: page);
+      final previous = products.length;
+      for (final item in result.rows) {
+        products[item.id] = item;
       }
-      if (response.data case {
-        'rows': final List<Object?> rows,
-        'page': final int current,
-        'hasMore': final bool more,
-      } when current == page && (!more || rows.isNotEmpty)) {
-        products.addAll(rows.map(Product.fromJson));
-        if (!more) return products;
-        continue;
-      }
-      throw const FormatException();
+      if (!result.more) return products.values.toList();
+      if (products.length == previous) throw const FormatException();
     }
+  }
+
+  Future<({List<Product> rows, bool more})> list({
+    required bool inactive,
+    required int page,
+    String search = '',
+  }) async {
+    final response = await _dio.get<Object?>(
+      StringValue.apiProductsPath,
+      queryParameters: {
+        'is_active': !inactive,
+        'page': page,
+        'pageSize': 20,
+        if (search.trim().isNotEmpty) 'search': search.trim(),
+      },
+    );
+    if (response.data case {
+      'rows': final List<Object?> rows,
+      'page': final int current,
+      'pageSize': final int size,
+      'hasMore': final bool more,
+    } when current == page && size > 0 && (!more || rows.isNotEmpty)) {
+      return (rows: rows.map(Product.fromJson).toList(), more: more);
+    }
+    throw const FormatException();
   }
 
   Future<Product> findBarcode(String barcode) async {

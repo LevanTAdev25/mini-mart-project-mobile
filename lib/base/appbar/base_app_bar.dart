@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:mini_mart_flutter/base/button/base_button.dart';
 import 'package:mini_mart_flutter/base/appbar/base_account_menu.dart';
 import 'package:mini_mart_flutter/base/responsive/base_fit_text.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
-import 'package:mini_mart_flutter/const/base_font.dart';
+import 'package:mini_mart_flutter/const/base_text_styles.dart';
 import 'package:mini_mart_flutter/const/base_size.dart';
 import 'package:mini_mart_flutter/src/string_icon.dart';
 
@@ -26,12 +27,7 @@ class BaseAppBar extends AppBar {
          elevation: 0,
          scrolledUnderElevation: 0,
          surfaceTintColor: BaseColor.transparent,
-         titleTextStyle: const TextStyle(
-           fontFamily: BaseFont.family,
-           color: BaseColor.ink,
-           fontSize: 18,
-           fontWeight: FontWeight.w700,
-         ),
+         titleTextStyle: BaseTextStyles.screenTitle,
          title: _buildTitle(title, showLogo: showLogo),
          actions: showAccountMenu
              ? [...?actions, const BaseAccountMenu()]
@@ -54,15 +50,10 @@ class BaseAppBar extends AppBar {
                return const SizedBox.shrink();
              }
              return Center(
-               child: IconButton.filledTonal(
+               child: BaseButton.action(
+                 role: BaseButtonRole.back,
                  tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-                 style: IconButton.styleFrom(
-                   backgroundColor: BaseColor.paleLavender,
-                   foregroundColor: BaseColor.ink,
-                   shape: RoundedRectangleBorder(
-                     borderRadius: BorderRadius.circular(BaseSize.radius13),
-                   ),
-                 ),
+
                  onPressed: backEnabled
                      ? onBack ?? () => Navigator.maybePop(context)
                      : null,

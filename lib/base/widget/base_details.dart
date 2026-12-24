@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:mini_mart_flutter/base/button/base_button.dart';
+import 'package:mini_mart_flutter/const/base_text_styles.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
 import 'package:mini_mart_flutter/const/base_size.dart';
 import 'package:mini_mart_flutter/const/base_spacing.dart';
@@ -32,10 +34,7 @@ class BaseBadge extends StatelessWidget {
           Flexible(
             child: Text(
               label,
-              style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-                color: BaseColor.ink,
-              ),
+              style: BaseTextStyles.button.copyWith(color: BaseColor.tetInk),
             ),
           ),
         ],
@@ -63,12 +62,7 @@ class BaseIdentity extends StatelessWidget {
     backgroundColor: tint,
     foregroundColor: BaseColor.deepPurple,
     child: icon == null
-        ? FittedBox(
-            child: Text(
-              _initials,
-              style: const TextStyle(fontWeight: FontWeight.w800),
-            ),
-          )
+        ? FittedBox(child: Text(_initials, style: BaseTextStyles.itemTitle))
         : Icon(icon),
   );
 
@@ -87,7 +81,6 @@ class BaseIdentity extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = Theme.of(context).textTheme;
     return Row(
       spacing: BaseSpacing.space12,
       children: [
@@ -96,18 +89,9 @@ class BaseIdentity extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                title,
-                style: style.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w800,
-                  color: BaseColor.ink,
-                ),
-              ),
+              Text(title, style: BaseTextStyles.itemTitle),
               if (subtitle.isNotEmpty)
-                Text(
-                  subtitle,
-                  style: style.bodySmall?.copyWith(color: BaseColor.muted),
-                ),
+                Text(subtitle, style: BaseTextStyles.caption),
             ],
           ),
         ),
@@ -149,10 +133,11 @@ class BaseNotice extends StatelessWidget {
           ).textTheme.bodyMedium?.copyWith(color: BaseColor.muted),
         ),
         if (retry != null)
-          OutlinedButton.icon(
+          BaseButton.action(
+            role: BaseButtonRole.outlined,
             onPressed: retry,
             icon: const Icon(Icons.refresh),
-            label: const Text(StringValue.dashboardRetry),
+            child: const Text(StringValue.dashboardRetry),
           ),
       ],
     ),
@@ -188,23 +173,15 @@ class BaseSegments<T extends Object> extends StatelessWidget {
     final chosen = selected == item.key;
     return Semantics(
       selected: chosen,
-      child: TextButton(
-        style: TextButton.styleFrom(
-          foregroundColor: chosen ? BaseColor.white : BaseColor.deepPurple,
-          backgroundColor: chosen ? BaseColor.primary : BaseColor.transparent,
-          padding: const EdgeInsets.symmetric(
-            horizontal: BaseSpacing.space4,
-            vertical: BaseSpacing.space10,
-          ),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(BaseSize.radius13),
-          ),
-        ),
+      child: BaseButton.action(
+        role: BaseButtonRole.segment,
+        selected: chosen,
+
         onPressed: onChanged == null ? null : () => onChanged!(item.key),
         child: Text(
           item.value,
           textAlign: TextAlign.center,
-          style: const TextStyle(fontWeight: FontWeight.w700),
+          style: chosen ? BaseTextStyles.button : BaseTextStyles.tab,
         ),
       ),
     );
@@ -232,21 +209,12 @@ class BaseAmount extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: BaseSpacing.space4,
       children: [
-        Text(
-          label,
-          style: Theme.of(context).textTheme.labelLarge?.copyWith(
-            color: BaseColor.muted,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
+        Text(label, style: BaseTextStyles.caption),
         FittedBox(
           fit: BoxFit.scaleDown,
           child: Text(
             amount,
-            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.w900,
-              color: BaseColor.deepPurple,
-            ),
+            style: BaseTextStyles.metric.copyWith(color: BaseColor.deepPurple),
           ),
         ),
       ],
@@ -266,15 +234,14 @@ class BaseDetailRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = Theme.of(context).textTheme.bodyMedium;
-    final caption = Text(label, style: style?.copyWith(color: BaseColor.muted));
+    final caption = Text(
+      label,
+      style: BaseTextStyles.body.copyWith(color: BaseColor.tetMuted),
+    );
     final data = Text(
       value,
       textAlign: TextAlign.end,
-      style: style?.copyWith(
-        color: valueColor ?? BaseColor.ink,
-        fontWeight: FontWeight.w700,
-      ),
+      style: BaseTextStyles.itemTitle.copyWith(color: valueColor),
     );
     return MergeSemantics(
       child: LayoutBuilder(

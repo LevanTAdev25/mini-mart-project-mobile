@@ -1,9 +1,17 @@
+import 'package:get/get.dart';
 import 'package:mini_mart_flutter/const/string_value.dart';
+import 'package:mini_mart_flutter/core/service/auth_service.dart';
 import 'package:mini_mart_flutter/features/shift/controller/shift_controller.dart';
 import 'package:mini_mart_flutter/features/shift/model/shift_cash.dart';
 
 class ShiftSheetController extends ShiftController {
-  ShiftSheetController(super.repository) : super(canApprove: false);
+  ShiftSheetController(super.repository)
+    : super(
+        canApprove: false,
+        userId: Get.isRegistered<AuthService>()
+            ? Get.find<AuthService>().getToken()?.user?.id
+            : null,
+      );
 
   static const amounts = [50000000, 100000000, 200000000];
 

@@ -5,7 +5,7 @@ import 'package:mini_mart_flutter/features/sales/model/vietqr_payment.dart';
 import 'package:mini_mart_flutter/features/product/model/product.dart';
 import 'package:mini_mart_flutter/features/shift/model/shift_cash.dart';
 
-enum SalePayment { cash, bank, split }
+enum SalePayment { cash, bank, split, vietQr }
 
 class SaleLine {
   const SaleLine(this.product, this.unit, this.quantity);
@@ -32,13 +32,14 @@ class SaleAttempt {
     List<Map<String, Object>> payments, {
     int discount = 0,
     String reason = '',
+    bool useQr = false,
   }) => SaleAttempt(_newKey(), {
     'shiftId': shiftId,
     'items': lines.map((line) => line.toJson()).toList(growable: false),
     'payments': payments,
     if (discount > 0) 'discountReason': reason.trim(),
     if (discount > 0) 'discountAmount': ShiftCash.toJson(discount),
-  }, useQr: payments.any((item) => item['method'] == 'BANK'));
+  }, useQr: useQr);
 
   factory SaleAttempt.decode(String value) {
     final data = jsonDecode(value);
@@ -102,11 +103,12 @@ class SaleReceipt {
 
   factory SaleReceipt.fromJson(Object? value) {
     if (value case {
-      'orderId': final String id,
+      'orderId': final Object id,
       'orderCode': final String code,
-      'total': final num total,
+      'total': final Object total,
     }) {
-      return SaleReceipt(id, code, ShiftCash.fromJson(total));
+      if (id is! int && id is! String) throw const FormatException();
+      return SaleReceipt(id.toString(), code, ShiftCash.fromJson(total));
     }
     throw const FormatException();
   }

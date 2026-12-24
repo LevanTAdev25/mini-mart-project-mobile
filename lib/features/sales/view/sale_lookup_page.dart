@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/services.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:mini_mart_flutter/base/button/base_button.dart';
 import 'package:mini_mart_flutter/base/widget/base_widget.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
 import 'package:mini_mart_flutter/const/sales_strings.dart';
@@ -204,7 +205,8 @@ class _SaleLookupPageState extends State<SaleLookupPage> {
       children: [
         if (product != null) _result(product),
         if (product == null)
-          TextButton(
+          BaseButton.action(
+            role: BaseButtonRole.text,
             onPressed: () => _reset(false),
             child: Text(
               SalesStrings.barcodeHint,
@@ -213,7 +215,8 @@ class _SaleLookupPageState extends State<SaleLookupPage> {
             ),
           ),
         if (product != null)
-          TextButton(
+          BaseButton.action(
+            role: BaseButtonRole.text,
             onPressed: () => _reset(widget.scanOnOpen),
             child: Text(
               SalesStrings.anotherBarcode,
@@ -249,7 +252,8 @@ class _SaleLookupPageState extends State<SaleLookupPage> {
         decoration: InputDecoration(
           filled: false,
           labelText: SalesStrings.barcode,
-          suffixIcon: IconButton(
+          suffixIcon: BaseButton.action(
+            role: BaseButtonRole.icon,
             tooltip: SalesStrings.scan,
             onPressed: () => _reset(true),
             icon: const Icon(Icons.qr_code_scanner),
@@ -363,19 +367,12 @@ class _SaleLookupPageState extends State<SaleLookupPage> {
 
   Widget _manualSearch() {
     if (_camera) {
-      return SizedBox(
+      return BaseButton.decorated(
+        appearance: BaseButtonAppearance.bell,
         width: double.infinity,
-        child: OutlinedButton(
-          style: OutlinedButton.styleFrom(
-            minimumSize: const Size(0, 48),
-            side: const BorderSide(color: Colors.white),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
-            ),
-          ),
-          onPressed: () => Navigator.pop(context),
-          child: Text(SalesStrings.searchByName, style: _overlayText(14)),
-        ),
+        height: BaseButtonSize.primary,
+        onPressed: () => Navigator.pop(context),
+        child: Text(SalesStrings.searchByName, style: _overlayText(14)),
       );
     }
     return saleAction(

@@ -166,6 +166,11 @@ class DashboardController extends BaseGetxController {
   }
 
   Future<String> _fetchDisplayName() async {
+    final user = _authService.getToken()?.user;
+    final name = user?.fullName?.trim() ?? '';
+    if (name.isNotEmpty) return name;
+    final username = user?.username?.trim() ?? '';
+    if (username.isNotEmpty) return username;
     final profile = await _authService.profile();
     final fullName = (profile['fullName'] as String?)?.trim() ?? '';
     if (fullName.isNotEmpty) return fullName;

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mini_mart_flutter/const/base_text_styles.dart';
 import 'package:mini_mart_flutter/base/form/base_money_input_formatter.dart';
 import 'package:mini_mart_flutter/base/widget/base_snack_bar.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
@@ -87,11 +88,7 @@ class _CreateProductPageState extends BaseProductForm<CreateProductPage> {
         children: [
           const Text(
             ProductStrings.createTitle,
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
-              color: BaseColor.tetInk,
-            ),
+            style: BaseTextStyles.sectionTitle,
           ),
           ManagerProductField(
             label: ProductStrings.name,
@@ -124,11 +121,7 @@ class _CreateProductPageState extends BaseProductForm<CreateProductPage> {
             children: [
               const Text(
                 ProductStrings.firstSellingUnit,
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                  color: BaseColor.tetInk,
-                ),
+                style: BaseTextStyles.sectionTitle,
               ),
               _conversionLabel(baseText),
               _barcodeField(unit),

@@ -271,12 +271,14 @@ class SalesController extends BaseGetxController {
       checkoutError.value = error;
       return null;
     }
+    final useQr = method == SalePayment.vietQr && due > 0;
     final attempt = SaleAttempt.create(
       shift,
       cart.values,
       _payments(method, cash, due),
       discount: total - due,
       reason: reason,
+      useQr: useQr,
     );
     return _send(attempt, saved: false);
   }
@@ -294,9 +296,8 @@ class SalesController extends BaseGetxController {
         (cash == null || cash <= 0 || cash >= due)) {
       return SalesStrings.splitHint;
     }
-    if (method != SalePayment.cash) {
-      final bank = method == SalePayment.bank ? due : due - cash!;
-      if (ShiftCash.toJson(bank) is! int) return SalesStrings.qrInvalid;
+    if (method == SalePayment.vietQr && ShiftCash.toJson(due) is! int) {
+      return SalesStrings.qrInvalid;
     }
     return null;
   }
@@ -309,13 +310,13 @@ class SalesController extends BaseGetxController {
     if (total == 0) return [];
     final (cashTotal, bankTotal) = switch (payment) {
       SalePayment.cash => (total, 0),
-      SalePayment.bank => (0, total),
+      SalePayment.bank || SalePayment.vietQr => (0, total),
       SalePayment.split => (cash!, total - cash),
     };
     return [
-      if (payment != SalePayment.bank)
+      if (cashTotal > 0)
         {'method': 'CASH', 'amount': ShiftCash.toJson(cashTotal)},
-      if (payment != SalePayment.cash)
+      if (bankTotal > 0)
         {'method': 'BANK', 'amount': ShiftCash.toJson(bankTotal)},
     ];
   }

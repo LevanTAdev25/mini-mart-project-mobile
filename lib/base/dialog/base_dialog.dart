@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:mini_mart_flutter/base/button/base_primary_button.dart';
+import 'package:mini_mart_flutter/base/button/base_button.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
 import 'package:mini_mart_flutter/const/base_size.dart';
 import 'package:mini_mart_flutter/const/base_spacing.dart';
@@ -47,7 +47,13 @@ class BaseDialog extends StatelessWidget {
         textAlign: TextAlign.center,
         style: text.bodyMedium?.copyWith(color: BaseColor.muted),
       ),
-      actions: [BasePrimaryButton(label: actionLabel, onPressed: onAction)],
+      actions: [
+        BaseButton(
+          width: double.infinity,
+          label: actionLabel,
+          onPressed: onAction,
+        ),
+      ],
     );
   }
 }

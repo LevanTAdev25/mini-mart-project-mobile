@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mini_mart_flutter/base/button/base_button.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:get/get.dart';
@@ -311,10 +312,8 @@ class _ManagerHeroHeader extends StatelessWidget {
         Row(
           children: [
             Flexible(
-              child: Text(
+              child: BaseFitText(
                 name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
                 style: ManagerHomeTextStyles.managerName,
               ),
             ),
@@ -336,52 +335,43 @@ class _ManagerHeroHeader extends StatelessWidget {
     );
   }
 
-  Widget _buildBellButton() {
-    return Tooltip(
-      message: ManagerHomeStrings.notificationsTooltip,
-      child: InkWell(
-        onTap: onBellTap,
-        borderRadius: BorderRadius.circular(19),
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: BaseColor.tetHeroStart,
-                borderRadius: BorderRadius.circular(19),
-                border: Border.all(color: BaseColor.tetGlassBorder),
-              ),
-              alignment: Alignment.center,
-              child: const ManagerSvgIcon(
-                StringIcon.icBell,
-                size: 19,
-                color: BaseColor.white,
-              ),
-            ),
-            if (summary.urgentCount > 0)
-              Positioned(
-                right: 2,
-                top: 2,
-                child: Container(
-                  width: 10,
-                  height: 10,
-                  decoration: BoxDecoration(
-                    color: BaseColor.tetGoldFabBorder,
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: BaseColor.tetHeroStart,
-                      width: 1.5,
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
+  Widget _buildBellButton() => Tooltip(
+    message: ManagerHomeStrings.notificationsTooltip,
+    child: BaseButton.decorated(
+      onPressed: onBellTap,
+      appearance: BaseButtonAppearance.bell,
+      width: BaseButtonSize.secondary,
+      height: BaseButtonSize.secondary,
+      targetWidth: BaseButtonSize.icon,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Container(
+            width: BaseButtonSize.secondary,
+            height: BaseButtonSize.secondary,
+
+            alignment: Alignment.center,
+            child: const ManagerSvgIcon(StringIcon.icBell, size: 20),
+          ),
+          if (summary.urgentCount > 0) _notificationBadge(),
+        ],
       ),
-    );
-  }
+    ),
+  );
+
+  Widget _notificationBadge() => Positioned(
+    right: 2,
+    top: 2,
+    child: Container(
+      width: 10,
+      height: 10,
+      decoration: BoxDecoration(
+        color: BaseColor.tetGoldFabBorder,
+        shape: BoxShape.circle,
+        border: Border.all(color: BaseColor.tetHeroStart, width: 1.5),
+      ),
+    ),
+  );
 }
 
 class _TodayRevenueCard extends StatelessWidget {
@@ -831,34 +821,18 @@ class _ReconcileButton extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(10),
-      child: Container(
-        height: 34,
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: BaseColor.tetGoldButtonBorder, width: 0.75),
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              BaseColor.tetButtonStart,
-              BaseColor.tetButtonMid,
-              BaseColor.tetButtonEnd,
-            ],
-          ),
-        ),
-        alignment: Alignment.center,
-        child: const Text(
-          ManagerHomeStrings.reconcileAction,
-          style: ManagerHomeTextStyles.reconcileAction,
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => BaseButton.decorated(
+    onPressed: onTap,
+    height: BaseButtonSize.compact,
+    targetHeight: BaseButtonSize.secondary,
+    padding: const EdgeInsets.symmetric(horizontal: 14),
+    appearance: BaseButtonAppearance.reconcile,
+    child: const BaseFitText(
+      ManagerHomeStrings.reconcileAction,
+      alignment: Alignment.center,
+      style: ManagerHomeTextStyles.reconcileAction,
+    ),
+  );
 }
 
 class _NotificationsSheet extends StatelessWidget {
@@ -913,7 +887,8 @@ class _NotificationsSheet extends StatelessWidget {
                 onOpenInventory: onOpenInventory,
               ),
             const SizedBox(height: 14),
-            OutlinedButton(
+            BaseButton.action(
+              role: BaseButtonRole.outlined,
               onPressed: () => Navigator.of(context).pop(),
               child: const Text(ManagerHomeStrings.close),
             ),

@@ -2,9 +2,10 @@ import 'package:mini_mart_flutter/base/widget/base_details.dart';
 import 'package:mini_mart_flutter/features/invoice/invoice_pdf.dart';
 import 'package:mini_mart_flutter/features/product/view/product_widgets.dart';
 import 'package:flutter/material.dart';
+import 'package:mini_mart_flutter/const/base_text_styles.dart';
+import 'package:mini_mart_flutter/base/button/base_button.dart';
 import 'package:get/get.dart';
 import 'package:mini_mart_flutter/base/appbar/base_app_bar.dart';
-import 'package:mini_mart_flutter/base/button/base_primary_button.dart';
 import 'package:mini_mart_flutter/base/form/base_text_form_field.dart';
 import 'package:mini_mart_flutter/base/widget/base_widget.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
@@ -18,13 +19,9 @@ import '../model/sales_report.dart';
 part 'sales_report_filter_page.dart';
 part 'product_stats_page.dart';
 
-const _bold = TextStyle(fontWeight: FontWeight.w800, color: BaseColor.ink);
-const _muted = TextStyle(fontSize: 13, color: BaseColor.muted);
-const _badge = TextStyle(
-  fontSize: 10,
-  fontWeight: FontWeight.w800,
-  color: BaseColor.primary,
-);
+const _bold = BaseTextStyles.itemTitle;
+const _muted = BaseTextStyles.caption;
+final _badge = BaseTextStyles.button.copyWith(color: BaseColor.primary);
 const _gap = SizedBox(height: BaseSpacing.space12);
 
 abstract class _ReportPage extends BaseGetWidget<SalesReportController> {
@@ -67,14 +64,7 @@ abstract class _ReportPage extends BaseGetWidget<SalesReportController> {
     spacing: BaseSpacing.space4,
     children: [
       Text(badge, style: _badge),
-      Text(
-        title,
-        style: _bold.copyWith(
-          fontSize: BaseSize.loginTitleFont,
-          height: BaseSize.loginTitleLineHeight,
-          letterSpacing: BaseSize.loginTitleLetterSpacing,
-        ),
-      ),
+      Text(title, style: BaseTextStyles.screenTitle),
       Text(description, style: _muted),
     ],
   );
@@ -89,7 +79,8 @@ class SalesReportPage extends _ReportPage {
       StringValue.dashboardReportCard,
       Obx(() => _body(context)),
       Obx(
-        () => BasePrimaryButton(
+        () => BaseButton(
+          width: double.infinity,
           label: ReportStrings.change,
           onPressed: controller.isShowLoading.value
               ? null
@@ -145,7 +136,8 @@ class SalesReportPage extends _ReportPage {
       else if (controller.error.value case final String error)
         _card([
           Text(error),
-          TextButton(
+          BaseButton.action(
+            role: BaseButtonRole.text,
             onPressed: controller.load,
             child: const Text(StringValue.dashboardRetry),
           ),
@@ -157,7 +149,7 @@ class SalesReportPage extends _ReportPage {
         _gap,
         Text(
           ReportStrings.results(controller.filter.value.group.label),
-          style: _bold.copyWith(fontSize: 16),
+          style: BaseTextStyles.sectionTitle,
         ),
       ],
     ],
@@ -169,11 +161,9 @@ class SalesReportPage extends _ReportPage {
       spacing: BaseSpacing.space8,
       runSpacing: BaseSpacing.space4,
       children: [
-        FilledButton.tonalIcon(
-          style: FilledButton.styleFrom(
-            backgroundColor: BaseColor.lavender,
-            foregroundColor: BaseColor.deepPurple,
-          ),
+        BaseButton.action(
+          role: BaseButtonRole.report,
+
           onPressed: controller.isLoadingOverlay.value
               ? null
               : () {
@@ -184,17 +174,15 @@ class SalesReportPage extends _ReportPage {
                   );
                 },
           icon: const Icon(Icons.bar_chart),
-          label: const Text(ReportStrings.details),
+          child: const Text(ReportStrings.details),
         ),
         if (InvoicePdf.supported)
-          FilledButton.tonalIcon(
-            style: FilledButton.styleFrom(
-              backgroundColor: BaseColor.lime,
-              foregroundColor: BaseColor.deepPurple,
-            ),
+          BaseButton.action(
+            role: BaseButtonRole.exportReport,
+
             onPressed: controller.isLoadingOverlay.value ? null : _export,
             icon: const Icon(Icons.download),
-            label: const Text(ReportStrings.export),
+            child: const Text(ReportStrings.export),
           ),
         if (controller.isLoadingOverlay.value) const LinearProgressIndicator(),
       ],
@@ -258,7 +246,7 @@ class SalesReportPage extends _ReportPage {
           fit: BoxFit.scaleDown,
           child: Text(
             reportMoney(report.revenue),
-            style: _bold.copyWith(color: BaseColor.white, fontSize: 32),
+            style: BaseTextStyles.metric.copyWith(color: BaseColor.white),
           ),
         ),
         Text(
@@ -281,7 +269,7 @@ class SalesReportPage extends _ReportPage {
       ),
       child: Text(ReportStrings.completed(0).toUpperCase(), style: _badge),
     ),
-    Text(ReportStrings.empty, style: _bold.copyWith(fontSize: 18)),
+    Text(ReportStrings.empty, style: BaseTextStyles.sectionTitle),
     const Text(ReportStrings.suggestion, style: _muted),
   ]);
 
@@ -305,6 +293,14 @@ class SalesReportPage extends _ReportPage {
   Widget _row(ReportRow row) => _card([
     Text(ReportStrings.row(row.bucket, row.orders), style: _bold),
     _amount(ReportStrings.revenue, reportMoney(row.revenue)),
+    if (row.refundedCount case final count?)
+      _amount(ReportStrings.refundedCount, count.toString()),
+    if (row.refundedTotal case final refunded?)
+      _amount(ReportStrings.refundedTotal, reportMoney(refunded)),
+    if (row.inventoryLoss case final loss?)
+      _amount(ReportStrings.inventoryLoss, reportMoney(loss)),
+    if (row.netProfit case final profit?)
+      _amount(ReportStrings.netProfit, reportMoney(profit)),
     if (row.missing > 0) ...[
       _amount(
         '${ReportStrings.cost} / ${ReportStrings.profit}',
@@ -327,7 +323,7 @@ class SalesReportPage extends _ReportPage {
       Flexible(
         child: Text(
           value,
-          style: _bold.copyWith(fontSize: 13),
+          style: BaseTextStyles.itemTitle,
           textAlign: TextAlign.end,
         ),
       ),

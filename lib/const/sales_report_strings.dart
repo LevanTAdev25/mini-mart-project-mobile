@@ -1,4 +1,11 @@
 abstract final class ReportStrings {
+  static const refundedCount = 'Số đơn đã hoàn';
+  static const refundedTotal = 'Tiền hoàn trả';
+  static const inventoryLoss = 'Thất thoát kho';
+  static const netProfit = 'Lợi nhuận ròng ước tính';
+  static const grossRevenue = 'Trước giảm giá';
+  static const netRevenue = 'Sau giảm giá';
+  static const includeInactive = 'Tính cả sản phẩm ngừng bán';
   static const export = 'Xuất Excel',
       exported = 'Đã lưu báo cáo Excel.',
       top = 'Sản phẩm bán chạy',

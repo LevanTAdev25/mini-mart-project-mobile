@@ -16,6 +16,14 @@ class _ProductStatsPage extends _ReportPage {
       padding: BaseSpacing.employeeAccountBody,
       children: [
         if (value != null) _valueCard(value),
+        SwitchListTile(
+          title: const Text(ReportStrings.includeInactive),
+          value: controller.includeInactive.value,
+          onChanged: (include) {
+            controller.includeInactive.value = include;
+            controller.statistics(quantity: controller.byQuantity.value);
+          },
+        ),
         const SizedBox(height: BaseSpacing.space24),
         if (error != null)
           BaseNotice(
@@ -46,11 +54,7 @@ class _ProductStatsPage extends _ReportPage {
           fit: BoxFit.scaleDown,
           child: Text(
             reportMoney(value),
-            style: const TextStyle(
-              fontSize: 30,
-              fontWeight: FontWeight.w900,
-              color: BaseColor.white,
-            ),
+            style: BaseTextStyles.metric.copyWith(color: BaseColor.white),
           ),
         ),
         const Text(
@@ -84,7 +88,7 @@ class _ProductStatsPage extends _ReportPage {
     int metric(BestSeller p) => qty ? p.qty : p.revenue;
     final max = products.fold<int>(0, (n, p) => metric(p) > n ? metric(p) : n);
     return [
-      Text(ReportStrings.top, style: _bold.copyWith(fontSize: 19)),
+      Text(ReportStrings.top, style: BaseTextStyles.sectionTitle),
       Text(controller.filter.value.summary, style: _muted),
       _gap,
       BaseSegments<bool>(
@@ -104,6 +108,12 @@ class _ProductStatsPage extends _ReportPage {
           qty ? p.qty.toString() : reportMoney(p.revenue),
           max == 0 ? 0 : metric(p) / max,
         ),
+        if (p.grossRevenue case final gross?)
+          Text(
+            '${ReportStrings.grossRevenue} · ${reportMoney(gross)}\n'
+            '${ReportStrings.netRevenue} · ${reportMoney(p.revenue)}',
+            style: _muted,
+          ),
       ],
     ];
   }

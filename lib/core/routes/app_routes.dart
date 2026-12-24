@@ -1,6 +1,8 @@
 import 'package:mini_mart_flutter/features/inventory/inventory_binding.dart';
 import 'package:mini_mart_flutter/features/inventory/view/inventory_page.dart';
 import 'package:get/get.dart';
+import 'package:mini_mart_flutter/features/role/binding/role_binding.dart';
+import 'package:mini_mart_flutter/features/role/view/role_page.dart';
 import 'package:mini_mart_flutter/core/routes/app_pages.dart';
 import 'package:mini_mart_flutter/core/routes/session_middleware.dart';
 import 'package:mini_mart_flutter/features/dashboard/binding/dashboard_binding.dart';
@@ -43,6 +45,12 @@ class AppRoutes {
       page: () => const DashboardPage(),
       binding: DashboardBinding(),
       middlewares: [SessionMiddleware()],
+    ),
+    GetPage(
+      name: AppPages.roles,
+      page: () => const RolePage(),
+      binding: RoleBinding(),
+      middlewares: [SupervisorMiddleware()],
     ),
     GetPage(
       name: AppPages.employeeAccount,
@@ -102,7 +110,7 @@ class AppRoutes {
       name: AppPages.shiftHistory,
       page: () => const ShiftHistoryPage(),
       binding: ShiftHistoryBinding(),
-      middlewares: [ShiftMiddleware()],
+      middlewares: [ShiftMiddleware(history: true)],
     ),
     GetPage(
       name: AppPages.shiftApproval,

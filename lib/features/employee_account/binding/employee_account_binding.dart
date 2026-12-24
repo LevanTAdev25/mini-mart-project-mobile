@@ -12,7 +12,8 @@ class EmployeeAccountBinding extends Bindings {
   @override
   void dependencies() {
     Get.lazyPut(() => EmployeeAccountRepository(BaseApi().dio));
-    Get.lazyPut(() => EmployeeAccountController(Get.find()));
+    final admin = Get.find<AuthService>().getToken()?.user?.role == 'ADMIN';
+    Get.lazyPut(() => EmployeeAccountController(Get.find(), admin: admin));
   }
 }
 
@@ -23,7 +24,7 @@ class EmployeeAccountMiddleware extends SessionMiddleware {
     if (redirect != null) return redirect;
     final role = Get.find<AuthService>().getToken()?.user?.role;
     final access = DashboardAccess.fromRole(role);
-    if (access == DashboardAccess.admin) return null;
+    if (access.canSupervise) return null;
     return const RouteSettings(name: AppPages.dashboard);
   }
 }

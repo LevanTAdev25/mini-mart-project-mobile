@@ -26,8 +26,17 @@ class User {
   final int? id;
   @HiveField(1)
   final String? role;
-  User({this.id, this.role});
+  @HiveField(2)
+  final String? username;
+  @HiveField(3)
+  final String? fullName;
+  User({this.id, this.role, this.username, this.fullName});
   factory User.fromJson(Map<String, dynamic> json) {
-    return User(id: json['id'] ?? 0, role: json['role'] ?? "");
+    return User(
+      id: json['id'] ?? 0,
+      role: json['role'] ?? "",
+      username: json['username'] as String?,
+      fullName: json['fullName'] as String?,
+    );
   }
 }

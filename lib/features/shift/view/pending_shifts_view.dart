@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mini_mart_flutter/const/base_text_styles.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
 import 'package:mini_mart_flutter/const/base_size.dart';
 import 'package:mini_mart_flutter/const/base_spacing.dart';
@@ -208,10 +209,7 @@ Widget _summaryRow(BuildContext context, String label, String value) {
         child: Text(
           value,
           textAlign: TextAlign.end,
-          style: text?.copyWith(
-            color: BaseColor.ink,
-            fontWeight: FontWeight.w800,
-          ),
+          style: BaseTextStyles.itemTitle,
         ),
       ),
     ],
@@ -236,10 +234,7 @@ Widget _badge(
       ),
       child: Text(
         label,
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-          color: foreground,
-          fontWeight: FontWeight.w800,
-        ),
+        style: BaseTextStyles.button.copyWith(color: foreground),
       ),
     ),
   );
@@ -254,13 +249,7 @@ Widget _heading(BuildContext context, String title, String description) =>
     );
 
 Widget _sectionTitle(BuildContext context, String title, {Color? color}) =>
-    Text(
-      title,
-      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-        color: color ?? BaseColor.ink,
-        fontWeight: FontWeight.w800,
-      ),
-    );
+    Text(title, style: BaseTextStyles.sectionTitle.copyWith(color: color));
 
 String _cashier(PendingShift shift) {
   if (shift.cashierUsername case final username?) return username;

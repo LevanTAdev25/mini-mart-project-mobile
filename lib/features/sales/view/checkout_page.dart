@@ -157,6 +157,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
           children: [
             _choice(SalePayment.cash, SalesStrings.cash),
             _choice(SalePayment.bank, SalesStrings.bank),
+            _choice(SalePayment.vietQr, SalesStrings.vietQr),
             _choice(SalePayment.split, SalesStrings.split),
           ],
         ),

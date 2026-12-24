@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:get/get.dart';
 import 'package:mini_mart_flutter/base/api/base_error_response.dart';
 import 'package:mini_mart_flutter/base/controller/base_getx_controller.dart';
@@ -9,7 +10,18 @@ import 'package:mini_mart_flutter/features/product/model/product_input.dart';
 import 'package:mini_mart_flutter/features/product/repository/product_repository.dart';
 
 class ProductController extends BaseGetxController {
-  ProductController(this._repository, this.access, this._session);
+  ProductController(
+    this._repository,
+    this.access,
+    this._session, {
+    this.forImport = false,
+  });
+  final bool forImport;
+  final more = false.obs;
+  final loadingMore = false.obs;
+  int _page = 0;
+  int _request = 0;
+  Timer? _searchTimer;
 
   final ProductRepository _repository;
   final DashboardAccess access;
@@ -24,15 +36,31 @@ class ProductController extends BaseGetxController {
 
   List<Product> get visibleProducts {
     final term = query.value.trim().toLowerCase();
+    if (term.isEmpty || _searchTimer?.isActive != true) {
+      return products.toList();
+    }
     return products
-        .where((product) {
-          return product.name.toLowerCase().contains(term) ||
-              product.sku.toLowerCase().contains(term) ||
-              product.units.any(
-                (unit) => unit.barcode?.toLowerCase().contains(term) ?? false,
-              );
-        })
-        .toList(growable: false);
+        .where(
+          (p) =>
+              p.name.toLowerCase().contains(term) ||
+              p.sku.toLowerCase().contains(term) ||
+              p.units.any((unit) => unit.barcode?.contains(term) ?? false),
+        )
+        .toList();
+  }
+
+  void search(String text) {
+    query.value = text;
+    _request++;
+    more.value = false;
+    _searchTimer?.cancel();
+    _searchTimer = Timer(const Duration(milliseconds: 300), load);
+  }
+
+  @override
+  void onClose() {
+    _searchTimer?.cancel();
+    super.onClose();
   }
 
   @override
@@ -44,26 +72,52 @@ class ProductController extends BaseGetxController {
   Future<void> selectStatus(bool value) async {
     if (!canManage || isShowLoading.value || inactive.value == value) return;
     if (!hasSession || isLoadingOverlay.value) return;
+    _searchTimer?.cancel();
     inactive.value = value;
     products.clear();
     await load();
   }
 
-  Future<void> load() async {
-    if (isShowLoading.value || !hasSession) return;
-    isShowLoading.value = true;
+  Future<void> load() => _fetch(1);
+
+  Future<void> loadMore() async {
+    if (!more.value || loadingMore.value || isShowLoading.value) return;
+    await _fetch(_page + 1);
+  }
+
+  Future<void> _fetch(int page) async {
+    if (!hasSession || isClosed) return;
+    final request = ++_request;
+    bool current() => !isClosed && request == _request;
+    isShowLoading.value = page == 1;
+    loadingMore.value = page > 1;
     loadError.value = null;
     try {
-      final data = inactive.value
-          ? await _repository.inactiveProducts()
-          : await _repository.activeProducts();
-      if (!isClosed) products.assignAll(data);
+      if (forImport) {
+        final data = await _repository.activeProducts();
+        if (current()) products.assignAll(data);
+        return;
+      }
+      final data = await _repository.list(
+        inactive: inactive.value,
+        page: page,
+        search: query.value,
+      );
+      if (!current()) return;
+      if (page == 1) products.clear();
+      final ids = products.map((p) => p.id).toSet();
+      products.addAll(data.rows.where((p) => ids.add(p.id)));
+      more.value = data.more;
+      _page = page;
     } catch (error) {
-      if (!isClosed) {
+      if (current()) {
         loadError.value = messageFor(error, ProductStrings.loadError);
       }
     } finally {
-      if (!isClosed) isShowLoading.value = false;
+      if (current()) {
+        isShowLoading.value = false;
+        loadingMore.value = false;
+      }
     }
   }
 
@@ -77,7 +131,6 @@ class ProductController extends BaseGetxController {
       return existing;
     }
     final data = await _repository.activeProducts();
-    if (!isClosed) products.assignAll(data);
     return data.firstWhereOrNull((product) => product.id == match.id) ?? match;
   }
 
@@ -89,6 +142,9 @@ class ProductController extends BaseGetxController {
     Future<bool> Function(Product) confirm, {
     int threshold = 0,
   }) async {
+    if (!units.any((unit) => unit['conversion_rate'] == 1)) {
+      throw const FormatException(ProductStrings.baseRequired);
+    }
     try {
       final product = await _repository.create({
         'name': name,
@@ -159,9 +215,14 @@ class ProductController extends BaseGetxController {
     return _replace(updated);
   }
 
-  Product? inactiveBarcode(String code) => products.firstWhereOrNull(
-    (product) => product.units.any((unit) => unit.barcode == code),
-  );
+  Future<Product?> inactiveBarcode(String code) async {
+    final list = more.value || query.value.isNotEmpty
+        ? await _repository.inactiveProducts()
+        : products;
+    return list.firstWhereOrNull(
+      (product) => product.units.any((unit) => unit.barcode == code),
+    );
+  }
 
   Future<void> restore(Product product) async {
     if (isClosed || !canManage || !hasSession) {
@@ -233,7 +294,14 @@ class ProductController extends BaseGetxController {
   }
 
   static String messageFor(Object error, String fallback) {
+    if (error is FormatException &&
+        error.message == ProductStrings.baseRequired) {
+      return error.message;
+    }
     if (error is! BaseErrorResponse) return fallback;
+    if (error.statusCode == 409 && fallback == ProductStrings.importingError) {
+      return error.serverMessage ?? ProductStrings.duplicateBatch;
+    }
     return error.serverMessage ?? error.message ?? fallback;
   }
 }

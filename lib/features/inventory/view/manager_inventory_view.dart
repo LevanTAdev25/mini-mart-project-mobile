@@ -1,14 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:mini_mart_flutter/const/base_text_styles.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
-import 'package:mini_mart_flutter/base/responsive/base_fit_text.dart';
 import 'package:mini_mart_flutter/base/widget/base_skeleton.dart';
 import 'package:mini_mart_flutter/base/widget/base_widget.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
 import 'package:mini_mart_flutter/const/base_size.dart';
 import 'package:mini_mart_flutter/const/inventory_strings.dart';
 import 'package:mini_mart_flutter/const/product_strings.dart';
-import 'package:mini_mart_flutter/features/dashboard/view/manager_home_widgets.dart';
 import 'package:mini_mart_flutter/features/inventory/controller/inventory_controller.dart';
 import 'package:mini_mart_flutter/features/inventory/model/stock.dart';
 import 'package:mini_mart_flutter/features/inventory/view/manager_batch_pages.dart';
@@ -71,7 +70,7 @@ class SharedInventoryView extends StatelessWidget {
           constraints: const BoxConstraints(maxWidth: BaseSize.contentMaxWidth),
           child: Column(
             children: [
-              Obx(() => _buildHeader(context)),
+              Obx(_buildHeader),
               Expanded(child: Obx(() => _buildBody(context))),
             ],
           ),
@@ -80,42 +79,20 @@ class SharedInventoryView extends StatelessWidget {
     );
   }
 
-  Widget _buildHeader(BuildContext context) {
+  Widget _buildHeader() {
     final tab = controller.tab.value;
     final title = switch (tab) {
       StockTab.low => StockStrings.lowStockTitle,
       StockTab.movements => StockStrings.movementsTitle,
       StockTab.batches => StockStrings.warehouseTitle,
     };
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      child: Row(
-        children: [
-          _HeaderBackButton(onTap: onBack),
-          const SizedBox(width: 12),
-          Expanded(
-            child: BaseFitText(
-              title,
-              style: const TextStyle(
-                fontSize: 19,
-                fontWeight: FontWeight.w800,
-                color: BaseColor.tetInk,
-              ),
-            ),
-          ),
-          if (tab == StockTab.batches) ...[
-            const SizedBox(width: 8),
-            Flexible(
-              flex: 0,
-              child: ManagerPrimaryButton(
-                label: '+ ${StockStrings.importBatchShort}',
-                compact: true,
-                onPressed: onImport,
-              ),
-            ),
-          ],
-        ],
-      ),
+    return ManagerCatalogHeader(
+      title: title,
+      onBack: onBack,
+      actionLabel: tab == StockTab.batches
+          ? StockStrings.importBatchShort
+          : null,
+      onAction: onImport,
     );
   }
 
@@ -131,7 +108,12 @@ class SharedInventoryView extends StatelessWidget {
       onRefresh: controller.load,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: EdgeInsets.fromLTRB(16, 4, 16, 20 + bottomPad),
+        padding: EdgeInsets.fromLTRB(
+          16,
+          ManagerCatalogHeader.tabsTopInset,
+          16,
+          20 + bottomPad,
+        ),
         children: [
           if (tab != StockTab.low) ...[
             _buildTopTabs(tab),
@@ -177,25 +159,29 @@ class SharedInventoryView extends StatelessWidget {
       spacing: 8,
       children: [
         Expanded(
-          child: _FilterPill(
+          child: ManagerProductTab(
             label: StockStrings.tabBatches,
             selected: tab == StockTab.batches,
-            onTap: () => controller.load(section: StockTab.batches),
+            onPressed: tab == StockTab.batches
+                ? null
+                : () => controller.load(section: StockTab.batches),
           ),
         ),
         if (onOpenProducts != null)
           Expanded(
-            child: _FilterPill(
+            child: ManagerProductTab(
               label: StockStrings.tabProducts,
               selected: false,
-              onTap: onOpenProducts!,
+              onPressed: onOpenProducts!,
             ),
           ),
         Expanded(
-          child: _FilterPill(
+          child: ManagerProductTab(
             label: StockStrings.tabMovements,
             selected: tab == StockTab.movements,
-            onTap: () => controller.load(section: StockTab.movements),
+            onPressed: tab == StockTab.movements
+                ? null
+                : () => controller.load(section: StockTab.movements),
           ),
         ),
       ],
@@ -214,10 +200,10 @@ class SharedInventoryView extends StatelessWidget {
       children: [
         for (final item in items)
           Expanded(
-            child: _FilterPill(
+            child: ManagerProductTab(
               label: item.$2,
               selected: selected == item.$1,
-              onTap: () => controller.load(selection: item.$1),
+              onPressed: () => controller.load(selection: item.$1),
             ),
           ),
       ],
@@ -253,9 +239,7 @@ class SharedInventoryView extends StatelessWidget {
           ),
           Text(
             StockStrings.lowStockCount(count),
-            style: const TextStyle(
-              fontSize: 28,
-              fontWeight: FontWeight.w800,
+            style: BaseTextStyles.metric.copyWith(
               color: BaseColor.tetWarmWhite,
             ),
           ),
@@ -361,93 +345,6 @@ class SharedInventoryView extends StatelessWidget {
   }
 }
 
-class _HeaderBackButton extends StatelessWidget {
-  const _HeaderBackButton({required this.onTap});
-
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: MaterialLocalizations.of(context).backButtonTooltip,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: BaseColor.tetCreamSurface,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: BaseColor.tetGoldTileBorder),
-          ),
-          alignment: Alignment.center,
-          child: const ManagerSvgIcon(
-            StringIcon.icArrowLeft,
-            size: 18,
-            color: BaseColor.tetInk,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _FilterPill extends StatelessWidget {
-  const _FilterPill({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: BaseColor.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: Container(
-          height: 40,
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            color: selected ? null : BaseColor.tetCreamSurface,
-            gradient: selected
-                ? const LinearGradient(
-                    colors: [
-                      BaseColor.tetButtonStart,
-                      BaseColor.tetButtonMid,
-                      BaseColor.tetButtonEnd,
-                    ],
-                  )
-                : null,
-            border: Border.all(
-              color: selected
-                  ? BaseColor.tetGoldButtonBorder
-                  : BaseColor.tetGoldTileBorder,
-            ),
-          ),
-          child: BaseFitText(
-            label,
-            alignment: Alignment.center,
-            style: TextStyle(
-              fontSize: 13.5,
-              fontWeight: FontWeight.w700,
-              color: selected ? BaseColor.tetWarmWhite : BaseColor.tetInk,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _BatchCard extends StatelessWidget {
   const _BatchCard({required this.row, required this.onTap});
 
@@ -456,7 +353,6 @@ class _BatchCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (badgeBg, badgeColor) = _badgeColors(row.status);
     final expiryLine = _expirySubtitle();
     return InkWell(
       onTap: onTap,
@@ -466,74 +362,8 @@ class _BatchCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 6,
           children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Text(
-                    row.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 15.5,
-                      fontWeight: FontWeight.w800,
-                      color: BaseColor.tetInk,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Flexible(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: badgeBg,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      row.status,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: badgeColor,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    row.caption,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w600,
-                      color: BaseColor.tetMuted,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Flexible(
-                  flex: 0,
-                  child: Text(
-                    '${row.qty} ${row.unit}'.trim(),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 15.5,
-                      fontWeight: FontWeight.w800,
-                      color: BaseColor.tetCrimsonText,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+            _heading(),
+            _balance(),
             Text(
               expiryLine,
               style: const TextStyle(fontSize: 13, color: BaseColor.tetMuted),
@@ -543,6 +373,70 @@ class _BatchCard extends StatelessWidget {
       ),
     );
   }
+
+  Widget _heading() => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Expanded(
+        child: Text(
+          row.title,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: BaseTextStyles.itemTitle,
+        ),
+      ),
+      const SizedBox(width: 8),
+      _badge(),
+    ],
+  );
+  Widget _badge() {
+    final (badgeBg, badgeColor) = _badgeColors(row.status);
+    return Flexible(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: badgeBg,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Text(
+          row.status,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            color: badgeColor,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _balance() => Row(
+    children: [
+      Expanded(
+        child: Text(
+          row.caption,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            fontSize: 13.5,
+            fontWeight: FontWeight.w600,
+            color: BaseColor.tetMuted,
+          ),
+        ),
+      ),
+      const SizedBox(width: 8),
+      Flexible(
+        child: Text(
+          '${row.qty} ${row.unit}'.trim(),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: BaseTextStyles.itemTitle.copyWith(
+            color: BaseColor.tetCrimsonText,
+          ),
+        ),
+      ),
+    ],
+  );
 
   String _expirySubtitle() {
     if (row.expiry == null) return StockStrings.noExpiry;
@@ -579,14 +473,7 @@ class _LowStockCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 10,
         children: [
-          Text(
-            row.title,
-            style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
-              color: BaseColor.tetInk,
-            ),
-          ),
+          Text(row.title, style: BaseTextStyles.itemTitle),
           Text(
             ProductStrings.baseUnitSummary(row.caption, row.unit),
             style: const TextStyle(fontSize: 13, color: BaseColor.tetMuted),
@@ -641,11 +528,7 @@ class _LowStockCard extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.end,
-            style: TextStyle(
-              fontSize: 14.5,
-              fontWeight: FontWeight.w800,
-              color: valueColor,
-            ),
+            style: BaseTextStyles.itemTitle.copyWith(color: valueColor),
           ),
         ),
       ],
@@ -680,49 +563,11 @@ class _MovementCard extends StatelessWidget {
             child: Icon(icon, size: 20, color: fg),
           ),
           const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 3,
-              children: [
-                Text(
-                  '${row.status} · ${row.title}',
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w700,
-                    color: BaseColor.tetInk,
-                  ),
-                ),
-                Text(
-                  [if (row.time != null) row.time!, row.caption].join(' · '),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    color: BaseColor.tetMuted,
-                  ),
-                ),
-                if (row.note != null)
-                  Text(
-                    row.note!,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      color: BaseColor.tetMuted,
-                    ),
-                  ),
-              ],
-            ),
-          ),
+          Expanded(child: _details()),
           const SizedBox(width: 8),
           Text(
             deltaText,
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w800,
+            style: BaseTextStyles.itemTitle.copyWith(
               color: positive
                   ? BaseColor.snackSuccessIcon
                   : BaseColor.tetRedIcon,
@@ -732,6 +577,41 @@ class _MovementCard extends StatelessWidget {
       ),
     );
   }
+
+  Widget _details() => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    spacing: 3,
+    children: [
+      Text(
+        '${row.status} · ${row.title}',
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(
+          fontSize: 14.5,
+          fontWeight: FontWeight.w700,
+          color: BaseColor.tetInk,
+        ),
+      ),
+      Text(
+        [if (row.time != null) row.time!, row.caption].join(' · '),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(fontSize: 12.5, color: BaseColor.tetMuted),
+      ),
+      if (row.kind == 'IMPORT')
+        for (final field in row.fields.where(
+          (f) => f.label == StockStrings.price,
+        ))
+          Text('${field.label} · ${field.value}'),
+      if (row.note != null) _note(),
+    ],
+  );
+  Widget _note() => Text(
+    row.note!,
+    maxLines: 2,
+    overflow: TextOverflow.ellipsis,
+    style: const TextStyle(fontSize: 12.5, color: BaseColor.tetMuted),
+  );
 
   (IconData, Color, Color) _iconStyle(String? kind) {
     return switch (kind) {

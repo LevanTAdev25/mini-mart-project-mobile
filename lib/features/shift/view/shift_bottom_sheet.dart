@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:mini_mart_flutter/base/button/base_button.dart';
+import 'package:mini_mart_flutter/base/form/base_money_input_formatter.dart';
 import 'package:get/get.dart';
 import 'package:mini_mart_flutter/base/api/base_api.dart';
 import 'package:mini_mart_flutter/base/form/base_text_form_field.dart';
@@ -88,10 +90,11 @@ Widget _content(BuildContext context, ShiftController c) {
   );
 }
 
-Widget _historyButton(bool busy) => TextButton.icon(
+Widget _historyButton(bool busy) => BaseButton.action(
+  role: BaseButtonRole.text,
   onPressed: busy ? null : () => Get.toNamed<void>(AppPages.shiftHistory),
   icon: const Icon(Icons.history_rounded),
-  label: const Text(StringValue.shiftHistoryTitle),
+  child: const Text(StringValue.shiftHistoryTitle),
 );
 
 List<Widget> _fields(
@@ -132,6 +135,7 @@ Widget _cash(String label, TextEditingController field) => BaseTextFormField(
   hintText: StringValue.shiftOpeningHint,
   controller: field,
   inputStyle: posBold(20, BaseColor.pos),
+  inputFormatters: const [BaseMoneyInputFormatter()],
   keyboardType: const TextInputType.numberWithOptions(decimal: true),
   suffixIcon: Center(
     widthFactor: 1,
@@ -155,21 +159,18 @@ Widget _amounts(ShiftController c) => IntrinsicHeight(
 
 Widget _option(ShiftController c, int amount) {
   final selected = c.openingSelection.value == amount;
-  return Semantics(
+  return BaseButton.decorated(
+    appearance: BaseButtonAppearance.batch,
     selected: selected,
-    child: OutlinedButton(
-      onPressed: () => c.selectOpening(amount),
-      style: OutlinedButton.styleFrom(
-        minimumSize: const Size(0, 42),
-        padding: const EdgeInsets.all(3),
-        backgroundColor: selected ? BaseColor.loginCanvas : BaseColor.white,
-        side: BorderSide(color: selected ? BaseColor.pos : BaseColor.posLine),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      ),
-      child: Text(
-        shiftMoney(amount),
-        textAlign: TextAlign.center,
-        style: posBold(12, selected ? BaseColor.pos : BaseColor.loginLabel),
+    height: 42,
+    padding: const EdgeInsets.symmetric(horizontal: 4),
+    onPressed: () => c.selectOpening(amount),
+    child: Text(
+      shiftMoney(amount),
+      textAlign: TextAlign.center,
+      style: posBold(
+        12,
+        selected ? BaseColor.tetWarmWhite : BaseColor.loginLabel,
       ),
     ),
   );

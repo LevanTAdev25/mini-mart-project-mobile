@@ -2,8 +2,9 @@ import 'package:mini_mart_flutter/base/responsive/base_adaptive_row.dart';
 import 'package:mini_mart_flutter/features/product/view/manager_product_ui.dart';
 import 'package:mini_mart_flutter/features/product/model/product_input.dart';
 import 'package:flutter/material.dart';
+import 'package:mini_mart_flutter/const/base_text_styles.dart';
 import 'package:mini_mart_flutter/base/appbar/base_app_bar.dart';
-import 'package:mini_mart_flutter/base/button/base_primary_button.dart';
+import 'package:mini_mart_flutter/base/button/base_button.dart';
 import 'package:mini_mart_flutter/base/form/base_text_form_field.dart';
 import 'package:mini_mart_flutter/base/widget/base_snack_bar.dart';
 import 'package:mini_mart_flutter/base/widget/base_widget.dart';
@@ -51,26 +52,16 @@ class ProductHeading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           eyebrow,
-          style: text.labelSmall?.copyWith(
-            color: BaseColor.primary,
-            fontWeight: FontWeight.w800,
-          ),
+          style: BaseTextStyles.button.copyWith(color: BaseColor.primary),
         ),
-        Text(
-          title,
-          style: text.headlineSmall?.copyWith(
-            color: BaseColor.ink,
-            fontWeight: FontWeight.w900,
-          ),
-        ),
+        Text(title, style: BaseTextStyles.screenTitle),
         const SizedBox(height: BaseSpacing.space4),
-        Text(subtitle, style: text.bodySmall?.copyWith(color: BaseColor.muted)),
+        Text(subtitle, style: BaseTextStyles.caption),
       ],
     );
   }
@@ -193,16 +184,11 @@ class ProductSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Row(
     children: [
-      Expanded(
-        child: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
-      ),
+      Expanded(child: Text(title, style: BaseTextStyles.itemTitle)),
       if (trailing case final label?)
         Text(
           label,
-          style: const TextStyle(
-            color: BaseColor.primary,
-            fontWeight: FontWeight.w700,
-          ),
+          style: BaseTextStyles.itemTitle.copyWith(color: BaseColor.primary),
         ),
     ],
   );
@@ -319,14 +305,7 @@ Widget _productConfirmDialog(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              title,
-              style: const TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w800,
-                color: BaseColor.tetInk,
-              ),
-            ),
+            Text(title, style: BaseTextStyles.sectionTitle),
             const SizedBox(height: 14),
             _restoreProductCard(product, icon: icon, danger: danger),
             const SizedBox(height: 12),
@@ -454,7 +433,8 @@ abstract class BaseProductForm<T extends StatefulWidget> extends State<T> {
               if (saving)
                 Center(heightFactor: 1, child: BaseWidget.buildLoading())
               else
-                BasePrimaryButton(
+                BaseButton(
+                  width: double.infinity,
                   label: label,
                   onPressed: onSubmit,
                   trailingIcon: icon,

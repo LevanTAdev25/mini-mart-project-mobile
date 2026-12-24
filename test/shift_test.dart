@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart' hide Response;
 import 'package:mini_mart_flutter/base/api/base_api.dart';
+import 'package:mini_mart_flutter/base/button/base_button.dart';
 import 'package:mini_mart_flutter/const/manager_home_strings.dart';
 import 'package:mini_mart_flutter/const/string_value.dart';
 import 'package:mini_mart_flutter/core/routes/app_pages.dart';
@@ -42,6 +43,48 @@ const _note = 'Thiếu 5.000 đồng khi kiểm đếm.';
 
 void main() {
   test('Cash preserves decimal values and API bounds', _testCash);
+  testWidgets('Admin force closes a shift with actual cash and reason', (
+    tester,
+  ) async {
+    final path = StringValue.forceClosePath(1);
+    final api = await _dashboard(tester, 'ADMIN', {
+      StringValue.apiShiftHistoryPath: [
+        (200, _historyPage(1, [_openHistoryShift])),
+        (200, _historyPage(1, [])),
+      ],
+      StringValue.apiCreateUserPath: [(200, _historyPage(1, []))],
+      path: [
+        (200, {'shiftId': 1, 'status': 'CLOSED', 'closedBy': 2}),
+      ],
+    });
+    Get.toNamed<void>(AppPages.shiftHistory);
+    await tester.pumpAndSettle();
+    await _tap(tester, find.text('Ca #01'));
+    await _tap(tester, find.text(StringValue.forceClose));
+    await tester.enterText(find.byType(TextFormField).first, '100000');
+    await tester.enterText(find.byType(TextFormField).last, '  Kiểm két  ');
+    await _tap(tester, _button(StringValue.forceClose).last);
+    expect(api.lastBody(path), {'actualCash': 100000, 'note': 'Kiểm két'});
+    expect(find.text(StringValue.shiftHistoryEmpty), findsOneWidget);
+  });
+  testWidgets('Manager cannot approve their own shift', (tester) async {
+    final own = {..._pending, 'cashierId': 1};
+    final api = await _dashboard(tester, 'MANAGER', {
+      StringValue.apiCurrentShiftPath: [(200, null)],
+      StringValue.apiPendingShiftsPath: [
+        (200, [own]),
+        (200, [own]),
+      ],
+    });
+    await _tap(tester, find.text(ManagerHomeStrings.reconcileAction));
+    await _tap(tester, find.text('Ca #07 · cashier01'));
+    expect(find.text(StringValue.selfApproval), findsOneWidget);
+    expect(_button(StringValue.shiftApprove), findsNothing);
+    expect(
+      api.requests.any((r) => r.uri.path == StringValue.apiApproveShiftPath),
+      isFalse,
+    );
+  });
   testWidgets('Cashier opens and closes a balanced shift', _testBalanced);
   testWidgets(
     'Quick amounts keep equal sizes on a narrow screen',
@@ -80,17 +123,13 @@ void main() {
     'Approval conflict refreshes the pending queue',
     _testApprovalConflict,
   );
-  testWidgets('Admin can open the shifts route', _testAccess);
   testWidgets(
-    'Admin opens and closes a shift directly in a sheet',
-    _testPersonalSheet,
+    'Admin opens shift history without requesting a personal shift',
+    _testAccess,
   );
   testWidgets('Cashier cannot open the approval route', _testApprovalAccess);
   testWidgets('Cashier reviews and filters their shift history', _testHistory);
-  testWidgets(
-    'Manager requests only their own shift history',
-    _testManagerHistory,
-  );
+  testWidgets('Manager can view all shift history', _testManagerHistory);
 }
 
 Future<void> _dragSheet(WidgetTester tester) async {
@@ -172,7 +211,7 @@ Future<void> _testBalanced(WidgetTester tester) async {
   await _tap(tester, find.text(StringValue.dashboardOpenShift));
   expect(find.text(CashierStrings.open), findsOneWidget);
   expect(find.text(StringValue.shiftPendingTitle), findsNothing);
-  await _tap(tester, find.widgetWithText(OutlinedButton, '2.000.000 ₫'));
+  await _tap(tester, find.widgetWithText(BaseButton, '2.000.000 ₫'));
   await _tap(tester, _button(CashierStrings.confirm));
   expect(api.lastBody(StringValue.apiOpenShiftPath), {'openingCash': 2000000});
   expect(find.byType(BottomSheet), findsNothing);
@@ -208,7 +247,7 @@ Future<void> _testQuickAmounts(WidgetTester tester) async {
 
   final options = [
     for (final label in ['500.000 ₫', '1.000.000 ₫', '2.000.000 ₫'])
-      tester.getRect(find.widgetWithText(OutlinedButton, label)),
+      tester.getRect(find.widgetWithText(BaseButton, label)),
   ];
   for (final option in options.skip(1)) {
     expect(option.width, closeTo(options.first.width, 0.001));
@@ -347,18 +386,17 @@ Future<void> _testApprovalAccess(WidgetTester tester) async {
 
 Future<void> _testAccess(WidgetTester tester) async {
   final api = await _dashboard(tester, 'ADMIN', {
-    StringValue.apiCurrentShiftPath: [(200, null)],
+    StringValue.apiShiftHistoryPath: [(200, _historyPage(1, []))],
+    StringValue.apiCreateUserPath: [(200, _historyPage(1, []))],
   });
   Get.toNamed<void>(AppPages.shifts);
   await tester.pumpAndSettle();
-  expect(find.byType(ShiftPage), findsOneWidget);
-  expect(api.requests.single.uri.path, StringValue.apiCurrentShiftPath);
-  await _tap(tester, _button(StringValue.shiftOpeningTitle));
-  expect(find.byType(BottomSheet), findsOneWidget);
-  expect(find.text(CashierStrings.confirm), findsOneWidget);
-  await tester.binding.handlePopRoute();
-  await tester.pumpAndSettle();
-  expect(find.text(StringValue.shiftPendingTitle), findsOneWidget);
+  expect(find.byType(ShiftPage), findsNothing);
+  expect(api.historyQueries.single, {'page': '1'});
+  expect(
+    api.requests.any((r) => r.uri.path == StringValue.apiCurrentShiftPath),
+    isFalse,
+  );
 }
 
 Future<void> _testHistory(WidgetTester tester) async {
@@ -400,42 +438,6 @@ Future<void> _testHistory(WidgetTester tester) async {
   expect(find.text('Ca #07'), findsNothing);
 }
 
-Future<void> _testPersonalSheet(WidgetTester tester) async {
-  final api = await _dashboard(tester, 'ADMIN', {
-    StringValue.apiCurrentShiftPath: [
-      (200, null),
-      (200, _current),
-      (200, {..._current, 'expectedCash': 155000}),
-    ],
-    StringValue.apiOpenShiftPath: [
-      (201, {'shiftId': 1}),
-    ],
-    StringValue.apiCloseShiftPath: [(200, _closeBalanced)],
-  });
-  final entry = find.text(StringValue.dashboardShifts).first;
-  await _tap(tester, entry);
-  _expectPersonalSheet();
-  await _tap(tester, _button(CashierStrings.confirm));
-  expect(find.byType(BottomSheet), findsNothing);
-  await _tap(tester, find.text(StringValue.dashboardShifts).last);
-  _expectPersonalSheet();
-  await tester.enterText(find.byType(EditableText).first, '155.000');
-  await _tap(tester, _button(StringValue.shiftConfirmClose));
-  expect(api.lastBody(StringValue.apiCloseShiftPath), {
-    'shiftId': 1,
-    'actualCash': 155000,
-  });
-  await _tap(tester, _button(StringValue.shiftBackToDashboard));
-  expect(find.byType(BottomSheet), findsNothing);
-  expect(entry, findsOneWidget);
-}
-
-void _expectPersonalSheet() {
-  expect(find.byType(ShiftPage), findsNothing);
-  expect(find.byType(BottomSheet), findsOneWidget);
-  expect(find.text(StringValue.shiftHistoryTitle), findsOneWidget);
-}
-
 Future<void> _testManagerHistory(WidgetTester tester) async {
   final api = await _dashboard(tester, 'MANAGER', {
     StringValue.apiCurrentShiftPath: [
@@ -443,6 +445,7 @@ Future<void> _testManagerHistory(WidgetTester tester) async {
       (200, {..._current, 'expectedCash': 155000}),
     ],
     StringValue.apiShiftHistoryPath: [(500, {}), (200, _historyPage(1, []))],
+    StringValue.apiCreateUserPath: [(200, _historyPage(1, []))],
   });
   await _tap(tester, find.text(ManagerHomeStrings.opMyShift));
   expect(find.byType(ShiftPage), findsOneWidget);
@@ -459,8 +462,8 @@ Future<void> _testManagerHistory(WidgetTester tester) async {
     hasLength(2),
   );
   expect(api.historyQueries, [
-    {'page': '1', 'cashierId': '1'},
-    {'page': '1', 'cashierId': '1'},
+    {'page': '1'},
+    {'page': '1'},
   ]);
   expect(find.text(StringValue.shiftHistoryEmpty), findsOneWidget);
   await tester.binding.handlePopRoute();
@@ -497,7 +500,7 @@ Map<String, Object> _historyPage(
   bool hasMore = false,
 }) => {'page': page, 'rows': rows, 'pageSize': 20, 'hasMore': hasMore};
 
-Finder _button(String label) => find.widgetWithText(FilledButton, label);
+Finder _button(String label) => find.widgetWithText(BaseButton, label);
 
 Future<void> _tap(WidgetTester tester, Finder finder) async {
   await tester.ensureVisible(finder);
@@ -579,6 +582,7 @@ class _ShiftAdapter implements HttpClientAdapter {
     expect(options.headers['Authorization'], 'Bearer $_token');
     final path = options.uri.path;
     expect(options.method, switch (path) {
+      StringValue.apiCreateUserPath ||
       StringValue.apiCurrentShiftPath ||
       StringValue.apiPendingShiftsPath ||
       StringValue.apiShiftHistoryPath => 'GET',

@@ -17,7 +17,15 @@ class ProductBinding extends Bindings {
       ProductController(ProductRepository(BaseApi().dio), _access, Get.find());
 
   @override
-  void dependencies() => Get.lazyPut(createController, tag: tag);
+  void dependencies() => Get.lazyPut(
+    () => ProductController(
+      ProductRepository(BaseApi().dio),
+      _access,
+      Get.find(),
+      forImport: tag == AppPages.inventoryImport,
+    ),
+    tag: tag,
+  );
 }
 
 class SupervisorMiddleware extends SessionMiddleware {

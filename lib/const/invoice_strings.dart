@@ -3,7 +3,24 @@ import 'package:mini_mart_flutter/features/invoice/model/invoice.dart';
 import 'package:mini_mart_flutter/features/shift/model/shift_cash.dart';
 
 abstract final class InvoiceStrings {
+  static const statuses = [
+    'PENDING_PAYMENT',
+    'COMPLETED',
+    'REFUNDED',
+    'CANCELLED',
+  ];
+  static const note = 'Lý do hoàn hàng (ít nhất 3 ký tự)';
+  static const refundMethod = 'Phương thức hoàn tiền';
+  static const refundShift = 'Ca hoàn tiền';
+  static const refundedBy = 'Người hoàn tiền';
+  static const refundedAt = 'Thời điểm hoàn tiền';
+  static const needShift = 'Cần mở ca của bạn để hoàn tiền mặt.';
+  static const all = 'Mọi trạng thái';
+  static const shiftFilter = 'Mã ca';
+  static const invalidShift = 'Nhập mã ca là số nguyên dương.';
   static String status(String value) => switch (value) {
+    'PENDING_PAYMENT' => 'Chờ thanh toán',
+    'CANCELLED' => 'Đã hủy',
     'COMPLETED' => completed,
     'REFUNDED' => refunded,
     _ => value,

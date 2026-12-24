@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:mini_mart_flutter/base/appbar/base_account_menu.dart';
+import 'package:mini_mart_flutter/base/button/base_button.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
 import 'package:mini_mart_flutter/const/cashier_strings.dart';
 import 'package:mini_mart_flutter/const/string_value.dart';
@@ -60,7 +61,8 @@ class _ProfilePageState extends BaseAccountState<ProfilePage> {
         Column(
           children: [
             const Text(StringValue.accountInfoUnavailable),
-            TextButton(
+            BaseButton.action(
+              role: BaseButtonRole.text,
               onPressed: c.load,
               child: const Text(StringValue.dashboardRetry),
             ),

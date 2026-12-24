@@ -3,7 +3,9 @@ import 'package:mini_mart_flutter/features/sales/view/sales_widgets.dart';
 import 'package:mini_mart_flutter/const/cashier_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:mini_mart_flutter/base/button/base_primary_button.dart';
+import 'package:mini_mart_flutter/const/base_text_styles.dart';
+import 'package:mini_mart_flutter/features/shift/model/shift_cash.dart';
+import 'package:mini_mart_flutter/base/button/base_button.dart';
 import 'package:mini_mart_flutter/base/widget/base_widget.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
 import 'package:mini_mart_flutter/const/base_spacing.dart';
@@ -74,10 +76,12 @@ class ShiftHistoryPage extends BaseGetWidget<ShiftHistoryController> {
       spacing: BaseSpacing.space8,
       runSpacing: BaseSpacing.space4,
       children: [
+        if (controller.employees != null) _employees(),
         for (final status in [null, ...ShiftHistoryStatus.values])
           ChoiceChip(
             label: Text(_statusLabel(status)),
             selected: selected == status,
+            labelStyle: BaseTextStyles.tabLabel(selected == status),
             showCheckmark: false,
             selectedColor: BaseColor.splashCream,
             onSelected: (_) => controller.filterBy(status),
@@ -85,6 +89,92 @@ class ShiftHistoryPage extends BaseGetWidget<ShiftHistoryController> {
       ],
     );
   }
+
+  Widget _employees() {
+    if (controller.staffFailed.value) {
+      return BaseButton.action(
+        role: BaseButtonRole.text,
+        onPressed: controller.loadStaff,
+        child: const Text(StringValue.staffLoadFailed),
+      );
+    }
+    return DropdownButton<int>(
+      isExpanded: true,
+      value: controller.cashierId.value ?? 0,
+      items: [
+        const DropdownMenuItem(value: 0, child: Text(StringValue.allEmployees)),
+        for (final user in controller.staff.entries)
+          DropdownMenuItem(value: user.key, child: Text(user.value)),
+      ],
+      onChanged: (id) {
+        controller.cashierId.value = id == 0 ? null : id;
+        controller.reload();
+      },
+    );
+  }
+
+  Future<void> _forceClose(
+    BuildContext context,
+    ShiftHistoryEntry entry,
+  ) async {
+    var cash = '';
+    var note = '';
+    final form = GlobalKey<FormState>();
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        scrollable: true,
+        title: Text('${StringValue.forceClose} · ${shiftCode(entry.id)}'),
+        content: Form(
+          key: form,
+          child: _forceFields((v) => cash = v, (v) => note = v),
+        ),
+        actions: [
+          BaseButton.action(
+            role: BaseButtonRole.text,
+            onPressed: () => Navigator.pop(dialog),
+            child: const Text(StringValue.accountClose),
+          ),
+          BaseButton.action(
+            role: BaseButtonRole.filled,
+            onPressed: () {
+              if (form.currentState!.validate()) Navigator.pop(dialog, true);
+            },
+            child: const Text(StringValue.forceClose),
+          ),
+        ],
+      ),
+    );
+    if (accepted == true && context.mounted) {
+      await controller.forceClose(entry, cash, note);
+    }
+  }
+
+  Widget _forceFields(
+    ValueChanged<String> cash,
+    ValueChanged<String> note,
+  ) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      TextFormField(
+        decoration: const InputDecoration(
+          labelText: StringValue.shiftActualCash,
+        ),
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        onChanged: cash,
+        validator: (value) => ShiftCash.parseInput(value ?? '') == null
+            ? StringValue.shiftInvalidCash
+            : null,
+      ),
+      TextFormField(
+        maxLength: 500,
+        decoration: const InputDecoration(labelText: StringValue.forceReason),
+        onChanged: note,
+        validator: (value) =>
+            (value?.trim().length ?? 0) < 3 ? StringValue.forceReason : null,
+      ),
+    ],
+  );
 
   Widget _listFooter(bool empty) {
     if (controller.loading) {
@@ -95,7 +185,8 @@ class ShiftHistoryPage extends BaseGetWidget<ShiftHistoryController> {
         spacing: BaseSpacing.space12,
         children: [
           shiftInfo(message, color: BaseColor.pink, icon: Icons.error_outline),
-          BasePrimaryButton(
+          BaseButton(
+            width: double.infinity,
             label: StringValue.dashboardRetry,
             onPressed: controller.hasMore.value
                 ? controller.loadMore
@@ -108,7 +199,8 @@ class ShiftHistoryPage extends BaseGetWidget<ShiftHistoryController> {
       return shiftInfo(StringValue.shiftHistoryEmpty);
     }
     if (controller.hasMore.value) {
-      return BasePrimaryButton(
+      return BaseButton(
+        width: double.infinity,
         label: StringValue.shiftHistoryLoadMore,
         onPressed: controller.loadMore,
       );
@@ -172,6 +264,24 @@ class ShiftHistoryPage extends BaseGetWidget<ShiftHistoryController> {
   List<Widget> _entryDetails(BuildContext context, ShiftHistoryEntry entry) {
     return [
       Text('${StringValue.shiftOpenedAt} ${shiftTime(entry.openedAt)}'),
+      for (final (label, value) in [
+        (StringValue.employeeCashier, entry.cashier),
+        (StringValue.closedBy, entry.closedBy),
+        (StringValue.approvedBy, entry.approvedBy),
+        (
+          StringValue.approvedAt,
+          entry.approvedAt == null ? null : shiftTime(entry.approvedAt!),
+        ),
+        (StringValue.approvalNote, entry.approvalNote),
+      ])
+        if (value != null) Text('$label · $value'),
+      if (controller.employees != null &&
+          entry.status == ShiftHistoryStatus.open)
+        BaseButton.action(
+          role: BaseButtonRole.outlined,
+          onPressed: () => _forceClose(context, entry),
+          child: const Text(StringValue.forceClose),
+        ),
       const SizedBox(height: BaseSpacing.space8),
       shiftCashRow(context, StringValue.shiftOpeningCash, entry.openingCash),
       for (final (label, amount) in [

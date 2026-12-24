@@ -74,9 +74,26 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('9.500.000 ₫'), findsOneWidget);
 
+    final thumb = find.descendant(
+      of: find.byType(AnimatedAlign),
+      matching: find.byType(FractionallySizedBox),
+    );
+    double position() => tester.getTopLeft(thumb).dx;
+    final start = position();
+    await tester.tap(find.text(ManagerHomeStrings.chartSixMonths));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+    final middle = position();
+    expect(middle, greaterThan(start));
+    await tester.pumpAndSettle();
+    expect(position(), greaterThan(middle));
+    expect(range, ManagerChartRange.sixMonths);
+    await tester.tap(find.text(ManagerHomeStrings.chartSevenDays));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
     await tester.tap(find.text(ManagerHomeStrings.chartSixMonths));
     await tester.pumpAndSettle();
-    expect(range, ManagerChartRange.sixMonths);
+    expect(position(), greaterThan(middle));
   });
 
   testWidgets('Switches to thousand unit when all bars are under 1 million', (
@@ -147,6 +164,43 @@ void main() {
     expect(find.text('45k'), findsOneWidget);
     expect(find.text('12,45'), findsOneWidget);
   });
+
+  testWidgets(
+    'Range stays available during loading and respects reduced motion',
+    (tester) async {
+      var range = ManagerChartRange.sevenDays;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MediaQuery(
+            data: const MediaQueryData(disableAnimations: true),
+            child: Scaffold(
+              body: StatefulBuilder(
+                builder: (context, setState) => ManagerRevenueChart(
+                  range: range,
+                  bars: const [],
+                  selectedIndex: 0,
+                  loading: range == ManagerChartRange.sixMonths,
+                  onRangeChanged: (value) => setState(() => range = value),
+                  onSelectBar: (_) {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      final indicator = find.byType(AnimatedAlign);
+      final element = tester.element(indicator);
+      await tester.tap(find.text(ManagerHomeStrings.chartSixMonths));
+      await tester.pumpAndSettle();
+      expect(find.byType(BaseSkeleton), findsOneWidget);
+      expect(tester.element(indicator), same(element));
+      expect(tester.widget<AnimatedAlign>(indicator).duration, Duration.zero);
+      await tester.tap(find.text(ManagerHomeStrings.chartSevenDays));
+      await tester.pumpAndSettle();
+      expect(range, ManagerChartRange.sevenDays);
+      expect(find.byType(BaseSkeleton), findsNothing);
+    },
+  );
 
   testWidgets('Shows BaseSkeleton while refreshing chart', (tester) async {
     await tester.pumpWidget(

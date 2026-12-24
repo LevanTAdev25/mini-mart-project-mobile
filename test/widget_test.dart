@@ -5,15 +5,20 @@ import 'package:mini_mart_flutter/features/inventory/model/stock.dart';
 import 'package:mini_mart_flutter/features/invoice/controller/invoice_controller.dart';
 import 'package:mini_mart_flutter/const/cashier_strings.dart';
 import 'dart:io';
+import 'dart:ui' as ui show ImageByteFormat;
+
+import 'package:flutter/foundation.dart' show listEquals;
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart' hide Response;
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:mini_mart_flutter/base/api/base_api.dart';
+import 'package:mini_mart_flutter/base/button/base_button.dart';
 import 'package:mini_mart_flutter/base/appbar/base_app_bar.dart';
 import 'package:mini_mart_flutter/base/dialog/base_dialog.dart';
 import 'package:mini_mart_flutter/base/navigation/base_bottom_navigation.dart';
@@ -22,11 +27,14 @@ import 'package:mini_mart_flutter/base/responsive/base_fit_text.dart';
 import 'package:mini_mart_flutter/base/responsive/base_responsive.dart';
 import 'package:mini_mart_flutter/base/widget/base_skeleton.dart';
 import 'package:mini_mart_flutter/base/widget/base_widget.dart';
+import 'package:mini_mart_flutter/base/widget/base_details.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
+import 'package:mini_mart_flutter/const/base_text_styles.dart';
 import 'package:mini_mart_flutter/const/base_font.dart';
 import 'package:mini_mart_flutter/const/product_strings.dart';
 import 'package:mini_mart_flutter/features/product/view/manager_catalog_view.dart';
 import 'package:mini_mart_flutter/const/inventory_strings.dart';
+import 'package:mini_mart_flutter/const/role_strings.dart';
 import 'package:mini_mart_flutter/const/manager_home_strings.dart';
 import 'package:mini_mart_flutter/const/sales_report_strings.dart';
 import 'package:mini_mart_flutter/const/sales_strings.dart';
@@ -68,6 +76,38 @@ void main() {
   testWidgets(
     'Manager catalog opens the selected inventory tab on a narrow screen',
     _testManagerCatalogInventory,
+  );
+  testWidgets(
+    'Warehouse headers align when switching between tabs',
+    _testWarehouseHeaders,
+  );
+  testWidgets(
+    'Compact product tabs react across the full touch target',
+    _testCompactButtonTarget,
+  );
+  testWidgets(
+    'BaseButton accepts a size and uses the same Material color',
+    _testBaseButtonSize,
+  );
+  testWidgets(
+    'Decorated buttons support mouse and keyboard without press overlays',
+    _testButtonFeedback,
+  );
+  testWidgets(
+    'Holding Material controls leaves their painted pixels unchanged',
+    _testMaterialPressPixels,
+  );
+  testWidgets(
+    'Local foreground colors do not add ink when holding back or segment buttons',
+    _testLocalButtonColors,
+  );
+  testWidgets(
+    'Warehouse filters and manager navigation have no pointer feedback',
+    _testFlatWarehouseControls,
+  );
+  testWidgets(
+    'Home section titles match and Scan has its gold rim',
+    _testHomeStyles,
   );
   testWidgets(
     'Manager catalog remains usable with large text on a narrow screen',
@@ -653,6 +693,25 @@ void main() {
       expect(find.text(InvoiceStrings.completed), findsOneWidget);
     },
   );
+  testWidgets('Manager reads staff and roles with no mutation controls', (
+    tester,
+  ) async {
+    await _openDashboard(tester, 'MANAGER');
+    final staff = find.text(ManagerHomeStrings.opStaff);
+    await tester.ensureVisible(staff);
+    await tester.tap(staff);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('staff01'), findsOneWidget);
+    expect(find.text(StringValue.employeeAccountTitle), findsNothing);
+    await tester.tap(find.widgetWithText(OutlinedButton, RoleStrings.title));
+    await tester.pumpAndSettle();
+    expect(find.text('STOCK'), findsOneWidget);
+    expect(find.text(RoleStrings.create), findsNothing);
+    await tester.tap(find.text('STOCK'));
+    await tester.pumpAndSettle();
+    expect(find.text('Kho'), findsOneWidget);
+    expect(find.text(RoleStrings.edit), findsNothing);
+  });
   testWidgets('Admin opens the employee directory and edit dialog', (
     tester,
   ) async {
@@ -862,6 +921,7 @@ Future<void> _testManagerCatalogInventory(WidgetTester tester) async {
   await _openManagerCatalog(tester);
   expect(find.text('Nước suối 500 ml'), findsOneWidget);
   expect(tester.takeException(), isNull);
+  final size = _expectWarehouseTabs(tester, StockStrings.tabProducts);
 
   for (final (action, result) in const [
     (StockStrings.batches, 'LO-001'),
@@ -874,10 +934,428 @@ Future<void> _testManagerCatalogInventory(WidgetTester tester) async {
     await tester.pumpAndSettle();
     expect(Get.currentRoute, AppPages.dashboard);
     expect(find.text(result), findsOneWidget);
+    if (action != ProductStrings.viewLowStock) {
+      expect(_expectWarehouseTabs(tester, action), size);
+    }
     expect(tester.takeException(), isNull);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
   }
+}
+
+Future<void> _testWarehouseHeaders(WidgetTester tester) async {
+  await _openManagerCatalog(tester);
+  final layout = _warehouseHeaderLayout(tester, ProductStrings.products);
+  final action = tester.widget<Text>(find.text(ProductStrings.createNew)).style;
+  for (final (tab, title) in [
+    (StockStrings.tabBatches, StockStrings.warehouseTitle),
+    (StockStrings.tabProducts, ProductStrings.products),
+    (StockStrings.tabMovements, StockStrings.movementsTitle),
+  ]) {
+    await tester.tap(find.widgetWithText(ManagerProductTab, tab));
+    await tester.pumpAndSettle();
+    expect(_warehouseHeaderLayout(tester, title), layout);
+    if (tab == StockStrings.tabBatches) {
+      expect(
+        tester.widget<Text>(find.text(StockStrings.importBatchShort)).style,
+        action,
+      );
+    }
+  }
+}
+
+(Rect, Rect, Rect, TextStyle?) _warehouseHeaderLayout(
+  WidgetTester tester,
+  String title,
+) {
+  final header = find.byType(ManagerCatalogHeader);
+  final back = find.descendant(
+    of: header,
+    matching: find.byWidgetPredicate(
+      (widget) => widget is ManagerCatalogButton && widget.iconOnly,
+    ),
+  );
+  final tabs = find.widgetWithText(ManagerProductTab, StockStrings.tabBatches);
+  return (
+    tester.getRect(header),
+    tester.getRect(back),
+    tester.getRect(tabs),
+    tester
+        .widget<Text>(find.descendant(of: header, matching: find.text(title)))
+        .style,
+  );
+}
+
+Size _expectWarehouseTabs(WidgetTester tester, String selected) {
+  final sizes = <Size>[];
+  for (final label in [
+    StockStrings.tabBatches,
+    StockStrings.tabProducts,
+    StockStrings.tabMovements,
+  ]) {
+    final tab = find.widgetWithText(ManagerProductTab, label);
+    final ink = find.descendant(of: tab, matching: find.byType(Ink));
+    final decoration = tester.widget<Ink>(ink).decoration as BoxDecoration;
+    expect(tester.widget<ManagerProductTab>(tab).selected, label == selected);
+    if (label == selected) {
+      expect((decoration.gradient as LinearGradient).colors, [
+        BaseColor.tetButtonStart,
+        BaseColor.tetButtonMid,
+        BaseColor.tetButtonEnd,
+      ]);
+    } else {
+      expect(decoration.color, BaseColor.tetTabSurface);
+    }
+    expect(tester.getSize(tab).height, BaseButtonSize.secondary);
+    sizes.add(tester.getSize(ink));
+  }
+  expect(sizes.first.height, BaseButtonSize.compact);
+  expect(
+    sizes.every(
+      (size) =>
+          (size.width - sizes.first.width).abs() < 0.01 &&
+          size.height == sizes.first.height,
+    ),
+    isTrue,
+  );
+  return sizes.first;
+}
+
+Future<void> _testBaseButtonSize(WidgetTester tester) async {
+  var taps = 0;
+  await tester.pumpWidget(_buttonSamples(() => taps++));
+  final normal = find.widgetWithText(FilledButton, StringValue.accountEdit);
+  final larger = find.widgetWithText(FilledButton, ProductStrings.createNew);
+  final secondary = find.widgetWithText(OutlinedButton, InvoiceStrings.cancel);
+  expect(tester.getSize(normal).height, BaseButtonSize.primary);
+  expect(tester.getSize(larger), const Size(160, 56));
+  expect(
+    tester.getSize(secondary).height,
+    greaterThanOrEqualTo(BaseButtonSize.secondary),
+  );
+  expect(
+    tester.getSize(find.byType(IconButton)),
+    const Size.square(BaseButtonSize.icon),
+  );
+  for (final button in [normal, larger]) {
+    final label = find.descendant(of: button, matching: find.byType(Text));
+    expect(
+      DefaultTextStyle.of(tester.element(label)).style.color,
+      BaseColor.white,
+    );
+  }
+  await tester.tap(larger);
+  expect(taps, 1);
+}
+
+Future<void> _testHomeStyles(WidgetTester tester) async {
+  await _openDashboard(tester, 'MANAGER');
+  for (final title in [
+    ManagerHomeStrings.chartTitle,
+    ManagerHomeStrings.operationsTitle,
+  ]) {
+    final text = tester.widget<Text>(find.text(title));
+    expect(text.style, BaseTextStyles.sectionTitle);
+  }
+  final scan = find.byTooltip(ManagerHomeStrings.navScanTooltip);
+  final face = find.descendant(of: scan, matching: find.byType(Ink));
+  final decoration = tester.widget<Ink>(face).decoration as BoxDecoration;
+  expect(decoration.shape, BoxShape.circle);
+  expect(decoration.gradient, isNotNull);
+  expect(
+    decoration.border,
+    Border.all(color: BaseColor.tetGoldFabBorder, width: 2),
+  );
+  final bell = find.byTooltip(ManagerHomeStrings.notificationsTooltip);
+  final bellInk = tester.widget<Ink>(
+    find.descendant(of: bell, matching: find.byType(Ink)),
+  );
+  expect(
+    (bellInk.decoration as BoxDecoration).color,
+    BaseColor.tetGlassOverlay,
+  );
+  expect(decoration.boxShadow, isNull);
+}
+
+Future<void> _testFlatWarehouseControls(WidgetTester tester) async {
+  await _openManagerCatalog(tester);
+  await _checkManagerNavPaint(tester);
+  for (final label in [
+    StockStrings.tabBatches,
+    StockStrings.tabProducts,
+    StockStrings.tabMovements,
+  ]) {
+    await _expectPressPixels(
+      tester,
+      find.widgetWithText(ManagerProductTab, label),
+    );
+  }
+  await tester.tap(
+    find.widgetWithText(ManagerProductTab, StockStrings.tabBatches),
+  );
+  await tester.pumpAndSettle();
+  for (final label in [
+    StockStrings.due,
+    StockStrings.expired,
+    StockStrings.all,
+  ]) {
+    final tab = find.widgetWithText(ManagerProductTab, label);
+    _expectNoPointerFeedback(tester, tab);
+    await _expectPressPixels(tester, tab);
+    final gesture = await tester.startGesture(tester.getCenter(tab));
+    await tester.pump();
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(tester.widget<ManagerProductTab>(tab).selected, isTrue);
+    final ink = find.descendant(of: tab, matching: find.byType(Ink));
+    expect(
+      (tester.widget<Ink>(ink).decoration as BoxDecoration).boxShadow,
+      isNull,
+    );
+  }
+}
+
+Future<void> _checkManagerNavPaint(WidgetTester tester) async {
+  final nav = find.byType(ManagerBottomNav);
+  for (final label in [
+    ManagerHomeStrings.navHome,
+    ManagerHomeStrings.navInventory,
+    ManagerHomeStrings.navShiftsAndOrders,
+    ManagerHomeStrings.navReports,
+  ]) {
+    final item = find.descendant(
+      of: nav,
+      matching: find.widgetWithText(BaseButton, label),
+    );
+    _expectNoPointerFeedback(tester, item);
+    await _expectPressPixels(tester, item);
+  }
+
+  await _expectPressPixels(
+    tester,
+    find.byTooltip(ManagerHomeStrings.navScanTooltip),
+  );
+}
+
+void _expectNoPointerFeedback(WidgetTester tester, Finder item) {
+  final ink = find.descendant(of: item, matching: find.byType(InkWell));
+  final surface = tester.widget<InkWell>(ink);
+  expect(surface.splashFactory, NoSplash.splashFactory);
+  final overlay = surface.overlayColor!;
+  expect(overlay.resolve({WidgetState.pressed}), Colors.transparent);
+  expect(overlay.resolve({WidgetState.hovered}), Colors.transparent);
+  expect(overlay.resolve({WidgetState.focused}), isNot(Colors.transparent));
+}
+
+// Capture the control so animations elsewhere on the page do not affect the comparison.
+Future<Uint8List> _paintedPixels(WidgetTester tester, Finder item) async {
+  final box = tester.renderObject<RenderBox>(item);
+  RenderObject? boundary = box;
+  while (boundary != null && !boundary.isRepaintBoundary) {
+    boundary = boundary.parent;
+  }
+  final layer = boundary!.debugLayer! as OffsetLayer;
+  final origin = box.localToGlobal(Offset.zero, ancestor: boundary);
+  final bytes = await tester.runAsync(() async {
+    final image = await layer.toImage(origin & box.size);
+    try {
+      final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+      return data!.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+    } finally {
+      image.dispose();
+    }
+  });
+  return bytes!;
+}
+
+Future<void> _expectPressPixels(
+  WidgetTester tester,
+  Finder item, {
+  bool release = false,
+}) async {
+  await tester.pumpAndSettle();
+  // Rasterization also lets asynchronous SVG decoding complete. Paint that frame first.
+  await _paintedPixels(tester, item);
+  await tester.pumpAndSettle();
+  final initial = await _paintedPixels(tester, item);
+  expect(
+    initial.indexWhere((channel) => channel != 0),
+    greaterThanOrEqualTo(0),
+  );
+  final gesture = await tester.startGesture(tester.getCenter(item));
+  await tester.pump();
+  for (final delay in [40, 160]) {
+    await tester.pump(Duration(milliseconds: delay));
+    final current = await _paintedPixels(tester, item);
+    expect(
+      listEquals(initial, current),
+      isTrue,
+      reason: 'Paint changed while holding $item after a ${delay}ms frame',
+    );
+  }
+  if (release) {
+    await gesture.up();
+  } else {
+    await gesture.cancel();
+  }
+  await tester.pumpAndSettle();
+  expect(
+    listEquals(initial, await _paintedPixels(tester, item)),
+    isTrue,
+    reason: 'Paint changed after ending the gesture on $item',
+  );
+}
+
+List<Widget> _materialControls(VoidCallback tap) => [
+  BaseButton(label: StringValue.accountEdit, onPressed: tap),
+  BaseButton.secondary(label: InvoiceStrings.cancel, onPressed: tap),
+  BaseButton.text(label: ProductStrings.createNew, onPressed: tap),
+  BaseButton.icon(
+    label: InvoiceStrings.clear,
+    icon: Icons.close,
+    onPressed: tap,
+  ),
+  InkWell(onTap: tap, child: const Text(StockStrings.all)),
+  ChoiceChip(
+    label: const Text(StockStrings.due),
+    selected: false,
+    onSelected: (_) {},
+  ),
+  SegmentedButton<bool>(
+    segments: const [
+      ButtonSegment(value: false, label: Text(StockStrings.all)),
+      ButtonSegment(value: true, label: Text(StockStrings.expired)),
+    ],
+    selected: const {false},
+    onSelectionChanged: (_) {},
+  ),
+];
+
+Future<void> _testMaterialPressPixels(WidgetTester tester) async {
+  final controls = _materialControls(() {});
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: AppTheme.light,
+      home: Scaffold(body: Column(children: controls)),
+    ),
+  );
+  for (final control in controls) {
+    final target = control is SegmentedButton<bool>
+        ? find.text(StockStrings.expired)
+        : find.byWidget(control);
+    await _expectPressPixels(tester, target, release: true);
+  }
+}
+
+Future<void> _testLocalButtonColors(WidgetTester tester) async {
+  final labels = {false: StockStrings.all, true: StockStrings.expired};
+  var taps = 0;
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: AppTheme.light,
+      home: Scaffold(
+        appBar: BaseAppBar.section(
+          title: StockStrings.tabProducts,
+          onBack: () => taps++,
+        ),
+        body: BaseSegments<bool>(
+          selected: false,
+          labels: labels,
+          onChanged: (_) => taps++,
+        ),
+      ),
+    ),
+  );
+  await _expectPressPixels(tester, find.byType(IconButton), release: true);
+  for (final label in labels.values) {
+    await _expectPressPixels(
+      tester,
+      find.widgetWithText(TextButton, label),
+      release: true,
+    );
+  }
+  expect(taps, 3);
+}
+
+Future<void> _testButtonFeedback(WidgetTester tester) async {
+  var taps = 0;
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: AppTheme.light,
+      home: Scaffold(
+        body: Center(
+          child: ManagerProductTab(
+            label: StockStrings.tabProducts,
+            onPressed: () => taps++,
+          ),
+        ),
+      ),
+    ),
+  );
+  final tab = find.byType(ManagerProductTab);
+  _expectNoPointerFeedback(tester, tab);
+  await _expectPressPixels(tester, tab);
+  await tester.tap(tab, kind: PointerDeviceKind.mouse);
+  expect(taps, 1);
+  await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+  await tester.pump();
+  await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+  expect(taps, 2);
+}
+
+Widget _buttonSamples(VoidCallback onPressed) => MaterialApp(
+  theme: AppTheme.light,
+  home: Scaffold(
+    body: Column(
+      children: [
+        BaseButton(label: StringValue.accountEdit, onPressed: onPressed),
+        BaseButton(
+          label: ProductStrings.createNew,
+          height: 56,
+          width: 160,
+          onPressed: onPressed,
+        ),
+        const BaseButton.secondary(
+          label: InvoiceStrings.cancel,
+          onPressed: null,
+        ),
+        BaseButton.icon(
+          label: InvoiceStrings.clear,
+          icon: Icons.close,
+          onPressed: onPressed,
+        ),
+      ],
+    ),
+  ),
+);
+
+Future<void> _testCompactButtonTarget(WidgetTester tester) async {
+  var taps = 0;
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: AppTheme.light,
+      home: Scaffold(
+        body: Center(
+          child: SizedBox(
+            width: 114,
+            child: ManagerProductTab(
+              label: StockStrings.tabBatches,
+              onPressed: () => taps++,
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  final tab = find.byType(ManagerProductTab);
+  final ink = find.descendant(of: tab, matching: find.byType(Ink));
+  final face = tester.getRect(ink);
+  final target = tester.getRect(tab);
+  expect(face.height, BaseButtonSize.compact);
+  expect(target.height, BaseButtonSize.secondary);
+  expect(target.center, face.center);
+  await tester.tapAt(Offset(target.center.dx, target.top + 1));
+  expect(taps, 1);
 }
 
 Future<void> _testManagerCatalogLargeText(WidgetTester tester) async {
@@ -939,7 +1417,7 @@ Future<void> _testManagerCatalogTabLifecycle(WidgetTester tester) async {
     expect(tester.takeException(), isNull);
   }
 
-  expect(adapter.activeProductRequests, 1);
+  expect(adapter.activeProductRequests, 2);
   await tester.pumpWidget(const SizedBox.shrink());
   await tester.pumpAndSettle();
   expect(products.isClosed, isTrue);
@@ -1057,9 +1535,11 @@ Future<void> _testProductReadOnly(WidgetTester tester) async {
   _checkReadOnlyCatalog();
   expect(adapter.inactiveRequests, 0);
   await tester.enterText(find.byType(TextField), 'missing');
+  await tester.pump(const Duration(milliseconds: 350));
   await tester.pumpAndSettle();
   expect(find.text(ProductStrings.noResults), findsOneWidget);
   await tester.enterText(find.byType(TextField), '8931234567890');
+  await tester.pump(const Duration(milliseconds: 350));
   await tester.pumpAndSettle();
   await tester.tap(find.text('Nước suối 500 ml'));
   await tester.pumpAndSettle();
@@ -1381,14 +1861,12 @@ Future<void> _testCashier(WidgetTester tester) async {
   expect(find.text(StringValue.dashboardShiftClosed), findsNothing);
   expect(adapter.shiftCalls, 1);
 
-  await tester.tap(
-    find.widgetWithText(FilledButton, StringValue.dashboardRetry),
-  );
+  await tester.tap(find.widgetWithText(BaseButton, StringValue.dashboardRetry));
   await tester.pumpAndSettle();
   expect(adapter.shiftCalls, 2);
   expect(find.text(StringValue.dashboardShiftOpen), findsOneWidget);
   await tester.tap(
-    find.widgetWithText(FilledButton, StringValue.dashboardResumeSales),
+    find.widgetWithText(BaseButton, StringValue.dashboardResumeSales),
   );
   await tester.pumpAndSettle();
   expect(find.byType(SalesPage), findsOneWidget);
@@ -2114,6 +2592,19 @@ class _LoginAdapter implements HttpClientAdapter {
         '{"rows":[{"id":2,"role":"CASHIER","username":"staff01","isActive":true}],"hasMore":false}',
       );
     }
+    const role = '{"id":4,"name":"STOCK","description":"Kho","userCount":0}';
+    if (options.uri.path == StringValue.apiRoles) {
+      return _jsonResponse(200, '[$role]');
+    }
+    if (options.uri.path == '${StringValue.apiRoles}/4') {
+      return _jsonResponse(200, role);
+    }
+    if (options.uri.path == '${StringValue.apiVietQr}/42/status') {
+      return _jsonResponse(
+        200,
+        '{"orderId":"42","status":"PENDING_PAYMENT","bankAmount":10000,"paymentCode":"PAY42","isExpired":false}',
+      );
+    }
     if (options.uri.path == '/api/reports/inventory-valuation') {
       return _jsonResponse(200, '{"grandTotalValue":"15000.50"}');
     }
@@ -2281,20 +2772,20 @@ class _LoginAdapter implements HttpClientAdapter {
   }
 
   ResponseBody _listProducts(RequestOptions options) {
-    final inactive = options.uri.queryParameters['is_active'] == 'false';
-    if (inactive) {
-      inactiveRequests++;
-    } else {
-      activeProductRequests++;
-    }
-    final rows = [
-      if (!inactive) _testProductJson(availableStock),
-      if (inactive != restored) _inactiveJson,
-    ];
-    return _jsonResponse(
+    ResponseBody page(String rows) => _jsonResponse(
       200,
-      '{"rows":[${rows.join(',')}],"page":1,"pageSize":100,"hasMore":false}',
+      '{"rows":$rows,"page":1,"pageSize":20,"hasMore":false}',
     );
+    if (options.uri.queryParameters['is_active'] == 'false') {
+      inactiveRequests++;
+      return page(restored ? '[]' : '[$_inactiveJson]');
+    }
+    activeProductRequests++;
+    if (options.uri.queryParameters['search'] == 'missing') return page('[]');
+    if (restored) {
+      return page('[${_testProductJson(stock)},$_inactiveJson]');
+    }
+    return page('[${_testProductJson(stock)}]');
   }
 
   ResponseBody _jsonResponse(int code, String body) {

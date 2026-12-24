@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
 import 'package:mini_mart_flutter/const/base_font.dart';
+import 'package:mini_mart_flutter/const/base_text_styles.dart';
 
 abstract final class ManagerHomeTextStyles {
   static const _fontFamily = BaseFont.family;
@@ -41,13 +42,7 @@ abstract final class ManagerHomeTextStyles {
     height: 18 / 13,
   );
 
-  static const revenue = TextStyle(
-    fontFamily: _fontFamily,
-    fontSize: 26,
-    fontWeight: FontWeight.w700,
-    color: BaseColor.tetInk,
-    height: 36 / 26,
-  );
+  static const revenue = BaseTextStyles.metric;
 
   static const reportAction = TextStyle(
     fontFamily: _fontFamily,
@@ -73,13 +68,7 @@ abstract final class ManagerHomeTextStyles {
     height: 22 / 16,
   );
 
-  static const sectionTitle = TextStyle(
-    fontFamily: _fontFamily,
-    fontSize: 16,
-    fontWeight: FontWeight.w600,
-    color: BaseColor.tetInk,
-    height: 22 / 16,
-  );
+  static const sectionTitle = BaseTextStyles.sectionTitle;
 
   static const urgentCount = TextStyle(
     fontFamily: _fontFamily,
@@ -129,12 +118,7 @@ abstract final class ManagerHomeTextStyles {
     height: 18 / 12.5,
   );
 
-  static const notificationsTitle = TextStyle(
-    fontFamily: _fontFamily,
-    fontSize: 17,
-    fontWeight: FontWeight.w700,
-    color: BaseColor.tetInk,
-  );
+  static const notificationsTitle = BaseTextStyles.sectionTitle;
 
   static const operationLabel = TextStyle(
     fontFamily: _fontFamily,

@@ -136,6 +136,36 @@ Báo cáo kết quả theo cấu trúc:
 - Tái sử dụng theme, widget và constants.
 - Không tự ý thay đổi thư viện state management.
 
+### Kiểu chữ dùng chung
+
+Dùng `BaseTextStyles` trong `lib/const/base_text_styles.dart` hoặc kiểu tương ứng từ theme. Bảng này lấy phân cấp chữ của trang chủ làm chuẩn.
+
+| Vai trò | Kiểu chữ | Cỡ và độ đậm |
+|---|---|---|
+| Tiêu đề màn hình | `screenTitle` | 18 / 600 |
+| Tiêu đề mục | `sectionTitle` | 16 / 600 |
+| Tiêu đề thẻ hoặc dòng | `itemTitle` | 14 / 600 |
+| Nội dung | `body` | 14 / 400 |
+| Nhãn nút và tab đang chọn | `button` | 13 / 600 |
+| Tab chưa chọn | `tab` | 13 / 500 |
+| Chú thích | `caption` | 12 / 400 |
+| Số liệu nổi bật | `metric` | 26 / 700 |
+
+Dùng Be Vietnam Pro qua theme. Các tiêu đề cùng cấp dùng chung màu `BaseColor.tetInk`. Chỉ ghi đè màu qua `copyWith` khi cần tương phản trên nền khác hoặc biểu thị trạng thái. Dùng `BaseFitText` cho nhãn một dòng trong vùng hẹp và cho nội dung dài xuống dòng theo bố cục.
+
+### Bố cục theo kích thước màn hình
+
+- Khi tạo hoặc sửa màn hình, dùng các thành phần trong `lib/base/responsive/` để bố cục thích ứng với chiều rộng khả dụng và cỡ chữ hệ thống.
+- Dùng `BaseContent` cho vùng nội dung cần căn giữa, giới hạn chiều rộng và điều chỉnh lề ngang. Khi cần phân biệt điện thoại hẹp, dùng `BaseResponsive.isCompact(context)` để dùng chung ngưỡng của dự án.
+- Dùng `BaseAdaptiveGrid` cho lưới cần giảm số cột và `BaseAdaptiveRow` cho các trường hoặc nút cần chuyển từ hàng ngang sang xếp dọc. Giữ kích thước nút, biểu tượng và vùng chạm theo chuẩn base khi bố cục thay đổi.
+- Khi thay đổi bố cục, kiểm tra màn hình ở các kích thước 320×568, 360×740, 393×851 và 430×932 theo `test/responsive_cases.dart`, kể cả khi tăng cỡ chữ. Nội dung phải đọc được, các nút phải bấm được và bố cục không bị tràn.
+
+### Loading skeleton dùng chung
+
+- Mọi màn hình tạo mới hoặc cập nhật về sau khi tải dữ liệu (tải lần đầu và kéo làm mới / refresh) phải hiển thị loading skeleton bằng `BaseSkeleton` trong `lib/base/widget/base_skeleton.dart` (cùng `BaseSkeleton.block`), thống nhất hiệu ứng shimmer như màn trang chủ quản lý (`ManagerHomeView`, `ManagerRevenueChart`).
+- Truyền `placeholder` bám sát bố cục thật của thẻ, danh sách hoặc biểu đồ và giữ kích thước qua `child` của `BaseSkeleton` để tránh giật giao diện khi dữ liệu tải xong.
+- Không dùng spinner xoay toàn màn hình thay cho vùng nội dung dữ liệu và không tự viết hiệu ứng shimmer riêng lẻ; dùng màu mặc định của lớp base (`BaseColor.skeletonBase`, `BaseColor.skeletonHighlight`).
+
 ## 8. Flutter Verification
 
 Sau khi chỉnh sửa code, thực hiện:
@@ -147,3 +177,9 @@ Sau khi chỉnh sửa code, thực hiện:
 
 Nếu phát hiện lỗi mới do thay đổi vừa thực hiện,
 phải xử lý trước khi báo cáo hoàn thành.
+
+## Quy tắc nút cho toàn ứng dụng
+
+- Dùng `BaseButton` cho nút hành động, nút biểu tượng, tab và bộ chọn. Chọn loại nút theo chức năng.
+- Màn hình chỉ cung cấp nội dung, kích thước, hành động và trạng thái. Màu nền, chữ, biểu tượng, viền, gradient và phản hồi khi tương tác do lớp base quản lý.
+- Khi cần kiểu nút mới, bổ sung kiểu dùng chung trong `lib/base/button/`. Không ghi đè màu bằng widget con hoặc tạo nút Material trực tiếp trong màn hình.

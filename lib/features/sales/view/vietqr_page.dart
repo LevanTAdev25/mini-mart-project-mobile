@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:mini_mart_flutter/base/button/base_button.dart';
 import 'package:get/get.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
 import 'package:mini_mart_flutter/const/sales_strings.dart';
@@ -58,11 +59,13 @@ class _VietQrPageState extends State<VietQrPage> {
       builder: (ctx) => AlertDialog(
         title: const Text(SalesStrings.qrCancelAsk),
         actions: [
-          TextButton(
+          BaseButton.action(
+            role: BaseButtonRole.text,
             onPressed: () => Navigator.pop(ctx, false),
             child: const Text(SalesStrings.qrKeep),
           ),
-          FilledButton(
+          BaseButton.action(
+            role: BaseButtonRole.filled,
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text(SalesStrings.cancel),
           ),

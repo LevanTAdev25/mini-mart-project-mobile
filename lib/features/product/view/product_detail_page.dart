@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mini_mart_flutter/const/base_text_styles.dart';
 import 'package:get/get.dart';
 import 'package:mini_mart_flutter/base/widget/base_snack_bar.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
@@ -81,18 +82,8 @@ class _ProductDetailPageState extends BaseProductForm<ProductDetailPage> {
               ),
             ],
           ),
-          Text(
-            _product.name,
-            style: const TextStyle(
-              fontSize: 19,
-              fontWeight: FontWeight.w800,
-              color: BaseColor.tetInk,
-            ),
-          ),
-          if (products.canManage)
-            ..._stockFields()
-          else
-            _infoRow(ProductStrings.baseUnit, _product.baseUnit),
+          Text(_product.name, style: BaseTextStyles.screenTitle),
+          ..._stockFields(),
         ],
       ),
     );
@@ -104,15 +95,18 @@ class _ProductDetailPageState extends BaseProductForm<ProductDetailPage> {
         ? ProductStrings.emptyValue
         : '$stock ${_product.baseUnit}';
     return [
+      if (!products.canManage)
+        _infoRow(ProductStrings.baseUnit, _product.baseUnit),
       _infoRow(
         ProductStrings.availableStock,
         stockText,
         valueColor: BaseColor.tetCrimsonText,
       ),
-      _infoRow(
-        ProductStrings.lowStockThreshold,
-        '${_product.threshold} ${_product.baseUnit}',
-      ),
+      if (products.canManage)
+        _infoRow(
+          ProductStrings.lowStockThreshold,
+          '${_product.threshold} ${_product.baseUnit}',
+        ),
     ];
   }
 
@@ -121,14 +115,7 @@ class _ProductDetailPageState extends BaseProductForm<ProductDetailPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            ProductStrings.units,
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
-              color: BaseColor.tetInk,
-            ),
-          ),
+          const Text(ProductStrings.units, style: BaseTextStyles.sectionTitle),
           const SizedBox(height: 8),
           for (var i = 0; i < _product.units.length; i++) ...[
             if (i > 0) const Divider(height: 1, color: BaseColor.tetGoldBorder),

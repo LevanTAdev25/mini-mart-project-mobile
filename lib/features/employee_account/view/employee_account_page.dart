@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:mini_mart_flutter/const/base_text_styles.dart';
 import 'package:get/get.dart';
 import 'package:mini_mart_flutter/base/widget/base_snack_bar.dart';
 import 'package:mini_mart_flutter/base/appbar/base_app_bar.dart';
-import 'package:mini_mart_flutter/base/button/base_primary_button.dart';
+import 'package:mini_mart_flutter/base/button/base_button.dart';
 import 'package:mini_mart_flutter/base/form/base_text_form_field.dart';
 import 'package:mini_mart_flutter/base/widget/base_widget.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
@@ -66,26 +67,22 @@ class EmployeeAccountPage extends BaseGetWidget<EmployeeAccountController> {
   }
 
   Widget _buildHeader(BuildContext context) {
-    final text = Theme.of(context).textTheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           StringValue.employeeAccountEyebrow,
-          style: text.labelSmall?.copyWith(
-            color: BaseColor.primary,
-            fontWeight: FontWeight.w800,
-          ),
+          style: BaseTextStyles.button.copyWith(color: BaseColor.primary),
         ),
         const SizedBox(height: BaseSpacing.space4),
         Text(
           StringValue.employeeAccountTitle,
-          style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w900),
+          style: BaseTextStyles.screenTitle,
         ),
         const SizedBox(height: BaseSpacing.space4),
         Text(
           StringValue.employeeAccountDescription,
-          style: text.bodyMedium?.copyWith(color: BaseColor.muted),
+          style: BaseTextStyles.caption,
         ),
       ],
     );
@@ -127,7 +124,8 @@ class EmployeeAccountPage extends BaseGetWidget<EmployeeAccountController> {
       isSensitive: true,
       textInputAction: TextInputAction.done,
       onFieldSubmitted: (_) => _submit(context),
-      suffixIcon: IconButton(
+      suffixIcon: BaseButton.action(
+        role: BaseButtonRole.icon,
         tooltip: obscure
             ? StringValue.loginShowPassword
             : StringValue.loginHidePassword,
@@ -141,14 +139,10 @@ class EmployeeAccountPage extends BaseGetWidget<EmployeeAccountController> {
   }
 
   Widget _buildRoles(BuildContext context) {
-    final text = Theme.of(context).textTheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          StringValue.accountRole,
-          style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800),
-        ),
+        Text(StringValue.accountRole, style: BaseTextStyles.sectionTitle),
         const SizedBox(height: BaseSpacing.space10),
         Obx(() {
           final selected = controller.role;
@@ -208,7 +202,6 @@ class EmployeeAccountPage extends BaseGetWidget<EmployeeAccountController> {
     IconData icon,
     bool selected,
   ) {
-    final text = Theme.of(context).textTheme;
     return Padding(
       padding: const EdgeInsets.all(BaseSpacing.space8),
       child: Row(
@@ -219,14 +212,8 @@ class EmployeeAccountPage extends BaseGetWidget<EmployeeAccountController> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  title,
-                  style: text.labelLarge?.copyWith(fontWeight: FontWeight.w800),
-                ),
-                Text(
-                  description,
-                  style: text.bodySmall?.copyWith(color: BaseColor.muted),
-                ),
+                Text(title, style: BaseTextStyles.itemTitle),
+                Text(description, style: BaseTextStyles.caption),
               ],
             ),
           ),
@@ -270,7 +257,8 @@ class EmployeeAccountPage extends BaseGetWidget<EmployeeAccountController> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Obx(() => _buildError(context, controller.errorMessage.value)),
-                BasePrimaryButton(
+                BaseButton(
+                  width: double.infinity,
                   label: StringValue.employeeAccountSubmit,
                   trailingIcon: Icons.add_rounded,
                   onPressed: () => _submit(context),

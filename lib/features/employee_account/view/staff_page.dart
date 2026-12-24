@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:mini_mart_flutter/core/routes/app_pages.dart';
+import 'package:mini_mart_flutter/const/role_strings.dart';
 import 'package:get/get.dart';
 import 'package:mini_mart_flutter/base/widget/base_details.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
 import 'package:mini_mart_flutter/const/base_spacing.dart';
 
-import 'package:mini_mart_flutter/base/button/base_primary_button.dart';
+import 'package:mini_mart_flutter/base/button/base_button.dart';
 import 'package:mini_mart_flutter/base/widget/base_widget.dart';
 import 'package:mini_mart_flutter/const/string_value.dart';
 import 'package:mini_mart_flutter/const/invoice_strings.dart';
@@ -19,15 +21,18 @@ class StaffPage extends BaseGetWidget<EmployeeAccountController> {
   @override
   Widget buildWidgets() => ProductLayout(
     title: StringValue.dashboardAccounts,
-    footer: SafeArea(
-      top: false,
-      minimum: BaseSpacing.employeeAccountFooter,
-      child: BasePrimaryButton(
-        label: StringValue.employeeAccountTitle,
-        trailingIcon: Icons.person_add_alt_rounded,
-        onPressed: _create,
-      ),
-    ),
+    footer: !controller.admin
+        ? null
+        : SafeArea(
+            top: false,
+            minimum: BaseSpacing.employeeAccountFooter,
+            child: BaseButton(
+              width: double.infinity,
+              label: StringValue.employeeAccountTitle,
+              trailingIcon: Icons.person_add_alt_rounded,
+              onPressed: _create,
+            ),
+          ),
     body: Obx(_body),
   );
 
@@ -63,7 +68,8 @@ class StaffPage extends BaseGetWidget<EmployeeAccountController> {
             );
           }
           if (more) {
-            return TextButton(
+            return BaseButton.action(
+              role: BaseButtonRole.text,
               onPressed: () => controller.loadStaff(next: true),
               child: const Text(InvoiceStrings.more),
             );
@@ -84,10 +90,16 @@ class StaffPage extends BaseGetWidget<EmployeeAccountController> {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     spacing: BaseSpacing.space16,
     children: [
-      const ProductHeading(
+      ProductHeading(
         eyebrow: StringValue.staffHeading,
         title: StringValue.employees,
-        subtitle: StringValue.staffHint,
+        subtitle: controller.admin ? StringValue.staffHint : RoleStrings.staff,
+      ),
+      BaseButton.action(
+        role: BaseButtonRole.outlined,
+        onPressed: () => Get.toNamed<void>(AppPages.roles),
+        icon: const Icon(Icons.badge_outlined),
+        child: const Text(RoleStrings.title),
       ),
       ProductFields(
         children: [
@@ -151,7 +163,9 @@ class StaffPage extends BaseGetWidget<EmployeeAccountController> {
                 ? '${StringValue.accountUserId} #${user.id}'
                 : '@${user.username}',
             tint: user.active ? BaseColor.lavender : BaseColor.peach,
-            trailing: user.role == 'ADMIN' ? null : _menu(user),
+            trailing: !controller.admin || user.role == 'ADMIN'
+                ? null
+                : _menu(user),
           ),
           Wrap(
             spacing: BaseSpacing.space6,

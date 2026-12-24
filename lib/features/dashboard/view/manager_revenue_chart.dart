@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:mini_mart_flutter/const/base_text_styles.dart';
+import 'package:mini_mart_flutter/base/button/base_button.dart';
 import 'package:mini_mart_flutter/base/responsive/base_fit_text.dart';
 import 'package:mini_mart_flutter/base/widget/base_skeleton.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
@@ -51,9 +53,17 @@ class ManagerRevenueChart extends StatelessWidget {
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: BaseColor.chartBorder),
       ),
-      child: showSkeleton
-          ? BaseSkeleton(placeholder: _buildPlaceholder(), child: content)
-          : content,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _buildHeader(useThousand: useThousand),
+          const SizedBox(height: 12),
+          if (showSkeleton)
+            BaseSkeleton(placeholder: _buildPlaceholder(), child: content)
+          else
+            content,
+        ],
+      ),
     );
   }
 
@@ -65,8 +75,6 @@ class ManagerRevenueChart extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _buildHeader(useThousand: useThousand),
-        const SizedBox(height: 12),
         if (!hasData)
           _buildEmpty()
         else ...[
@@ -101,11 +109,7 @@ class ManagerRevenueChart extends StatelessWidget {
             children: [
               const BaseFitText(
                 ManagerHomeStrings.chartTitle,
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                  color: BaseColor.chartTitle,
-                ),
+                style: BaseTextStyles.sectionTitle,
               ),
               const SizedBox(height: 2),
               BaseFitText(
@@ -119,7 +123,13 @@ class ManagerRevenueChart extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 8),
-        _RangeSwitch(range: range, onChanged: onRangeChanged),
+        Flexible(
+          flex: 2,
+          child: Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: _RangeSwitch(range: range, onChanged: onRangeChanged),
+          ),
+        ),
       ],
     );
   }
@@ -154,11 +164,7 @@ class ManagerRevenueChart extends StatelessWidget {
           const Text(
             ManagerHomeStrings.chartEmpty,
             textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-              color: BaseColor.chartTitle,
-            ),
+            style: BaseTextStyles.itemTitle,
           ),
           const SizedBox(height: 4),
           const Text(
@@ -176,23 +182,6 @@ class ManagerRevenueChart extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  BaseSkeleton.block(width: 96, height: 15),
-                  const SizedBox(height: 6),
-                  BaseSkeleton.block(width: 68, height: 11),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            BaseSkeleton.block(width: 150, height: 36, radius: 12),
-          ],
-        ),
-        const SizedBox(height: 12),
         Expanded(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.end,
@@ -263,49 +252,12 @@ class _RangeSwitch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: 40,
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: BaseColor.chartSwitchBg,
-        borderRadius: BorderRadius.circular(13),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _buildSegment(
-            ManagerHomeStrings.chartSevenDays,
-            ManagerChartRange.sevenDays,
-          ),
-          _buildSegment(
-            ManagerHomeStrings.chartSixMonths,
-            ManagerChartRange.sixMonths,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSegment(String label, ManagerChartRange target) {
-    final active = range == target;
-    return GestureDetector(
-      onTap: () => onChanged(target),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: active ? BaseColor.chartActiveBar : BaseColor.transparent,
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 12.5,
-            fontWeight: active ? FontWeight.w600 : FontWeight.w500,
-            color: active ? BaseColor.white : BaseColor.chartSwitchInactiveText,
-          ),
-        ),
+    return BaseButton.rangeSelector(
+      firstLabel: ManagerHomeStrings.chartSevenDays,
+      secondLabel: ManagerHomeStrings.chartSixMonths,
+      secondSelected: range == ManagerChartRange.sixMonths,
+      onChanged: (second) => onChanged(
+        second ? ManagerChartRange.sixMonths : ManagerChartRange.sevenDays,
       ),
     );
   }

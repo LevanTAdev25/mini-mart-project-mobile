@@ -59,6 +59,23 @@ void _reject(RequestOptions o, RequestInterceptorHandler h, int code) {
 }
 
 void main() {
+  test('Password change rotates both tokens and keeps the user', () async {
+    final auth = _withMock((options, handler) {
+      expect(options.uri.path, StringValue.apiChangePassword);
+      handler.resolve(
+        Response(
+          requestOptions: options,
+          statusCode: 200,
+          data: {'accessToken': 'new', 'refreshToken': 'second'},
+        ),
+      );
+    });
+    final user = auth.value.user;
+    await auth.changePassword('current', 'next');
+    expect(auth.value.user, same(user));
+    expect(auth.accessToken, 'new');
+    expect(auth.value.refreshToken, 'second');
+  });
   testWidgets(
     'Refresh runs at minute 14, renews its timer and stops at logout',
     (tester) async {

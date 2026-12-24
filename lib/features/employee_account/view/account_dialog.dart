@@ -1,3 +1,4 @@
+import 'package:mini_mart_flutter/base/button/base_button.dart';
 import 'package:mini_mart_flutter/base/widget/base_details.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
 import 'package:mini_mart_flutter/const/base_spacing.dart';
@@ -67,11 +68,13 @@ class _AccountDialogState extends State<AccountDialog> {
     scrollable: true,
     content: _form(context),
     actions: [
-      TextButton(
+      BaseButton.action(
+        role: BaseButtonRole.text,
         onPressed: busy ? null : () => Navigator.pop(context),
         child: const Text(InvoiceStrings.cancel),
       ),
-      FilledButton(
+      BaseButton.action(
+        role: BaseButtonRole.filled,
         onPressed: busy ? null : _save,
         child: busy
             ? const SizedBox.square(
@@ -328,12 +331,19 @@ class _AccountDialogState extends State<AccountDialog> {
       decoration: const InputDecoration(labelText: StringValue.accountRole),
       initialValue: role,
       isExpanded: true,
-      items: const [
-        DropdownMenuItem(
+      items: [
+        if (!EmployeeRole.values.any(
+          (v) => v.apiValue == widget.employee?.role,
+        ))
+          DropdownMenuItem(
+            value: widget.employee!.role,
+            child: Text(widget.employee!.role),
+          ),
+        const DropdownMenuItem(
           value: 'MANAGER',
           child: Text(StringValue.employeeManager),
         ),
-        DropdownMenuItem(
+        const DropdownMenuItem(
           value: 'CASHIER',
           child: Text(StringValue.employeeCashier),
         ),

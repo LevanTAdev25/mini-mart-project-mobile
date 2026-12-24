@@ -1,4 +1,8 @@
 abstract final class ProductStrings {
+  static const loadMore = 'Tải thêm sản phẩm';
+  static const baseRequired = 'Cần ít nhất một đơn vị có hệ số quy đổi bằng 1.';
+  static const expiryPast = 'Hạn sử dụng phải sau ngày hôm nay.';
+  static const duplicateBatch = 'Mã lô đã tồn tại cho sản phẩm này.';
   static const alert = 'Cảnh báo sắp hết hàng',
       alertHint =
           'Sản phẩm xuất hiện trong mục Sắp hết khi tồn kho bán được bằng hoặc thấp hơn ngưỡng này.';

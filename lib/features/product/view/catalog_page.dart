@@ -114,7 +114,16 @@ class CatalogPage extends BaseGetWidget<ProductController> {
     );
     if (!context.mounted || code == null || !products.hasSession) return;
     if (products.inactive.value) {
-      final match = products.inactiveBarcode(code);
+      Product? match;
+      try {
+        match = await products.inactiveBarcode(code);
+      } catch (_) {
+        if (context.mounted) {
+          BaseSnackBar.error(context, ProductStrings.loadError);
+        }
+        return;
+      }
+      if (!context.mounted) return;
       if (match == null) {
         BaseSnackBar.error(context, ProductStrings.inactiveLookupError);
         return;

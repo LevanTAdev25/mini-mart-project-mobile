@@ -17,7 +17,8 @@ abstract final class BaseColor {
   static const posGreen = Color(0xFF008665);
   static const posMint = Color(0xFFECFDF5);
   static const posGradient = LinearGradient(
-    colors: [Color(0xFF700F1D), Color(0xFFB72434)],
+    colors: [tetHeroStart, tetHeroMid, tetHeroEnd],
+    stops: [0.0, 0.55, 1.0],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
@@ -58,9 +59,9 @@ abstract final class BaseColor {
   static const tetHeroStart = Color(0xFF8E1410);
   static const tetHeroMid = Color(0xFFC8261A);
   static const tetHeroEnd = Color(0xFFF26B21);
-  static const tetButtonStart = Color(0xFFC41E32);
-  static const tetButtonMid = Color(0xFF961227);
-  static const tetButtonEnd = Color(0xFF650A19);
+  static const tetButtonStart = tetHeroStart;
+  static const tetButtonMid = tetHeroMid;
+  static const tetButtonEnd = tetHeroEnd;
   static const tetBurgundy = Color(0xFF881337);
   static const tetCrimsonText = Color(0xFF7A1120);
   static const tetGoldBorder = Color(0xFFEFE2C8);
@@ -86,11 +87,14 @@ abstract final class BaseColor {
   static const tetFabShadow = Color(0x4D650A19);
   static const tetGlassOverlay = Color(0x38FFFFFF);
   static const tetGlassBorder = Color(0xBFFFFFFF);
+  static const tetTabSurface = Color(0xEBFFFDF8);
+  static const tetTabBorder = Color(0xFFE8DBC5);
+  static const tetTabInk = Color(0xFF634E42);
+  static const tetTabShadow = Color(0x0D8A662A);
   static const tetWarmWhite = Color(0xFFFFFDF7);
 
   // Manager V2 Revenue Chart palette
   static const chartBorder = Color(0xFFECD6B6);
-  static const chartTitle = Color(0xFF142035);
   static const chartMuted = Color(0xFF526178);
   static const chartSwitchBg = Color(0xFFF7F1EB);
   static const chartSwitchInactiveText = Color(0xFF543F3B);

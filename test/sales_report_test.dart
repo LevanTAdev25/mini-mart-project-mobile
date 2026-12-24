@@ -4,6 +4,40 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mini_mart_flutter/features/sales_report/model/sales_report.dart';
 
 void main() {
+  test(
+    'Shift report accepts nullable losses and top products use net sales',
+    () {
+      final data = parseReport({
+        'groupBy': 'shift',
+        'rows': [
+          {
+            'bucket': 3,
+            'orderCount': 1,
+            'ordersWithoutCost': 0,
+            'cogs': 1,
+            'grossProfit': 4,
+            'revenue': 5,
+            'inventoryLoss': null,
+            'netProfitEstimate': null,
+            'refundedCount': 2,
+            'refundedTotal': '2.35',
+          },
+        ],
+      }, ReportGroup.shift);
+      expect(data.rows.single.refundedTotal, 235);
+      expect(data.rows.single.refundedCount, 2);
+      expect(data.rows.single.inventoryLoss, isNull);
+      expect(data.rows.single.netProfit, isNull);
+      final product = parseBestSeller({
+        'name': 'Milk',
+        'totalBaseQty': 1,
+        'grossRevenue': 10,
+        'netRevenue': 8,
+      });
+      expect(product.grossRevenue, 1000);
+      expect(product.revenue, 800);
+    },
+  );
   test('Top products uses only dates, Excel keeps the sales filters', () async {
     final dio = Dio(BaseOptions(baseUrl: 'https://example.invalid'));
     final repo = SalesReportRepository(dio);

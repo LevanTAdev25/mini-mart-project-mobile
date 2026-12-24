@@ -194,26 +194,37 @@ class CashierHomeView extends GetView<DashboardController> {
     spacing: 8,
     children: [
       Expanded(
-        child: FilledButton(
-          style: FilledButton.styleFrom(
-            backgroundColor: BaseColor.pos,
-            padding: const EdgeInsets.symmetric(horizontal: 6),
-          ),
+        child: BaseButton.decorated(
+          appearance: BaseButtonAppearance.primary,
+          height: BaseButtonSize.compact,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
           onPressed: action,
-          child: BaseFitText(label, alignment: Alignment.center),
+          child: BaseFitText(
+            label,
+            alignment: Alignment.center,
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: BaseColor.tetWarmWhite,
+            ),
+          ),
         ),
       ),
       if (open)
         Expanded(
-          child: OutlinedButton(
-            style: OutlinedButton.styleFrom(
-              foregroundColor: BaseColor.pos,
-              side: const BorderSide(color: BaseColor.tetGoldTileBorder),
-            ),
+          child: BaseButton.decorated(
+            appearance: BaseButtonAppearance.cream,
+            height: BaseButtonSize.compact,
+            padding: const EdgeInsets.symmetric(horizontal: 8),
             onPressed: () => onOpen(DashboardDestination.shifts),
             child: const BaseFitText(
               StringValue.shiftClosingTitle,
               alignment: Alignment.center,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: BaseColor.tetCrimsonText,
+              ),
             ),
           ),
         ),

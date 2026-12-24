@@ -44,6 +44,7 @@ class SalesReportController extends BaseGetxController {
   final best = <BestSeller>[].obs;
   final inventory = RxnInt();
   final byQuantity = false.obs;
+  final includeInactive = false.obs;
   final statsError = RxnString();
 
   Future<void> statistics({bool quantity = false}) async {
@@ -54,7 +55,9 @@ class SalesReportController extends BaseGetxController {
     best.clear();
     inventory.value = null;
     try {
-      inventory.value = await _repository.valuation();
+      inventory.value = await _repository.valuation(
+        includeInactive: includeInactive.value,
+      );
       if (filter.value.shiftId.isEmpty) {
         best.assignAll(await _repository.top(filter.value, quantity));
       }

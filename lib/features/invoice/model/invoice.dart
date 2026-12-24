@@ -12,12 +12,17 @@ typedef InvoicePage = ({List<Invoice> rows, bool hasMore});
 
 final class Invoice {
   Invoice._(Map<String, dynamic> data, bool detail)
-    : id = data['orderId'] as String,
+    : id = _orderId(data['orderId']),
       code = data['orderCode'] as String,
       createdAt = DateTime.parse(data['createdAt'] as String).toUtc(),
       cashierId = data['cashierId'] as int,
       shiftId = data['shiftId'] as int,
       status = data['status'] as String,
+      discountReason = data['discountReason'] as String?,
+      refundMethod = data['refundMethod'] as String?,
+      refundShiftId = data['refundShiftId'] as int?,
+      refundedBy = data['refundedBy']?.toString(),
+      refundedAt = DateTime.tryParse(data['refundedAt']?.toString() ?? ''),
       subtotal = ShiftCash.fromJson(data['subtotal']),
       discount = ShiftCash.fromJson(data['discountTotal']),
       total = ShiftCash.fromJson(data['total']),
@@ -40,10 +45,18 @@ final class Invoice {
   }
 
   final String id, code, status;
+  final String? discountReason, refundMethod, refundedBy;
+  final int? refundShiftId;
+  final DateTime? refundedAt;
   final DateTime createdAt;
   final int cashierId, shiftId, subtotal, discount, total;
   final List<InvoiceItem> items;
   final List<InvoicePayment> payments;
+
+  static String _orderId(Object? value) {
+    if (value is int || value is String) return value.toString();
+    throw const FormatException();
+  }
 
   static InvoiceItem _item(Object? value) {
     if (value case {

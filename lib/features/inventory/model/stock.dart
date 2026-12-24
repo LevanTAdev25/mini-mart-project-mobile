@@ -35,6 +35,14 @@ typedef StockField = ({String label, String value, int change});
 typedef StockPage = ({List<StockRow> rows, bool more});
 const adjustments = ['STOCKTAKE_ADJUST', 'DAMAGED', 'EXPIRED_WRITEOFF'];
 
+String? adjustmentError(StockRow row, String kind, int? change) {
+  if (!validAdjustment(row.qty, kind, change)) return StockStrings.bad;
+  if (change! > 0 && row.status == StockStrings.expired) {
+    return StockStrings.expiredNoAddHint;
+  }
+  return null;
+}
+
 bool validAdjustment(int current, String kind, int? change) {
   if (change == null || change == 0 || !adjustments.contains(kind)) {
     return false;
@@ -179,6 +187,8 @@ StockRow _movement(Map<String, dynamic> m) {
     note: note,
     unit: '',
     fields: [
+      if (kind == 'IMPORT' && m['unitCost'] != null)
+        _field(StockStrings.price, _price(m['unitCost'])),
       _field(StockStrings.before, m['beforeQty']),
       _field(
         StockStrings.change,

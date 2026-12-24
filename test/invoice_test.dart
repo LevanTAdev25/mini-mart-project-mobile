@@ -35,6 +35,72 @@ const order = {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  test('Order history sends only requested status and shift filters', () async {
+    final dio = Dio(BaseOptions(baseUrl: 'https://example.invalid'));
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (o, h) {
+          expect(o.uri.queryParameters, {
+            'page': '1',
+            'pageSize': '20',
+            'status': 'PENDING_PAYMENT',
+            'shiftId': '3',
+          });
+          h.resolve(
+            Response(
+              requestOptions: o,
+              statusCode: 200,
+              data: {'rows': [], 'page': 1, 'pageSize': 20, 'hasMore': false},
+            ),
+          );
+        },
+      ),
+    );
+    final result = await InvoiceRepository(
+      dio,
+    ).history(1, shiftId: 3, status: 'PENDING_PAYMENT');
+    expect(result.rows, isEmpty);
+  });
+  test('Only manager cash returns use the current open shift', () async {
+    final dio = Dio(BaseOptions(baseUrl: 'https://example.invalid'));
+    final calls = <RequestOptions>[];
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (o, h) {
+          calls.add(o);
+          final data = o.uri.path.endsWith('/current')
+              ? {
+                  'shiftId': 8,
+                  'openingCash': 0,
+                  'openedAt': '2026-12-24T03:00:00Z',
+                }
+              : {...order, if (o.method == 'POST') 'status': 'REFUNDED'};
+          h.resolve(Response(requestOptions: o, statusCode: 200, data: data));
+        },
+      ),
+    );
+    final repo = InvoiceRepository(dio);
+    final admin = InvoiceController(repo, orderId: '42', canRefund: true);
+    final manager = InvoiceController(
+      repo,
+      orderId: '42',
+      canRefund: true,
+      canRefundCash: true,
+    );
+    await admin.reload();
+    await manager.reload();
+    calls.clear();
+    await admin.refund(admin.detail.value!, 'Đổi hàng', cash: true);
+    await manager.refund(manager.detail.value!, '  x ', cash: true);
+    expect(calls, isEmpty);
+    await manager.refund(manager.detail.value!, 'Đổi hàng', cash: true);
+    expect(calls.first.uri.path, '/api/shifts/current');
+    expect(calls[1].data, {
+      'note': 'Đổi hàng',
+      'refundMethod': 'CASH',
+      'refundShiftId': 8,
+    });
+  });
   test('Refund once and reload the order status', () async {
     final dio = Dio(BaseOptions(baseUrl: 'https://example.invalid'));
     var returns = 0;
@@ -43,6 +109,7 @@ void main() {
         onRequest: (o, h) {
           if (o.method == 'POST') {
             expect(o.uri.path, '/api/orders/42/return');
+            expect(o.data, {'note': 'Đổi hàng', 'refundMethod': 'BANK'});
             returns++;
           }
           h.resolve(
@@ -61,9 +128,12 @@ void main() {
       canRefund: true,
     );
     await c.reload();
-    expect(await c.refund(c.detail.value!), InvoiceStrings.refunded);
+    expect(
+      await c.refund(c.detail.value!, 'Đổi hàng'),
+      InvoiceStrings.refunded,
+    );
     expect(c.refundable, isFalse);
-    await c.refund(c.detail.value!);
+    await c.refund(c.detail.value!, 'Đổi hàng');
     expect(returns, 1);
   });
   test('Read decimal prices, Vietnam date and split payments', () {

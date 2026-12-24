@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:mini_mart_flutter/const/base_text_styles.dart';
+import 'package:mini_mart_flutter/base/button/base_button.dart';
+import 'package:mini_mart_flutter/base/responsive/base_fit_text.dart';
 import 'package:mini_mart_flutter/base/widget/base_snack_bar.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
 import 'package:mini_mart_flutter/const/inventory_strings.dart';
@@ -84,9 +87,7 @@ class ManagerBatchDetailPage extends StatelessWidget {
           ),
           Text(
             StockStrings.batchRatio(row.qty, row.initialQty, row.unit),
-            style: const TextStyle(
-              fontSize: 28,
-              fontWeight: FontWeight.w800,
+            style: BaseTextStyles.metric.copyWith(
               color: BaseColor.tetWarmWhite,
             ),
           ),
@@ -147,11 +148,9 @@ class ManagerBatchDetailPage extends StatelessWidget {
             label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: emphasize ? FontWeight.w700 : FontWeight.w500,
-              color: emphasize ? BaseColor.tetInk : BaseColor.tetMuted,
-            ),
+            style: emphasize
+                ? BaseTextStyles.itemTitle
+                : BaseTextStyles.body.copyWith(color: BaseColor.tetMuted),
           ),
         ),
         const SizedBox(width: 8),
@@ -161,11 +160,11 @@ class ManagerBatchDetailPage extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.end,
-            style: TextStyle(
-              fontSize: emphasize ? 16 : 14.5,
-              fontWeight: emphasize ? FontWeight.w800 : FontWeight.w700,
-              color: valueColor ?? BaseColor.tetInk,
-            ),
+            style:
+                (emphasize
+                        ? BaseTextStyles.sectionTitle
+                        : BaseTextStyles.itemTitle)
+                    .copyWith(color: valueColor),
           ),
         ),
       ],
@@ -298,20 +297,16 @@ class _ManagerBatchAdjustPageState extends State<ManagerBatchAdjustPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 10,
         children: [
-          Text(
-            row.title,
-            style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
-              color: BaseColor.tetInk,
-            ),
-          ),
+          Text(row.title, style: BaseTextStyles.sectionTitle),
           _summaryRow(
             StockStrings.batchCode,
             row.caption,
             color: BaseColor.tetCrimsonText,
           ),
-          _summaryRow(StockStrings.systemStock, '${row.qty} ${row.unit}'.trim()),
+          _summaryRow(
+            StockStrings.systemStock,
+            '${row.qty} ${row.unit}'.trim(),
+          ),
         ],
       ),
     );
@@ -319,24 +314,14 @@ class _ManagerBatchAdjustPageState extends State<ManagerBatchAdjustPage> {
 
   Widget _buildFormCard() {
     final delta = _delta;
-    final valid = validAdjustment(widget.row.qty, _kind, delta);
+    final valid = adjustmentError(widget.row, _kind, delta) == null;
     final after = delta == null ? widget.row.qty : widget.row.qty + delta;
     return ManagerProductCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 14,
         children: [
-          ManagerProductField(
-            label: _isStocktake
-                ? StockStrings.countedQty
-                : StockStrings.damagedQty,
-            controller: _qtyController,
-            hintText: _isStocktake
-                ? StockStrings.countedQtyHint
-                : StockStrings.damagedQtyHint,
-            validator: _validateQty,
-            keyboardType: TextInputType.number,
-          ),
+          _quantityField(),
           if (delta != null) ...[
             _summaryRow(
               StockStrings.differenceLabel,
@@ -363,6 +348,16 @@ class _ManagerBatchAdjustPageState extends State<ManagerBatchAdjustPage> {
       ),
     );
   }
+
+  Widget _quantityField() => ManagerProductField(
+    label: _isStocktake ? StockStrings.countedQty : StockStrings.damagedQty,
+    controller: _qtyController,
+    hintText: _isStocktake
+        ? StockStrings.countedQtyHint
+        : StockStrings.damagedQtyHint,
+    validator: _validateQty,
+    keyboardType: TextInputType.number,
+  );
 
   Widget _summaryRow(
     String label,
@@ -406,12 +401,13 @@ class _ManagerBatchAdjustPageState extends State<ManagerBatchAdjustPage> {
     final parsed = int.tryParse(value?.trim() ?? '');
     if (parsed == null || parsed < 0) return StockStrings.bad;
     final delta = _isStocktake ? parsed - widget.row.qty : -parsed;
-    if (!validAdjustment(widget.row.qty, _kind, delta)) return StockStrings.bad;
-    return null;
+    return adjustmentError(widget.row, _kind, delta);
   }
 
   String? _validateNote(String? value) {
-    if ((value?.trim().length ?? 0) < 3) return StockStrings.reasonRequiredError;
+    if ((value?.trim().length ?? 0) < 3) {
+      return StockStrings.reasonRequiredError;
+    }
     return null;
   }
 
@@ -463,43 +459,20 @@ class _ModePill extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: BaseColor.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: Container(
-          height: 42,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            color: selected ? null : BaseColor.tetCreamSurface,
-            gradient: selected
-                ? const LinearGradient(
-                    colors: [
-                      BaseColor.tetButtonStart,
-                      BaseColor.tetButtonMid,
-                      BaseColor.tetButtonEnd,
-                    ],
-                  )
-                : null,
-            border: Border.all(
-              color: selected
-                  ? BaseColor.tetGoldButtonBorder
-                  : BaseColor.tetGoldTileBorder,
-            ),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-              color: selected ? BaseColor.tetWarmWhite : BaseColor.tetInk,
-            ),
-          ),
-        ),
+  Widget build(BuildContext context) => BaseButton.decorated(
+    onPressed: onTap,
+    selected: selected,
+    height: BaseButtonSize.secondary,
+    targetHeight: BaseButtonSize.secondary,
+    appearance: BaseButtonAppearance.batch,
+    child: BaseFitText(
+      label,
+      alignment: Alignment.center,
+      style: TextStyle(
+        fontSize: 14,
+        fontWeight: FontWeight.w700,
+        color: BaseButtonAppearance.batch.foreground(selected),
       ),
-    );
-  }
+    ),
+  );
 }

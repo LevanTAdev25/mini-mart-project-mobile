@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:mini_mart_flutter/const/base_text_styles.dart';
+import 'package:mini_mart_flutter/base/button/base_button.dart';
 import 'package:get/get.dart';
 import 'package:mini_mart_flutter/base/appbar/base_app_bar.dart';
-import 'package:mini_mart_flutter/base/button/base_primary_button.dart';
 import 'package:mini_mart_flutter/base/widget/base_widget.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
 import 'package:mini_mart_flutter/const/base_size.dart';
@@ -121,10 +122,18 @@ class ShiftPage extends BaseGetWidget<ShiftController> {
         controller.pending,
         controller.review,
       ),
-      ShiftScreen.pendingDetail => buildPendingDetail(
-        context,
-        controller.selectedPending!,
-      ),
+      ShiftScreen.pendingDetail => [
+        ...buildPendingDetail(context, controller.selectedPending!),
+        if (controller.ownShift)
+          shiftInfo(StringValue.selfApproval)
+        else
+          TextField(
+            decoration: const InputDecoration(
+              labelText: StringValue.approvalNote,
+            ),
+            onChanged: (text) => controller.approvalNote = text,
+          ),
+      ],
       ShiftScreen.approved => buildApprovedShift(
         context,
         controller.selectedPending!,
@@ -186,17 +195,11 @@ class ShiftPage extends BaseGetWidget<ShiftController> {
         children: [
           Text(
             StringValue.dashboardShiftOpen,
-            style: text.labelSmall?.copyWith(
-              color: BaseColor.lime,
-              fontWeight: FontWeight.w800,
-            ),
+            style: BaseTextStyles.button.copyWith(color: BaseColor.lime),
           ),
           Text(
             shiftNumber(shift.id),
-            style: text.headlineSmall?.copyWith(
-              color: BaseColor.white,
-              fontWeight: FontWeight.w900,
-            ),
+            style: BaseTextStyles.screenTitle.copyWith(color: BaseColor.white),
           ),
           if (shift.openedAt case final openedAt?)
             Text(
@@ -239,7 +242,7 @@ class ShiftPage extends BaseGetWidget<ShiftController> {
       ),
       child: ListTile(
         shape: RoundedRectangleBorder(borderRadius: radius),
-        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(title, style: BaseTextStyles.itemTitle),
         subtitle: Text(subtitle),
         trailing: const Icon(
           Icons.chevron_right_rounded,
@@ -268,7 +271,8 @@ class ShiftPage extends BaseGetWidget<ShiftController> {
               constraints: const BoxConstraints(
                 maxWidth: BaseSize.contentMaxWidth,
               ),
-              child: BasePrimaryButton(
+              child: BaseButton(
+                width: double.infinity,
                 label: label,
                 trailingIcon: icon,
                 onPressed: busy
@@ -325,6 +329,11 @@ class ShiftPage extends BaseGetWidget<ShiftController> {
       ShiftScreen.pending
           when controller.pending == null && controller.error.value != null =>
         (StringValue.shiftReloadPending, null, controller.showPending),
+      ShiftScreen.pendingDetail when controller.ownShift => (
+        StringValue.shiftSeePending,
+        null,
+        controller.backFromReview,
+      ),
       ShiftScreen.pendingDetail => (
         StringValue.shiftApprove,
         Icons.check_rounded,

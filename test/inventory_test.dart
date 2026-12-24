@@ -19,6 +19,16 @@ void main() {
       'expiryDate': '2022-09-08T00:00:00Z',
     });
     expect(row.status, StockStrings.expired);
+    expect(
+      adjustmentError(row, 'STOCKTAKE_ADJUST', 2),
+      StockStrings.expiredNoAddHint,
+    );
+    expect(adjustmentError(row, 'EXPIRED_WRITEOFF', -2), isNull);
+    final blocked = stockRow(StockTab.batches, {...batch, 'status': 'EXPIRED'});
+    expect(
+      adjustmentError(blocked, 'STOCKTAKE_ADJUST', 1),
+      StockStrings.expiredNoAddHint,
+    );
     expect(row.expiry, '08/09/2022');
     expect(row.caption, 'B-01');
     expect(row.fields.map((f) => f.value), ['10 box', '3 box', '6.000 đ', '—']);

@@ -2,7 +2,8 @@ import 'package:mini_mart_flutter/features/shift/view/shift_bottom_sheet.dart';
 import 'package:mini_mart_flutter/base/appbar/base_account_menu.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:mini_mart_flutter/base/button/base_primary_button.dart';
+import 'package:mini_mart_flutter/base/button/base_button.dart';
+import 'package:mini_mart_flutter/base/widget/base_snack_bar.dart';
 import 'package:mini_mart_flutter/base/widget/base_widget.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
 import 'package:mini_mart_flutter/const/base_spacing.dart';
@@ -98,7 +99,7 @@ class SalesPageState extends State<SalesPage> {
       if (title != null) ProductSection(title: title),
       ProductPanel(child: Text(message)),
       const SizedBox(height: BaseSpacing.space12),
-      BasePrimaryButton(label: action, onPressed: next),
+      BaseButton(width: double.infinity, label: action, onPressed: next),
     ],
   );
 
@@ -137,7 +138,8 @@ class SalesPageState extends State<SalesPage> {
             decoration: InputDecoration(
               hintText: SalesStrings.search,
               fillColor: Colors.white,
-              prefixIcon: IconButton(
+              prefixIcon: BaseButton.action(
+                role: BaseButtonRole.icon,
                 tooltip: SalesStrings.barcodeTitle,
                 onPressed: _openLookup,
                 icon: posIcon('search', 16),
@@ -150,17 +152,18 @@ class SalesPageState extends State<SalesPage> {
     ),
   );
 
-  Widget _scanButton(bool center) => IconButton.filled(
-    tooltip: SalesStrings.scan,
-    onPressed: () => _openLookup(scanOnOpen: true),
-    style: IconButton.styleFrom(
-      backgroundColor: BaseColor.pos,
-      minimumSize: Size.square(center ? 48 : 44),
-      shape: center
-          ? const CircleBorder()
-          : RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+  Widget _scanButton(bool center) => Tooltip(
+    message: SalesStrings.scan,
+    child: BaseButton.decorated(
+      appearance: center
+          ? BaseButtonAppearance.scan
+          : BaseButtonAppearance.primary,
+      semanticLabel: SalesStrings.scan,
+      onPressed: () => _openLookup(scanOnOpen: true),
+      width: center ? 48 : 44,
+      height: center ? 48 : 44,
+      child: posIcon(center ? 'scan1' : 'scan', center ? 24 : 20),
     ),
-    icon: posIcon(center ? 'scan1' : 'scan', center ? 24 : 20),
   );
 
   Widget _product(Product p) => Obx(() {
@@ -212,24 +215,13 @@ class SalesPageState extends State<SalesPage> {
     if (_sales.count == 0) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(16),
-        child: Ink(
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFF600C1D), BaseColor.pos],
-            ),
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: InkWell(
-            onTap: _openCheckout,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
-              child: Row(children: [_cartTotal(), _checkoutLabel()]),
-            ),
-          ),
-        ),
+      child: BaseButton.decorated(
+        appearance: BaseButtonAppearance.primary,
+        width: double.infinity,
+        height: 52,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        onPressed: _openCheckout,
+        child: Row(children: [_cartTotal(), _checkoutLabel()]),
       ),
     );
   }
@@ -333,16 +325,7 @@ class SalesPageState extends State<SalesPage> {
     if (quantity == null) return;
     final message =
         '${SalesStrings.addedToCart}: ${product.name} · $quantity ${unit.name}';
-    ScaffoldMessenger.of(context)
-      ..removeCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(message, maxLines: 2, overflow: TextOverflow.ellipsis),
-          behavior: SnackBarBehavior.floating,
-          margin: const EdgeInsets.fromLTRB(16, 0, 16, 180),
-          duration: const Duration(seconds: 3),
-        ),
-      );
+    BaseSnackBar.success(context, message);
   }
 
   Future<void> _openCheckout() async {

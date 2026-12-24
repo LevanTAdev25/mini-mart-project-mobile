@@ -7,7 +7,7 @@ class BaseApi {
   BaseApi._internal()
     : dio = Dio(
         BaseOptions(
-          baseUrl: "http://localhost:3000",
+          baseUrl: "https://minimart-api-staging.onrender.com",
           connectTimeout: Duration(seconds: 5),
           receiveTimeout: Duration(seconds: 5),
         ),

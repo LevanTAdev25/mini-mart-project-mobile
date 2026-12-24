@@ -16,7 +16,7 @@ class _ReportFilterPage extends _ReportPage {
           ReportStrings.filterDescription,
         ),
         _gap,
-        Text(ReportStrings.group, style: _bold.copyWith(fontSize: 16)),
+        Text(ReportStrings.group, style: BaseTextStyles.sectionTitle),
         const SizedBox(height: BaseSpacing.space6),
         Obx(_groups),
         _gap,
@@ -34,7 +34,8 @@ class _ReportFilterPage extends _ReportPage {
       ],
     ),
     Builder(
-      builder: (context) => BasePrimaryButton(
+      builder: (context) => BaseButton(
+        width: double.infinity,
         label: ReportStrings.apply,
         onPressed: () {
           if (controller.apply()) Navigator.of(context).pop();
@@ -50,16 +51,10 @@ class _ReportFilterPage extends _ReportPage {
         Expanded(
           child: Semantics(
             selected: controller.group.value == group,
-            child: FilledButton(
-              style: FilledButton.styleFrom(
-                padding: EdgeInsets.zero,
-                backgroundColor: controller.group.value == group
-                    ? BaseColor.primary
-                    : BaseColor.lavender,
-                foregroundColor: controller.group.value == group
-                    ? BaseColor.white
-                    : BaseColor.primary,
-              ),
+            child: BaseButton.action(
+              role: BaseButtonRole.period,
+              selected: controller.group.value == group,
+
               onPressed: () => controller.group.value = group,
               child: Text(group.label),
             ),
@@ -76,7 +71,8 @@ class _ReportFilterPage extends _ReportPage {
     ],
   );
 
-  Widget _clear(BuildContext context, Rxn<DateTime> field) => IconButton(
+  Widget _clear(BuildContext context, Rxn<DateTime> field) => BaseButton.action(
+    role: BaseButtonRole.icon,
     tooltip: MaterialLocalizations.of(context).deleteButtonTooltip,
     icon: const Icon(Icons.close, size: BaseSize.icon16),
     onPressed: () => field.value = null,
@@ -88,7 +84,7 @@ class _ReportFilterPage extends _ReportPage {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(label, style: _bold.copyWith(fontSize: 12)),
+          Text(label, style: BaseTextStyles.caption),
           const SizedBox(height: BaseSpacing.space4),
           Material(
             color: BaseColor.surface,

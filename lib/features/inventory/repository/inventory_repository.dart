@@ -28,7 +28,9 @@ class InventoryRepository {
   }
 
   Future<void> adjust(StockRow row, String kind, int delta, String note) async {
-    if (row.id == null || !validAdjustment(row.qty, kind, delta)) {
+    if (row.id == null ||
+        note.trim().length < 3 ||
+        adjustmentError(row, kind, delta) != null) {
       throw const FormatException();
     }
     final response = await _dio.post<Object?>(
@@ -37,7 +39,7 @@ class InventoryRepository {
         'batchId': row.id,
         'type': kind,
         'qtyChange': delta,
-        if (note.trim().isNotEmpty) 'note': note.trim(),
+        'note': note.trim(),
       },
     );
     if (response.data case {

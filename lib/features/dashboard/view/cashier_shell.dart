@@ -39,16 +39,40 @@ class _CashierShellState extends State<CashierShell> {
       safeBottom: false,
       resizeToAvoidBottomInset: false,
       backgroundColor: BaseColor.loginFill,
-      footer: Offstage(
-        offstage: MediaQuery.viewInsetsOf(context).bottom > 0,
-        child: posNavigation(_selected, _select),
-      ),
-      body: IndexedStack(
-        index: _tabs.indexOf(_selected),
-        children: [for (final tab in _tabs) _tab(tab)],
-      ),
+      body: _buildLayout(context),
     ),
   );
+
+  Widget _buildLayout(BuildContext context) {
+    final media = MediaQuery.of(context);
+    final keyboardOpen = media.viewInsets.bottom > 0;
+    final navClearance = keyboardOpen ? 0.0 : media.padding.bottom + 94;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Positioned.fill(
+          child: MediaQuery(
+            data: media.copyWith(
+              padding: media.padding.copyWith(bottom: navClearance),
+            ),
+            child: IndexedStack(
+              index: _tabs.indexOf(_selected),
+              children: [for (final tab in _tabs) _tab(tab)],
+            ),
+          ),
+        ),
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          child: Offstage(
+            offstage: keyboardOpen,
+            child: posNavigation(_selected, _select),
+          ),
+        ),
+      ],
+    );
+  }
 
   Widget _tab(CashierTab tab) {
     if (!_visited.contains(tab)) return const SizedBox.shrink();

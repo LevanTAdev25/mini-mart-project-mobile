@@ -51,8 +51,31 @@ class ShiftRepository {
     return data.map(PendingShift.fromJson).toList(growable: false);
   }
 
-  Future<void> approve(int id) async {
-    final data = await _post(StringValue.apiApproveShiftPath, {'shiftId': id});
+  Future<void> forceClose(int id, int actual, String note) async {
+    final reason = note.trim();
+    if (!ShiftCash.isValidAmount(actual) ||
+        reason.length < 3 ||
+        reason.length > 500) {
+      throw const FormatException();
+    }
+    final data = await _post(StringValue.forceClosePath(id), {
+      'actualCash': ShiftCash.toJson(actual),
+      'note': reason,
+    });
+    if (data case {
+      'shiftId': final int shift,
+      'status': 'CLOSED' || 'PENDING_APPROVAL',
+    } when shift == id) {
+      return;
+    }
+    throw const FormatException();
+  }
+
+  Future<void> approve(int id, {String note = ''}) async {
+    final data = await _post(StringValue.apiApproveShiftPath, {
+      'shiftId': id,
+      if (note.trim().isNotEmpty) 'note': note.trim(),
+    });
     if (data case {
       'shiftId': final int returnedId,
       'status': 'CLOSED',

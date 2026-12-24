@@ -1,6 +1,7 @@
 import 'package:mini_mart_flutter/const/cashier_strings.dart';
 import 'package:mini_mart_flutter/features/invoice/view/invoice_bottom_sheet.dart';
 import 'package:flutter/material.dart';
+import 'package:mini_mart_flutter/base/button/base_button.dart';
 import 'package:get/get.dart';
 import 'package:mini_mart_flutter/base/widget/base_widget.dart';
 import 'package:mini_mart_flutter/const/base_spacing.dart';
@@ -77,7 +78,8 @@ class InvoiceHistoryPage extends BaseGetWidget<InvoiceController> {
           );
         }
         if (more) {
-          return TextButton(
+          return BaseButton.action(
+            role: BaseButtonRole.text,
             onPressed: history.more,
             child: const Text(InvoiceStrings.more),
           );
@@ -269,24 +271,113 @@ class InvoiceHistoryPage extends BaseGetWidget<InvoiceController> {
     return Wrap(
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        TextButton.icon(
+        BaseButton.action(
+          role: BaseButtonRole.text,
           onPressed: () => _pick(context),
           icon: const Icon(Icons.date_range_outlined),
-          label: Text(
+          child: Text(
             dates == null
                 ? InvoiceStrings.filter
                 : '${InvoiceStrings.date(dates.start)} – ${InvoiceStrings.date(dates.end)}',
           ),
         ),
+        BaseButton.action(
+          role: BaseButtonRole.text,
+          icon: const Icon(Icons.filter_alt_outlined),
+          child: Text(
+            [
+              InvoiceStrings.status(
+                controller.status.value ?? InvoiceStrings.all,
+              ),
+              if (controller.shiftId.value case final id?)
+                '${InvoiceStrings.shift} #$id',
+            ].join(' · '),
+          ),
+          onPressed: () => _orderFilters(context),
+        ),
         if (dates != null)
-          IconButton(
-            tooltip: InvoiceStrings.clear,
+          BaseButton.icon(
+            label: InvoiceStrings.clear,
             onPressed: () => controller.filter(null),
-            icon: const Icon(Icons.close),
+            icon: Icons.close,
           ),
       ],
     );
   }
+
+  Future<void> _orderFilters(BuildContext context) async {
+    var status = controller.status.value ?? '';
+    var shift = controller.shiftId.value?.toString() ?? '';
+    final form = GlobalKey<FormState>();
+    final apply = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        scrollable: true,
+        content: Form(
+          key: form,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _statusField(status, (value) => status = value),
+              _shiftField(shift, (value) => shift = value),
+            ],
+          ),
+        ),
+        actions: [
+          BaseButton.action(
+            role: BaseButtonRole.text,
+            onPressed: () => Navigator.pop(dialog, false),
+            child: const Text(InvoiceStrings.clear),
+          ),
+          BaseButton.action(
+            role: BaseButtonRole.filled,
+            onPressed: () {
+              if (form.currentState!.validate()) Navigator.pop(dialog, true);
+            },
+            child: const Text(InvoiceStrings.apply),
+          ),
+        ],
+      ),
+    );
+    if (apply == null || !context.mounted) return;
+    if (!apply) return controller.filterOrder(null, null);
+    final state = status.isEmpty ? null : status;
+    await controller.filterOrder(state, int.tryParse(shift));
+  }
+
+  Widget _statusField(String status, ValueChanged<String> change) =>
+      DropdownButtonFormField<String>(
+        initialValue: status,
+        isExpanded: true,
+        items: [
+          for (final value in ['', ...InvoiceStrings.statuses])
+            DropdownMenuItem(
+              value: value,
+              child: Text(
+                value.isEmpty
+                    ? InvoiceStrings.all
+                    : InvoiceStrings.status(value),
+              ),
+            ),
+        ],
+        onChanged: (value) => change(value!),
+      );
+
+  Widget _shiftField(String shift, ValueChanged<String> change) =>
+      TextFormField(
+        initialValue: shift,
+        keyboardType: TextInputType.number,
+        decoration: const InputDecoration(
+          labelText: InvoiceStrings.shiftFilter,
+        ),
+        onChanged: (value) => change(value.trim()),
+        validator: (value) {
+          final id = value?.trim() ?? '';
+          return id.isEmpty || (int.tryParse(id) ?? 0) > 0
+              ? null
+              : InvoiceStrings.invalidShift;
+        },
+      );
 
   Future<void> _pick(BuildContext context) async {
     final today = InvoiceStrings.vietnam(DateTime.now());

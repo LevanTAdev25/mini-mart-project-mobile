@@ -1,8 +1,8 @@
 import 'package:mini_mart_flutter/base/navigation/base_bottom_navigation.dart';
 import 'package:mini_mart_flutter/base/responsive/base_fit_text.dart';
-import 'package:mini_mart_flutter/base/button/base_primary_button.dart';
 import 'package:mini_mart_flutter/const/base_spacing.dart';
 import 'package:flutter/material.dart';
+import 'package:mini_mart_flutter/base/button/base_button.dart';
 import 'package:mini_mart_flutter/base/widget/base_widget.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
 import 'package:mini_mart_flutter/const/sales_strings.dart';
@@ -117,20 +117,15 @@ Widget posNavigation(
   return floating ? BaseBottomNavigation.floating(child: bar) : bar;
 }
 
-Widget _scanTab(VoidCallback onTap) => DecoratedBox(
-  decoration: BoxDecoration(
-    shape: BoxShape.circle,
-    gradient: BaseColor.posGradient,
-    border: Border.all(color: BaseColor.splashGold, width: 2),
-    boxShadow: const [
-      BoxShadow(color: Color(0x5C7A1226), blurRadius: 16, offset: Offset(0, 6)),
-    ],
-  ),
-  child: IconButton(
-    tooltip: SalesStrings.scan,
+Widget _scanTab(VoidCallback onTap) => Tooltip(
+  message: SalesStrings.scan,
+  child: BaseButton.decorated(
+    appearance: BaseButtonAppearance.scan,
+    semanticLabel: SalesStrings.scan,
     onPressed: onTap,
-    constraints: const BoxConstraints.tightFor(width: 50, height: 50),
-    icon: posIcon('scan1', 24),
+    width: 50,
+    height: 50,
+    child: posIcon('scan1', 24),
   ),
 );
 
@@ -141,27 +136,28 @@ Widget _posTab(
   bool floating,
   VoidCallback tap,
 ) => Expanded(
-  child: Semantics(
+  child: BaseButton.decorated(
+    appearance: BaseButtonAppearance.nav,
     selected: active,
-    child: InkWell(
-      onTap: tap,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        spacing: floating ? 3 : 0,
-        children: [
-          _tabIcon(icon, floating, active),
-          BaseFitText(
-            label,
-            alignment: Alignment.center,
-            style: posText(
-              10,
-              weight: active && floating ? FontWeight.bold : FontWeight.w400,
-              color: active ? BaseColor.pos : BaseColor.posMuted,
-            ),
+    height: BaseButtonSize.icon,
+    padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
+    onPressed: tap,
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      spacing: floating ? 3 : 0,
+      children: [
+        _tabIcon(icon, floating, active),
+        BaseFitText(
+          label,
+          alignment: Alignment.center,
+          style: posText(
+            10,
+            weight: active && floating ? FontWeight.bold : FontWeight.w400,
+            color: active ? BaseColor.pos : BaseColor.posMuted,
           ),
-          if (active) _indicator(floating),
-        ],
-      ),
+        ),
+        if (active) _indicator(floating),
+      ],
     ),
   ),
 );
@@ -197,18 +193,16 @@ Widget _header(
   child: Row(
     spacing: 12,
     children: [
-      IconButton.filledTonal(
-        tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-        style: IconButton.styleFrom(
-          minimumSize: const Size.square(36),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          backgroundColor: BaseColor.posChip,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
+      Tooltip(
+        message: MaterialLocalizations.of(context).backButtonTooltip,
+        child: BaseButton.decorated(
+          appearance: BaseButtonAppearance.back,
+          width: 38,
+          height: 38,
+          semanticLabel: MaterialLocalizations.of(context).backButtonTooltip,
+          onPressed: onBack ?? () => Navigator.maybePop(context),
+          child: posIcon(trailing == null ? 'arrowleft' : 'backwhite', 18),
         ),
-        onPressed: onBack ?? () => Navigator.maybePop(context),
-        icon: posIcon(trailing == null ? 'arrowleft' : 'backwhite', 18),
       ),
       Expanded(
         child: Column(
@@ -244,29 +238,22 @@ Widget saleAction(
   String label,
   VoidCallback? action, {
   bool secondary = false,
-}) {
-  final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(14));
-  final text = Text(
+}) => BaseButton.decorated(
+  appearance: secondary
+      ? BaseButtonAppearance.cream
+      : BaseButtonAppearance.primary,
+  width: double.infinity,
+  height: secondary ? BaseButtonSize.secondary : BaseButtonSize.primary,
+  onPressed: action,
+  child: Text(
     label,
     textAlign: TextAlign.center,
-    style: posBold(14, secondary ? BaseColor.pos : Colors.white),
-  );
-  if (secondary) {
-    return SizedBox(
-      width: double.infinity,
-      child: OutlinedButton(
-        style: OutlinedButton.styleFrom(
-          shape: shape,
-          minimumSize: const Size(0, 46),
-          side: const BorderSide(color: Colors.orange),
-        ),
-        onPressed: action,
-        child: text,
-      ),
-    );
-  }
-  return _primaryAction(action, shape, text);
-}
+    style: posBold(
+      14,
+      secondary ? BaseColor.tetCrimsonText : BaseColor.tetWarmWhite,
+    ),
+  ),
+);
 
 Widget saleRow(String label, String value, {bool strong = false}) => Row(
   spacing: 10,
@@ -321,11 +308,10 @@ Widget saleQuantity(int quantity, VoidCallback add, VoidCallback? remove) =>
       ],
     );
 
-Widget _quantityButton(bool add, VoidCallback action) => IconButton(
+Widget _quantityButton(bool add, VoidCallback action) => BaseButton.action(
+  role: BaseButtonRole.icon,
   tooltip: add ? SalesStrings.plus : SalesStrings.minus,
   onPressed: action,
-  padding: EdgeInsets.zero,
-  constraints: const BoxConstraints.tightFor(width: 40, height: 40),
   icon: Container(
     width: 26,
     height: 26,
@@ -354,30 +340,6 @@ ThemeData _posTheme(ThemeData theme) => theme.copyWith(
   ),
 );
 
-Widget _primaryAction(
-  VoidCallback? action,
-  OutlinedBorder shape,
-  Widget text,
-) => DecoratedBox(
-  decoration: BoxDecoration(
-    gradient: action == null ? null : BaseColor.posGradient,
-    color: BaseColor.posMuted,
-    borderRadius: BorderRadius.circular(14),
-    boxShadow: const [
-      BoxShadow(color: Color(0x40770F22), offset: Offset(0, 6), blurRadius: 12),
-    ],
-  ),
-  child: FilledButton(
-    style: FilledButton.styleFrom(
-      shape: shape,
-      minimumSize: const Size(double.infinity, 48),
-      backgroundColor: Colors.transparent,
-    ),
-    onPressed: action,
-    child: text,
-  ),
-);
-
 class SaleFooter extends StatelessWidget {
   const SaleFooter({
     super.key,
@@ -400,7 +362,8 @@ class SaleFooter extends StatelessWidget {
       minimum: BaseSpacing.employeeAccountFooter,
       child: loading
           ? Center(heightFactor: 1, child: BaseWidget.buildLoading())
-          : BasePrimaryButton(
+          : BaseButton(
+              width: double.infinity,
               label: label,
               onPressed: onPressed,
               trailingIcon: icon,
