@@ -213,84 +213,113 @@ class BaseButton extends StatelessWidget {
     required String secondLabel,
     required bool secondSelected,
     required ValueChanged<bool> onChanged,
-  }) => BaseButton._material(
-    DecoratedBox(
+  }) => BaseButton.segmented<bool>(
+    values: const [false, true],
+    selected: secondSelected,
+    labelOf: (value) => value ? secondLabel : firstLabel,
+    onSelected: onChanged,
+    compact: true,
+  );
+
+  static BaseButton segmented<T>({
+    required List<T> values,
+    required T selected,
+    required String Function(T) labelOf,
+    required ValueChanged<T>? onSelected,
+    bool compact = false,
+    bool raised = false,
+  }) {
+    final index = values.indexOf(selected);
+    final track = DecoratedBox(
       decoration: BoxDecoration(
-        color: BaseColor.chartSwitchBg,
-        borderRadius: BorderRadius.circular(13),
+        color: raised ? BaseColor.reportSegment : BaseColor.chartSwitchBg,
+        borderRadius: BorderRadius.circular(raised ? 14 : 13),
       ),
       child: Padding(
         padding: const EdgeInsets.all(3),
-        child: IntrinsicWidth(
-          child: Stack(
-            children: [
+        child: Stack(
+          children: [
+            if (index >= 0)
               Positioned.fill(
-                top: 4,
-                bottom: 4,
-                child: _rangeIndicator(secondSelected),
+                top: raised ? 0 : 4,
+                bottom: raised ? 0 : 4,
+                child: _segmentIndicator(index, values.length, raised),
               ),
-              Row(
-                children: [
-                  _rangeOption(
-                    firstLabel,
-                    !secondSelected,
-                    () => onChanged(false),
+            Row(
+              children: [
+                for (final value in values)
+                  _segmentOption(
+                    labelOf(value),
+                    value == selected,
+                    onSelected == null ? null : () => onSelected(value),
+                    raised,
                   ),
-                  _rangeOption(
-                    secondLabel,
-                    secondSelected,
-                    () => onChanged(true),
-                  ),
-                ],
-              ),
-            ],
-          ),
+              ],
+            ),
+          ],
         ),
       ),
-    ),
+    );
+    return BaseButton._material(compact ? IntrinsicWidth(child: track) : track);
+  }
+
+  /// White pill of the Manager V2 bars, burgundy fill elsewhere.
+  static BoxDecoration _segmentFace(bool raised) => BoxDecoration(
+    color: raised ? BaseColor.white : BaseColor.chartActiveBar,
+    borderRadius: BorderRadius.circular(raised ? 12 : 10),
+    boxShadow: [
+      if (raised)
+        const BoxShadow(
+          color: BaseColor.tetCardShadow,
+          blurRadius: 4,
+          offset: Offset(0, 1),
+        ),
+    ],
   );
 
-  static Widget _rangeIndicator(bool secondSelected) => Builder(
+  static Widget _segmentIndicator(int index, int count, bool raised) => Builder(
     builder: (context) => AnimatedAlign(
-      alignment: secondSelected
-          ? AlignmentDirectional.centerEnd
-          : AlignmentDirectional.centerStart,
+      alignment: AlignmentDirectional(
+        count == 1 ? 0 : 2 * index / (count - 1) - 1,
+        0,
+      ),
       duration: MediaQuery.disableAnimationsOf(context)
           ? Duration.zero
           : const Duration(milliseconds: 200),
       curve: Curves.easeInOut,
       child: FractionallySizedBox(
-        widthFactor: 0.5,
+        widthFactor: 1 / count,
         heightFactor: 1,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: BaseColor.chartActiveBar,
-            borderRadius: BorderRadius.circular(10),
-          ),
-        ),
+        child: DecoratedBox(decoration: _segmentFace(raised)),
       ),
     ),
   );
 
-  static Widget _rangeOption(
+  static Color _segmentInk(bool selected, bool raised) {
+    if (!selected) {
+      return raised ? BaseColor.tetNavMuted : BaseColor.chartSwitchInactiveText;
+    }
+    return raised ? BaseColor.tetBurgundy : BaseColor.white;
+  }
+
+  static Widget _segmentOption(
     String label,
     bool selected,
-    VoidCallback onPressed,
+    VoidCallback? onPressed,
+    bool raised,
   ) => Expanded(
     child: BaseButton.decorated(
       selected: selected,
       onPressed: onPressed,
       height: BaseButtonSize.compact,
       targetHeight: BaseButtonSize.secondary,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 6),
       child: Center(
         child: BaseFitText(
           label,
           alignment: Alignment.center,
           style: BaseTextStyles.button.copyWith(
-            color: selected
-                ? BaseColor.white
-                : BaseColor.chartSwitchInactiveText,
+            color: _segmentInk(selected, raised),
           ),
         ),
       ),

@@ -6,12 +6,24 @@ class InventoryRepository {
   final Dio _dio;
   static const _adjust = '/api/inventory/adjust';
 
-  Future<StockPage> load(StockTab tab, int page, int filter) async {
+  Future<StockPage> load(
+    StockTab tab,
+    int page,
+    int filter, {
+    int? productId,
+    int? batchId,
+    int? pageSize,
+  }) async {
     final result = await _dio.get<Object?>(
       tab.path,
       queryParameters: {
         if (tab != StockTab.low) 'page': page,
+        if (tab != StockTab.low && pageSize != null) 'pageSize': pageSize,
+        if (tab == StockTab.movements && batchId != null) 'batchId': batchId,
+        if (tab == StockTab.batches && productId != null)
+          'productId': productId,
         if (tab == StockTab.batches && filter == 1) 'expiringInDays': 30,
+        if (tab == StockTab.batches && filter == 3) 'status': 'ACTIVE',
         if (tab == StockTab.batches && filter == 2) 'status': 'EXPIRED',
       },
     );
@@ -27,7 +39,12 @@ class InventoryRepository {
     );
   }
 
-  Future<void> adjust(StockRow row, String kind, int delta, String note) async {
+  Future<StockAdjustment> adjust(
+    StockRow row,
+    String kind,
+    int delta,
+    String note,
+  ) async {
     if (row.id == null ||
         note.trim().length < 3 ||
         adjustmentError(row, kind, delta) != null) {
@@ -44,9 +61,10 @@ class InventoryRepository {
     );
     if (response.data case {
       'batchId': final int id,
-      'afterQty': int(),
+      'beforeQty': final int before,
+      'afterQty': final int after,
     } when id == row.id) {
-      return;
+      return (before: before, after: after);
     }
     throw const FormatException();
   }

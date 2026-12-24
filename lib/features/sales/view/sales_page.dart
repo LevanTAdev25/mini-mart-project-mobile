@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:mini_mart_flutter/base/button/base_button.dart';
 import 'package:mini_mart_flutter/base/widget/base_snack_bar.dart';
-import 'package:mini_mart_flutter/base/widget/base_widget.dart';
+import 'package:mini_mart_flutter/base/widget/base_skeleton.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
 import 'package:mini_mart_flutter/const/base_spacing.dart';
 import 'package:mini_mart_flutter/const/sales_strings.dart';
@@ -66,7 +66,7 @@ class SalesPageState extends State<SalesPage> {
   });
 
   Widget _body(bool loading, SaleAttempt? pending, String? error, bool active) {
-    if (loading) return Center(child: BaseWidget.buildLoading());
+    if (loading) return _catalog(loading: true);
     if (error != null) {
       return _notice(error, SalesStrings.retry, _sales.load);
     }
@@ -103,7 +103,7 @@ class SalesPageState extends State<SalesPage> {
     ],
   );
 
-  Widget _catalog() {
+  Widget _catalog({bool loading = false}) {
     final visible = _sales.visibleProducts;
     final count = visible.length;
     return RefreshIndicator(
@@ -111,8 +111,13 @@ class SalesPageState extends State<SalesPage> {
       child: ListView.builder(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.symmetric(horizontal: 16),
-        itemCount: count == 0 ? 2 : count + 1,
+        itemCount: loading
+            ? 1
+            : count == 0
+            ? 2
+            : count + 1,
         itemBuilder: (_, i) {
+          if (loading) return _catalogSkeleton();
           if (i == 0) return _heading();
           if (count == 0) return salePanel(const Text(SalesStrings.noProducts));
 
@@ -124,6 +129,24 @@ class SalesPageState extends State<SalesPage> {
       ),
     );
   }
+
+  Widget _catalogSkeleton() => Column(
+    spacing: BaseSpacing.space12,
+    children: [
+      BaseSkeleton(
+        placeholder: Row(
+          spacing: BaseSpacing.space8,
+          children: [
+            Expanded(child: BaseSkeleton.block(height: 44, radius: 12)),
+            BaseSkeleton.block(width: 44, height: 44, radius: 12),
+          ],
+        ),
+        child: const SizedBox(height: 44, width: double.infinity),
+      ),
+      for (var i = 0; i < 3; i++)
+        salePanel(BaseSkeleton.rows(height: 80, count: 1), padding: 10),
+    ],
+  );
 
   Widget _heading() => Padding(
     padding: const EdgeInsets.only(bottom: 12),

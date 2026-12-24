@@ -1,3 +1,5 @@
+import 'package:mini_mart_flutter/const/manager_shift_strings.dart';
+import 'package:mini_mart_flutter/const/confirm_strings.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
@@ -77,9 +79,8 @@ void main() {
       ],
     });
     await _tap(tester, find.text(ManagerHomeStrings.reconcileAction));
-    await _tap(tester, find.text('Ca #07 · cashier01'));
-    expect(find.text(StringValue.selfApproval), findsOneWidget);
-    expect(_button(StringValue.shiftApprove), findsNothing);
+    expect(find.text(ManagerShiftStrings.needOtherApprover), findsOneWidget);
+    expect(find.text(ManagerShiftStrings.review), findsNothing);
     expect(
       api.requests.any((r) => r.uri.path == StringValue.apiApproveShiftPath),
       isFalse,
@@ -169,6 +170,8 @@ Future<void> _busySheet(WidgetTester tester) async {
   api.pending = pending.future;
   await _tap(tester, find.text(StringValue.dashboardOpenShift));
   await tester.tap(_button(CashierStrings.confirm));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(ConfirmStrings.agree));
   await tester.pump();
   await tester.pump();
   await tester.tapAt(const Offset(10, 50));
@@ -213,6 +216,7 @@ Future<void> _testBalanced(WidgetTester tester) async {
   expect(find.text(StringValue.shiftPendingTitle), findsNothing);
   await _tap(tester, find.widgetWithText(BaseButton, '2.000.000 ₫'));
   await _tap(tester, _button(CashierStrings.confirm));
+  await _agree(tester);
   expect(api.lastBody(StringValue.apiOpenShiftPath), {'openingCash': 2000000});
   expect(find.byType(BottomSheet), findsNothing);
   expect(find.text(StringValue.dashboardShiftOpen), findsOneWidget);
@@ -226,6 +230,7 @@ Future<void> _testBalanced(WidgetTester tester) async {
   expect(tester.widget<EditableText>(cashField).controller.text, isEmpty);
   await tester.enterText(cashField, '155.000');
   await _tap(tester, _button(StringValue.shiftConfirmClose));
+  await _agree(tester);
   expect(api.lastBody(StringValue.apiCloseShiftPath), {
     'shiftId': 1,
     'actualCash': 155000,
@@ -275,6 +280,7 @@ Future<void> _testOpenConflict(WidgetTester tester) async {
   });
   await _tap(tester, find.text(StringValue.dashboardOpenShift));
   await _tap(tester, _button(CashierStrings.confirm));
+  await _agree(tester);
   expect(find.text(StringValue.dashboardShiftOpen), findsOneWidget);
   expect(find.byType(BottomSheet), findsNothing);
 }
@@ -295,11 +301,13 @@ Future<void> _testVariance(WidgetTester tester) async {
   await tester.enterText(find.byType(EditableText).first, '115.000');
   expect(find.text(StringValue.shiftExpectedCash), findsNothing);
   await _tap(tester, _button(StringValue.shiftConfirmClose));
+  await _agree(tester);
   expect(find.text(StringValue.shiftNoteRequired), findsOneWidget);
   final fields = find.byType(EditableText);
   expect(tester.widget<EditableText>(fields.first).controller.text, '115.000');
   await tester.enterText(fields.last, '  $_note  ');
   await _tap(tester, _button(StringValue.shiftConfirmClose));
+  await _agree(tester);
   expect(api.lastBody(StringValue.apiCloseShiftPath), {
     'shiftId': 1,
     'actualCash': 115000,
@@ -333,16 +341,12 @@ Future<void> _approve(WidgetTester tester, int status) async {
     ],
   });
   await _tap(tester, find.text(ManagerHomeStrings.reconcileAction));
-  expect(find.text('1 ${StringValue.shiftPendingCount}'), findsOneWidget);
-  expect(find.textContaining('17:00 · 08/12/2026'), findsOneWidget);
-  expect(
-    find.textContaining('${StringValue.shiftShortLabel} 5.000 ₫'),
-    findsOneWidget,
-  );
-  await _tap(tester, find.text('Ca #07 · cashier01'));
-  expect(find.text('${StringValue.shiftReview} #07'), findsOneWidget);
-  expect(find.text(_pending['note']! as String), findsOneWidget);
-  await _tap(tester, _button(StringValue.shiftApprove));
+  expect(find.textContaining('#07 · cashier01'), findsOneWidget);
+  await _tap(tester, find.text(ManagerShiftStrings.review));
+  expect(find.text('${ManagerShiftStrings.detailTitle} #07'), findsOneWidget);
+  await _tap(tester, find.text(ManagerShiftStrings.continueApprove));
+  await _tap(tester, find.text(ManagerShiftStrings.approve));
+  await _agree(tester);
   expect(api.lastBody(StringValue.apiApproveShiftPath), {'shiftId': 7});
   expect(
     api.requests.where((r) => r.uri.path == StringValue.apiPendingShiftsPath),
@@ -352,22 +356,18 @@ Future<void> _approve(WidgetTester tester, int status) async {
 }
 
 Future<void> _checkApprovalResult(WidgetTester tester, int status) async {
-  final expected = status == 200
-      ? '${StringValue.shiftApproved} #07'
-      : StringValue.shiftPendingChanged;
-  expect(find.text(expected), findsOneWidget);
-  await _tap(
-    tester,
-    _button(
-      status == 200
-          ? StringValue.shiftSeePending
-          : StringValue.shiftReloadPending,
-    ),
-  );
+  if (status == 200) {
+    expect(
+      find.textContaining('${ManagerShiftStrings.approvedHeading} #07'),
+      findsOneWidget,
+    );
+    await _tap(tester, find.text(ManagerShiftStrings.overview));
+    expect(find.text(ManagerHomeStrings.opShiftManagement), findsOneWidget);
+    return;
+  }
+  expect(find.text(StringValue.shiftPendingChanged), findsOneWidget);
+  await _tap(tester, find.text(StringValue.shiftReloadPending));
   expect(find.text(StringValue.shiftPendingEmpty), findsOneWidget);
-  await _tap(tester, _button(StringValue.shiftBackToDashboard));
-  expect(find.byType(ShiftPage), findsNothing);
-  expect(find.text(ManagerHomeStrings.opShiftManagement), findsOneWidget);
 }
 
 Future<void> _testApprovalAccess(WidgetTester tester) async {
@@ -429,10 +429,7 @@ Future<void> _testHistory(WidgetTester tester) async {
   expect(find.text('Đóng ca lúc 17:00 · 08/12/2026'), findsOneWidget);
   expect(find.text('−5.000 ₫'), findsOneWidget);
   expect(find.text(_pending['note']! as String), findsOneWidget);
-  await _tap(
-    tester,
-    find.widgetWithText(ChoiceChip, StringValue.shiftHistoryPending),
-  );
+  await _tap(tester, find.text(StringValue.shiftHistoryPending));
   expect(api.historyQueries.last, {'page': '1', 'status': 'PENDING_APPROVAL'});
   expect(find.text(StringValue.shiftHistoryEmpty), findsOneWidget);
   expect(find.text('Ca #07'), findsNothing);
@@ -603,4 +600,10 @@ class _ShiftAdapter implements HttpClientAdapter {
 
   @override
   void close({bool force = false}) {}
+}
+
+Future<void> _agree(WidgetTester tester) async {
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(ConfirmStrings.agree));
+  await tester.pumpAndSettle();
 }

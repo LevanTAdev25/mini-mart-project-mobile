@@ -1,8 +1,10 @@
+import 'package:mini_mart_flutter/features/product/view/manager_product_ui.dart';
+import 'package:mini_mart_flutter/base/dialog/base_confirm_dialog.dart';
+import 'package:mini_mart_flutter/const/confirm_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:mini_mart_flutter/const/base_text_styles.dart';
 import 'package:get/get.dart';
 import 'package:mini_mart_flutter/base/widget/base_snack_bar.dart';
-import 'package:mini_mart_flutter/base/appbar/base_app_bar.dart';
 import 'package:mini_mart_flutter/base/button/base_button.dart';
 import 'package:mini_mart_flutter/base/form/base_text_form_field.dart';
 import 'package:mini_mart_flutter/base/widget/base_widget.dart';
@@ -29,42 +31,27 @@ class EmployeeAccountPage extends BaseGetWidget<EmployeeAccountController> {
     );
   }
 
-  Widget _buildPage(BuildContext context) {
-    return BaseWidget(
-      backgroundColor: BaseColor.canvas,
-      appBar: BaseAppBar.section(
-        title: StringValue.dashboardAccounts,
-        onBack: () => _leavePage(context),
+  Widget _buildPage(BuildContext context) => ManagerProductScaffold(
+    title: StringValue.dashboardAccounts,
+    onBack: () => _leavePage(context),
+    children: [
+      _buildHeader(context),
+      ManagerProductCard(
+        child: Form(key: controller.formKey, child: _buildForm(context)),
       ),
-      body: _buildBody(context),
-      footer: _buildFooter(context),
-    );
-  }
+      Obx(() => _buildError(context, controller.errorMessage.value)),
+      ManagerPrimaryButton(
+        label: StringValue.employeeAccountSubmit,
+        onPressed: () => _submit(context),
+      ),
+    ],
+  );
 
-  Widget _buildBody(BuildContext context) {
-    return SingleChildScrollView(
-      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      padding: BaseSpacing.employeeAccountBody,
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: BaseSize.contentMaxWidth),
-          child: Form(
-            key: controller.formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _buildHeader(context),
-                const SizedBox(height: BaseSpacing.space14),
-                _buildFields(context),
-                const SizedBox(height: BaseSpacing.space12),
-                _buildRoles(context),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget _buildForm(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: BaseSpacing.space12,
+    children: [_buildFields(context), _buildRoles(context)],
+  );
 
   Widget _buildHeader(BuildContext context) {
     return Column(
@@ -72,7 +59,9 @@ class EmployeeAccountPage extends BaseGetWidget<EmployeeAccountController> {
       children: [
         Text(
           StringValue.employeeAccountEyebrow,
-          style: BaseTextStyles.button.copyWith(color: BaseColor.primary),
+          style: BaseTextStyles.button.copyWith(
+            color: BaseColor.tetCrimsonText,
+          ),
         ),
         const SizedBox(height: BaseSpacing.space4),
         Text(
@@ -179,11 +168,11 @@ class EmployeeAccountPage extends BaseGetWidget<EmployeeAccountController> {
     return Semantics(
       selected: selected,
       child: Material(
-        color: selected ? BaseColor.lavender : BaseColor.surface,
+        color: selected ? BaseColor.tetCreamSurface : BaseColor.white,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(BaseSize.radius13),
           side: BorderSide(
-            color: selected ? BaseColor.primary : BaseColor.outline,
+            color: selected ? BaseColor.tetBurgundy : BaseColor.tetGoldBorder,
           ),
         ),
         clipBehavior: Clip.antiAlias,
@@ -221,7 +210,7 @@ class EmployeeAccountPage extends BaseGetWidget<EmployeeAccountController> {
           Icon(
             selected ? Icons.check_rounded : Icons.circle_outlined,
             size: BaseSize.icon17,
-            color: selected ? BaseColor.primary : BaseColor.muted,
+            color: selected ? BaseColor.tetCrimsonText : BaseColor.tetMuted,
           ),
         ],
       ),
@@ -233,41 +222,10 @@ class EmployeeAccountPage extends BaseGetWidget<EmployeeAccountController> {
       width: BaseSize.roleIconBox,
       height: BaseSize.roleIconBox,
       decoration: BoxDecoration(
-        color: selected ? BaseColor.white : BaseColor.lavender,
+        color: selected ? BaseColor.white : BaseColor.tetCreamSurface,
         borderRadius: BorderRadius.circular(BaseSize.radius11),
       ),
-      child: Icon(icon, size: BaseSize.icon20, color: BaseColor.primary),
-    );
-  }
-
-  Widget _buildFooter(BuildContext context) {
-    return Material(
-      color: BaseColor.white,
-      child: SafeArea(
-        top: false,
-        minimum: BaseSpacing.employeeAccountFooter,
-        child: Center(
-          heightFactor: 1,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              maxWidth: BaseSize.contentMaxWidth,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Obx(() => _buildError(context, controller.errorMessage.value)),
-                BaseButton(
-                  width: double.infinity,
-                  label: StringValue.employeeAccountSubmit,
-                  trailingIcon: Icons.add_rounded,
-                  onPressed: () => _submit(context),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
+      child: Icon(icon, size: BaseSize.icon20, color: BaseColor.tetCrimsonText),
     );
   }
 
@@ -284,6 +242,14 @@ class EmployeeAccountPage extends BaseGetWidget<EmployeeAccountController> {
 
   Future<void> _submit(BuildContext context) async {
     FocusManager.instance.primaryFocus?.unfocus();
+    if (controller.formKey.currentState?.validate() != true) return;
+    final accepted = await showBaseConfirm(
+      context,
+      title: ConfirmStrings.createAccountTitle,
+      icon: Icons.person_add_alt_1_outlined,
+      details: [(ConfirmStrings.account, controller.username.text.trim())],
+    );
+    if (!accepted || !context.mounted) return;
     final created = await controller.createAccount();
     if (!context.mounted || !created) return;
     BaseSnackBar.success(context, StringValue.employeeAccountSuccess);

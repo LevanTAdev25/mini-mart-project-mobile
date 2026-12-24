@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:get/get.dart';
+import 'package:mini_mart_flutter/core/service/auth_service.dart';
 import 'package:mini_mart_flutter/base/button/base_button.dart';
 import 'package:mini_mart_flutter/base/responsive/base_fit_text.dart';
 import 'package:mini_mart_flutter/const/base_text_styles.dart';
@@ -33,7 +35,7 @@ class ManagerCatalogHeader extends StatelessWidget {
       constraints: const BoxConstraints(minHeight: BaseButtonSize.icon),
       child: Row(
         children: [
-          _backButton(context),
+          ManagerBackButton(onPressed: onBack),
           const SizedBox(width: 10),
           Expanded(
             flex: 3,
@@ -58,20 +60,6 @@ class ManagerCatalogHeader extends StatelessWidget {
       ),
     ),
   );
-
-  Widget _backButton(BuildContext context) {
-    final label = MaterialLocalizations.of(context).backButtonTooltip;
-    return Tooltip(
-      message: label,
-      excludeFromSemantics: true,
-      child: ManagerCatalogButton(
-        label: label,
-        icon: StringIcon.icArrowLeft,
-        iconOnly: true,
-        onPressed: onBack,
-      ),
-    );
-  }
 }
 
 class ManagerCatalogButton extends StatelessWidget {
@@ -186,12 +174,14 @@ class ManagerProductScaffold extends StatelessWidget {
     required this.children,
     this.trailing,
     this.onBack,
+    this.stockStyle = false,
   });
 
   final String title;
   final List<Widget> children;
   final Widget? trailing;
   final VoidCallback? onBack;
+  final bool stockStyle;
 
   @override
   Widget build(BuildContext context) {
@@ -207,7 +197,9 @@ class ManagerProductScaffold extends StatelessWidget {
         safeTop: false,
         safeBottom: false,
         resizeToAvoidBottomInset: true,
-        backgroundColor: BaseColor.tetCanvas,
+        backgroundColor: stockStyle
+            ? const Color(0xFFF4F7FE)
+            : BaseColor.tetCanvas,
         body: Stack(
           fit: StackFit.expand,
           children: [
@@ -236,18 +228,19 @@ class ManagerProductScaffold extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: BaseSize.contentMaxWidth),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          padding: EdgeInsets.symmetric(
+            horizontal: stockStyle && !isManagerSession ? 13 : 16,
+            vertical: stockStyle && !isManagerSession ? 12 : 10,
+          ),
           child: Row(
             children: [
-              _BackButton(onTap: onBack ?? () => Navigator.maybePop(context)),
-              const SizedBox(width: 12),
+              ManagerBackButton(
+                onPressed: onBack ?? () => Navigator.maybePop(context),
+                stockStyle: stockStyle,
+              ),
+              SizedBox(width: isManagerSession || !stockStyle ? 10 : 7),
               Expanded(
-                child: Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: BaseTextStyles.screenTitle,
-                ),
+                child: BaseFitText(title, style: BaseTextStyles.screenTitle),
               ),
               if (trailing case final action?) ...[
                 const SizedBox(width: 8),
@@ -270,7 +263,7 @@ class ManagerProductScaffold extends StatelessWidget {
           constraints: const BoxConstraints(maxWidth: BaseSize.contentMaxWidth),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 14,
+            spacing: stockStyle ? 12 : 14,
             children: children,
           ),
         ),
@@ -279,26 +272,47 @@ class ManagerProductScaffold extends StatelessWidget {
   }
 }
 
-class _BackButton extends StatelessWidget {
-  const _BackButton({required this.onTap});
+/// The signed-in user is a store manager, so Manager V2 styling applies.
+bool get isManagerSession =>
+    Get.isRegistered<AuthService>() &&
+    Get.find<AuthService>().getToken()?.user?.role == 'MANAGER';
 
-  final VoidCallback onTap;
+/// The back button beside every screen title.
+class ManagerBackButton extends StatelessWidget {
+  const ManagerBackButton({
+    super.key,
+    required this.onPressed,
+    this.stockStyle = false,
+  });
+
+  final VoidCallback? onPressed;
+
+  /// Only used outside the Manager flow, which has one look.
+  final bool stockStyle;
 
   @override
-  Widget build(BuildContext context) => Tooltip(
-    message: MaterialLocalizations.of(context).backButtonTooltip,
-    child: BaseButton.decorated(
-      onPressed: onTap,
-      height: BaseButtonSize.compact,
-      targetHeight: BaseButtonSize.icon,
-      width: BaseButtonSize.compact,
-      targetWidth: BaseButtonSize.icon,
-      appearance: BaseButtonAppearance.back,
-      child: const Center(
-        child: ManagerSvgIcon(StringIcon.icArrowLeft, size: BaseSize.icon22),
+  Widget build(BuildContext context) {
+    final label = MaterialLocalizations.of(context).backButtonTooltip;
+    final stock = isManagerSession || stockStyle;
+    return Tooltip(
+      message: label,
+      excludeFromSemantics: true,
+      child: BaseButton.decorated(
+        onPressed: onPressed,
+        semanticLabel: label,
+        height: stock ? 38 : BaseButtonSize.compact,
+        targetHeight: stock ? BaseButtonSize.secondary : BaseButtonSize.icon,
+        width: stock ? 38 : BaseButtonSize.compact,
+        targetWidth: stock ? BaseButtonSize.secondary : BaseButtonSize.icon,
+        appearance: stock
+            ? BaseButtonAppearance.stockBack
+            : BaseButtonAppearance.back,
+        child: const Center(
+          child: ManagerSvgIcon(StringIcon.icArrowLeft, size: BaseSize.icon22),
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class ManagerProductCard extends StatelessWidget {
@@ -335,6 +349,8 @@ class ManagerProductField extends StatefulWidget {
     this.inputFormatters,
     this.hintText,
     this.suffixIcon,
+    this.stockUnit,
+    this.compactStockField = false,
     this.enabled = true,
   });
 
@@ -345,6 +361,8 @@ class ManagerProductField extends StatefulWidget {
   final List<TextInputFormatter>? inputFormatters;
   final String? hintText;
   final Widget? suffixIcon;
+  final String? stockUnit;
+  final bool compactStockField;
   final bool enabled;
 
   @override
@@ -393,13 +411,9 @@ class _ManagerProductFieldState extends State<ManagerProductField> {
       children: [
         Text(
           widget.label,
-          style: const TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w500,
-            color: BaseColor.tetMuted,
-          ),
+          style: BaseTextStyles.caption.copyWith(fontWeight: FontWeight.w500),
         ),
-        const SizedBox(height: 6),
+        SizedBox(height: widget.compactStockField ? 4 : 6),
         TextFormField(
           key: _fieldKey,
           focusNode: _focusNode,
@@ -410,11 +424,7 @@ class _ManagerProductFieldState extends State<ManagerProductField> {
           keyboardType: widget.keyboardType,
           inputFormatters: widget.inputFormatters,
           enabled: widget.enabled,
-          style: const TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.w500,
-            color: BaseColor.tetInk,
-          ),
+          style: BaseTextStyles.body.copyWith(fontWeight: FontWeight.w500),
           decoration: _decoration(),
         ),
       ],
@@ -424,22 +434,25 @@ class _ManagerProductFieldState extends State<ManagerProductField> {
   InputDecoration _decoration() {
     return InputDecoration(
       hintText: widget.hintText,
-      hintStyle: TextStyle(
-        fontSize: 14,
-        fontWeight: FontWeight.w400,
+      hintStyle: BaseTextStyles.body.copyWith(
         color: BaseColor.tetMuted.withValues(alpha: 0.65),
       ),
       filled: true,
       fillColor: BaseColor.white,
       suffixIcon: widget.suffixIcon,
+      suffixText: widget.stockUnit,
+      isDense: widget.compactStockField ? true : null,
+      constraints: widget.compactStockField
+          ? const BoxConstraints(minHeight: BaseButtonSize.secondary)
+          : null,
       errorMaxLines: 2,
-      errorStyle: const TextStyle(
-        fontSize: 12,
-        height: 1.3,
+      errorStyle: BaseTextStyles.caption.copyWith(
         fontWeight: FontWeight.w500,
         color: BaseColor.tetRedIcon,
       ),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+      contentPadding: widget.compactStockField
+          ? const EdgeInsets.symmetric(horizontal: 12, vertical: 10)
+          : const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
       border: _border(BaseColor.tetGoldBorder),
       enabledBorder: _border(BaseColor.tetGoldBorder),
       focusedBorder: _border(BaseColor.tetBurgundy, width: 1.4),
@@ -450,7 +463,7 @@ class _ManagerProductFieldState extends State<ManagerProductField> {
 
   OutlineInputBorder _border(Color color, {double width = 1}) =>
       OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(widget.compactStockField ? 12 : 14),
         borderSide: BorderSide(color: color, width: width),
       );
 }
@@ -475,12 +488,12 @@ class ManagerPrimaryButton extends StatelessWidget {
       height: compact ? BaseButtonSize.compact : BaseButtonSize.primary,
       targetHeight: compact ? BaseButtonSize.secondary : BaseButtonSize.primary,
       padding: EdgeInsets.symmetric(horizontal: compact ? 16 : 20),
-      appearance: BaseButtonAppearance.primary,
+      appearance: BaseButtonAppearance.stockPrimary,
       child: BaseFitText(
         label,
         alignment: Alignment.center,
         style: BaseTextStyles.button.copyWith(
-          color: BaseButtonAppearance.primary.foreground(false),
+          color: BaseButtonAppearance.stockPrimary.foreground(false),
         ),
       ),
     ),
@@ -492,10 +505,20 @@ class ManagerSecondaryButton extends StatelessWidget {
     super.key,
     required this.label,
     required this.onPressed,
+    this.muted = false,
+    this.icon,
   });
 
   final String label;
   final VoidCallback? onPressed;
+  final IconData? icon;
+
+  /// Leaves or cancels, so it must not look like an action.
+  final bool muted;
+
+  BaseButtonAppearance get _appearance => muted
+      ? BaseButtonAppearance.stockCancel
+      : BaseButtonAppearance.stockSecondary;
 
   @override
   Widget build(BuildContext context) => BaseButton.decorated(
@@ -503,15 +526,29 @@ class ManagerSecondaryButton extends StatelessWidget {
     height: BaseButtonSize.secondary,
     targetHeight: BaseButtonSize.secondary,
     padding: const EdgeInsets.symmetric(horizontal: BaseSpacing.space16),
-    appearance: BaseButtonAppearance.cream,
-    child: BaseFitText(
+    appearance: _appearance,
+    child: _content(),
+  );
+
+  Widget _content() {
+    final text = BaseFitText(
       label,
       alignment: Alignment.center,
       style: BaseTextStyles.button.copyWith(
-        color: BaseButtonAppearance.cream.foreground(false),
+        color: _appearance.foreground(false),
       ),
-    ),
-  );
+    );
+    final glyph = icon;
+    if (glyph == null) return text;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: BaseSpacing.space6,
+      children: [
+        Icon(glyph, size: 18, color: _appearance.foreground(false)),
+        Flexible(child: text),
+      ],
+    );
+  }
 }
 
 class ManagerDangerButton extends StatelessWidget {
@@ -541,10 +578,46 @@ class ManagerDangerButton extends StatelessWidget {
   );
 }
 
+/// Confirms something that moves money and needs a second look.
+class ManagerCautionButton extends StatelessWidget {
+  const ManagerCautionButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => Opacity(
+    opacity: onPressed == null ? 0.55 : 1,
+    child: BaseButton.decorated(
+      onPressed: onPressed,
+      height: BaseButtonSize.secondary,
+      targetHeight: BaseButtonSize.secondary,
+      padding: const EdgeInsets.symmetric(horizontal: BaseSpacing.space16),
+      appearance: BaseButtonAppearance.caution,
+      child: BaseFitText(
+        label,
+        alignment: Alignment.center,
+        style: BaseTextStyles.button.copyWith(
+          color: BaseButtonAppearance.caution.foreground(false),
+        ),
+      ),
+    ),
+  );
+}
+
 class ManagerNoticeBanner extends StatelessWidget {
-  const ManagerNoticeBanner({super.key, required this.message});
+  const ManagerNoticeBanner({
+    super.key,
+    required this.message,
+    this.icon = StringIcon.icShieldCheck,
+  });
 
   final String message;
+  final String icon;
 
   @override
   Widget build(BuildContext context) {
@@ -557,10 +630,10 @@ class ManagerNoticeBanner extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Padding(
-            padding: EdgeInsets.only(top: 1),
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
             child: ManagerSvgIcon(
-              StringIcon.icShieldCheck,
+              icon,
               size: 18,
               color: BaseColor.tetCrimsonText,
             ),
@@ -569,9 +642,7 @@ class ManagerNoticeBanner extends StatelessWidget {
           Expanded(
             child: Text(
               message,
-              style: const TextStyle(
-                fontSize: 13,
-                height: 1.4,
+              style: BaseTextStyles.caption.copyWith(
                 fontWeight: FontWeight.w500,
                 color: BaseColor.tetCrimsonText,
               ),

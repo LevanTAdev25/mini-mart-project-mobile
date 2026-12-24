@@ -25,10 +25,12 @@ class ManagerHomeView extends GetView<DashboardController> {
     super.key,
     required this.onOpenDestination,
     required this.onOpenApproval,
+    required this.onOpenStocktake,
   });
 
   final ValueChanged<DashboardDestination> onOpenDestination;
   final VoidCallback onOpenApproval;
+  final VoidCallback onOpenStocktake;
 
   @override
   Widget build(BuildContext context) {
@@ -151,7 +153,7 @@ class ManagerHomeView extends GetView<DashboardController> {
     (
       label: ManagerHomeStrings.opStocktake,
       icon: StringIcon.icPackageCheck,
-      onTap: () => onOpenDestination(DashboardDestination.inventory),
+      onTap: onOpenStocktake,
     ),
     (
       label: ManagerHomeStrings.opProducts,

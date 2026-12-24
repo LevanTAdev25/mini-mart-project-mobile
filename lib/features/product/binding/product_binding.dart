@@ -13,17 +13,17 @@ class ProductBinding extends Bindings {
 
   final String? tag;
 
-  static ProductController createController() =>
-      ProductController(ProductRepository(BaseApi().dio), _access, Get.find());
+  static ProductController createController({bool forImport = false}) =>
+      ProductController(
+        ProductRepository(BaseApi().dio),
+        _access,
+        Get.find(),
+        forImport: forImport,
+      );
 
   @override
   void dependencies() => Get.lazyPut(
-    () => ProductController(
-      ProductRepository(BaseApi().dio),
-      _access,
-      Get.find(),
-      forImport: tag == AppPages.inventoryImport,
-    ),
+    () => createController(forImport: tag == AppPages.inventoryImport),
     tag: tag,
   );
 }

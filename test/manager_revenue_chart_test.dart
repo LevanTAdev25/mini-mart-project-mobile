@@ -1,11 +1,51 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mini_mart_flutter/base/button/base_button.dart';
+import 'package:mini_mart_flutter/const/base_color.dart';
 import 'package:mini_mart_flutter/base/widget/base_skeleton.dart';
 import 'package:mini_mart_flutter/const/manager_home_strings.dart';
 import 'package:mini_mart_flutter/features/dashboard/model/manager_home_summary.dart';
 import 'package:mini_mart_flutter/features/dashboard/view/manager_revenue_chart.dart';
 
 void main() {
+  testWidgets('Shared selection slides between options in burgundy', (
+    tester,
+  ) async {
+    var selected = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) => BaseButton.segmented<int>(
+              values: const [0, 1, 2],
+              selected: selected,
+              labelOf: (value) => ['First', 'Middle', 'Last'][value],
+              onSelected: (value) => setState(() => selected = value),
+            ),
+          ),
+        ),
+      ),
+    );
+    final indicator = find.byWidgetPredicate((widget) {
+      if (widget is! DecoratedBox) return false;
+      final decoration = widget.decoration;
+      return decoration is BoxDecoration &&
+          decoration.color == BaseColor.chartActiveBar;
+    });
+    final start = tester.getCenter(indicator).dx;
+    await tester.tap(find.text('Last'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    final middle = tester.getCenter(indicator).dx;
+    await tester.pumpAndSettle();
+    final end = tester.getCenter(indicator).dx;
+    expect(middle, inInclusiveRange(start + 1, end - 1));
+    expect(end, closeTo(tester.getCenter(find.text('Last')).dx, 1));
+    await tester.tap(find.text('First'));
+    await tester.pumpAndSettle();
+    expect(tester.getCenter(indicator).dx, closeTo(start, 1));
+  });
+
   testWidgets('Shows empty message when period has no sales revenue', (
     tester,
   ) async {

@@ -8,6 +8,7 @@ Future<void> showBaseBottomSheet(
   bool dismissible = false,
 }) => showModalBottomSheet<void>(
   context: context,
+  useRootNavigator: true,
   useSafeArea: true,
   isScrollControlled: true,
   enableDrag: dismissible,

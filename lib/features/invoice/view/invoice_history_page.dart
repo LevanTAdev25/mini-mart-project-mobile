@@ -1,9 +1,11 @@
+import 'package:mini_mart_flutter/features/invoice/view/manager_invoice_history.dart';
 import 'package:mini_mart_flutter/const/cashier_strings.dart';
 import 'package:mini_mart_flutter/features/invoice/view/invoice_bottom_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:mini_mart_flutter/base/button/base_button.dart';
 import 'package:get/get.dart';
 import 'package:mini_mart_flutter/base/widget/base_widget.dart';
+import 'package:mini_mart_flutter/base/widget/base_skeleton.dart';
 import 'package:mini_mart_flutter/const/base_spacing.dart';
 import 'package:mini_mart_flutter/const/invoice_strings.dart';
 import 'package:mini_mart_flutter/const/string_value.dart';
@@ -20,19 +22,22 @@ class InvoiceHistoryPage extends BaseGetWidget<InvoiceController> {
 
   @override
   Widget buildWidgets() => Builder(
-    builder: (context) => saleLayout(
-      context,
-      title: controller.isCashierHistory
-          ? InvoiceStrings.orders
-          : InvoiceStrings.history,
-      subtitle: controller.isCashierHistory ? CashierStrings.myOrders : null,
-      body: _body(),
-    ),
+    builder: (context) {
+      if (!controller.isCashierHistory) {
+        return ManagerInvoiceHistory(controller: controller);
+      }
+      return saleLayout(
+        context,
+        title: InvoiceStrings.orders,
+        subtitle: CashierStrings.myOrders,
+        body: _body(),
+      );
+    },
   );
 
   Widget _body() => Column(
     children: [
-      Builder(builder: (context) => Obx(() => _filters(context))),
+      Obx(_statusFilters),
       Expanded(
         child: RefreshIndicator(
           onRefresh: controller.reload,
@@ -67,7 +72,9 @@ class InvoiceHistoryPage extends BaseGetWidget<InvoiceController> {
         if (index < rows.length) {
           return _row(rows[index]);
         }
-        if (loading) return Center(child: BaseWidget.buildLoading());
+        if (loading) {
+          return BaseSkeleton.rows(height: 68, count: rows.isEmpty ? 3 : 1);
+        }
         if (error != null) {
           return BaseNotice(error, retry: history.retry);
         }
@@ -137,15 +144,8 @@ class InvoiceHistoryPage extends BaseGetWidget<InvoiceController> {
     spacing: 3,
     children: [
       Text(order.code, style: posBold(13)),
-      if (!controller.isCashierHistory)
-        Text(
-          InvoiceStrings.staff(order.cashierId, order.shiftId),
-          style: posText(10, color: BaseColor.orderMuted),
-        ),
       Text(
-        controller.isCashierHistory
-            ? '${InvoiceStrings.orderTime(order.createdAt, DateTime.now())} · ${InvoiceStrings.shift} #${order.shiftId}'
-            : InvoiceStrings.time(order.createdAt),
+        '${InvoiceStrings.orderTime(order.createdAt, DateTime.now())} · ${InvoiceStrings.shift} #${order.shiftId}',
         style: posText(10, color: BaseColor.orderMuted),
       ),
     ],
@@ -211,15 +211,6 @@ class InvoiceHistoryPage extends BaseGetWidget<InvoiceController> {
     if (history.canRefund && !history.isClosed) await history.reload();
   }
 
-  Widget _filters(BuildContext context) {
-    return Column(
-      children: [
-        if (!controller.isCashierHistory) _dates(context),
-        _statusFilters(),
-      ],
-    );
-  }
-
   Widget _statusFilters() {
     final id = controller.shiftId.value;
     return SingleChildScrollView(
@@ -229,13 +220,12 @@ class InvoiceHistoryPage extends BaseGetWidget<InvoiceController> {
         spacing: 8,
         children: [
           _filter(StringValue.all, InvoiceFilter.all),
-          if (controller.isCashierHistory)
-            _filter(
-              id == null
-                  ? CashierStrings.currentShift
-                  : '${CashierStrings.currentShift} (#$id)',
-              InvoiceFilter.currentShift,
-            ),
+          _filter(
+            id == null
+                ? CashierStrings.currentShift
+                : '${CashierStrings.currentShift} (#$id)',
+            InvoiceFilter.currentShift,
+          ),
           _filter(InvoiceStrings.done, InvoiceFilter.completed),
           _filter(InvoiceStrings.returns, InvoiceFilter.refunded),
           _filter(InvoiceStrings.cancelledOrders, InvoiceFilter.cancelled),
@@ -264,132 +254,5 @@ class InvoiceHistoryPage extends BaseGetWidget<InvoiceController> {
         ),
       ),
     );
-  }
-
-  Widget _dates(BuildContext context) {
-    final dates = controller.range.value;
-    return Wrap(
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        BaseButton.action(
-          role: BaseButtonRole.text,
-          onPressed: () => _pick(context),
-          icon: const Icon(Icons.date_range_outlined),
-          child: Text(
-            dates == null
-                ? InvoiceStrings.filter
-                : '${InvoiceStrings.date(dates.start)} – ${InvoiceStrings.date(dates.end)}',
-          ),
-        ),
-        BaseButton.action(
-          role: BaseButtonRole.text,
-          icon: const Icon(Icons.filter_alt_outlined),
-          child: Text(
-            [
-              InvoiceStrings.status(
-                controller.status.value ?? InvoiceStrings.all,
-              ),
-              if (controller.shiftId.value case final id?)
-                '${InvoiceStrings.shift} #$id',
-            ].join(' · '),
-          ),
-          onPressed: () => _orderFilters(context),
-        ),
-        if (dates != null)
-          BaseButton.icon(
-            label: InvoiceStrings.clear,
-            onPressed: () => controller.filter(null),
-            icon: Icons.close,
-          ),
-      ],
-    );
-  }
-
-  Future<void> _orderFilters(BuildContext context) async {
-    var status = controller.status.value ?? '';
-    var shift = controller.shiftId.value?.toString() ?? '';
-    final form = GlobalKey<FormState>();
-    final apply = await showDialog<bool>(
-      context: context,
-      builder: (dialog) => AlertDialog(
-        scrollable: true,
-        content: Form(
-          key: form,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _statusField(status, (value) => status = value),
-              _shiftField(shift, (value) => shift = value),
-            ],
-          ),
-        ),
-        actions: [
-          BaseButton.action(
-            role: BaseButtonRole.text,
-            onPressed: () => Navigator.pop(dialog, false),
-            child: const Text(InvoiceStrings.clear),
-          ),
-          BaseButton.action(
-            role: BaseButtonRole.filled,
-            onPressed: () {
-              if (form.currentState!.validate()) Navigator.pop(dialog, true);
-            },
-            child: const Text(InvoiceStrings.apply),
-          ),
-        ],
-      ),
-    );
-    if (apply == null || !context.mounted) return;
-    if (!apply) return controller.filterOrder(null, null);
-    final state = status.isEmpty ? null : status;
-    await controller.filterOrder(state, int.tryParse(shift));
-  }
-
-  Widget _statusField(String status, ValueChanged<String> change) =>
-      DropdownButtonFormField<String>(
-        initialValue: status,
-        isExpanded: true,
-        items: [
-          for (final value in ['', ...InvoiceStrings.statuses])
-            DropdownMenuItem(
-              value: value,
-              child: Text(
-                value.isEmpty
-                    ? InvoiceStrings.all
-                    : InvoiceStrings.status(value),
-              ),
-            ),
-        ],
-        onChanged: (value) => change(value!),
-      );
-
-  Widget _shiftField(String shift, ValueChanged<String> change) =>
-      TextFormField(
-        initialValue: shift,
-        keyboardType: TextInputType.number,
-        decoration: const InputDecoration(
-          labelText: InvoiceStrings.shiftFilter,
-        ),
-        onChanged: (value) => change(value.trim()),
-        validator: (value) {
-          final id = value?.trim() ?? '';
-          return id.isEmpty || (int.tryParse(id) ?? 0) > 0
-              ? null
-              : InvoiceStrings.invalidShift;
-        },
-      );
-
-  Future<void> _pick(BuildContext context) async {
-    final today = InvoiceStrings.vietnam(DateTime.now());
-    final dates = await showDateRangePicker(
-      context: context,
-      initialDateRange: controller.range.value,
-      firstDate: DateTime(1),
-      lastDate: DateTime(today.year, today.month, today.day),
-      currentDate: DateTime(today.year, today.month, today.day),
-      helpText: InvoiceStrings.filter,
-      saveText: InvoiceStrings.apply,
-    );
-    if (dates != null && context.mounted) await controller.filter(dates);
   }
 }

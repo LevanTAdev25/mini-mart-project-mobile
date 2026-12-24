@@ -21,6 +21,16 @@ abstract final class AppTheme {
       labelMedium: BaseTextStyles.tab,
       labelSmall: BaseTextStyles.caption,
     ),
+    popupMenuTheme: PopupMenuThemeData(
+      color: BaseColor.white,
+      surfaceTintColor: BaseColor.transparent,
+      elevation: 6,
+      position: PopupMenuPosition.under,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: const BorderSide(color: BaseColor.tetGoldBorder),
+      ),
+    ),
     listTileTheme: const ListTileThemeData(
       titleTextStyle: BaseTextStyles.itemTitle,
       subtitleTextStyle: BaseTextStyles.caption,
@@ -60,6 +70,8 @@ abstract final class AppTheme {
     filledButtonTheme: FilledButtonThemeData(
       style:
           FilledButton.styleFrom(
+            backgroundColor: BaseColor.chartActiveBar,
+            foregroundColor: BaseColor.white,
             shadowColor: BaseColor.transparent,
             minimumSize: const Size(0, BaseButtonSize.primary),
             textStyle: BaseTextStyles.button,

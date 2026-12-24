@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:mini_mart_flutter/features/sales_report/repository/sales_report_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mini_mart_flutter/features/sales_report/model/report_period.dart';
 import 'package:mini_mart_flutter/features/sales_report/model/sales_report.dart';
 
 void main() {
@@ -74,6 +75,42 @@ void main() {
     );
     expect((await repo.top(filter, true)).single.revenue, 535);
     expect(await repo.export(filter), hasLength(4));
+  });
+  test('Chart windows fill the days and months without orders', () {
+    final end = DateTime(2026, 12, 2);
+    final days = reportWindow(ReportGroup.day, end);
+    expect(days.query['from'], '2026-11-26');
+    final months = reportWindow(ReportGroup.month, end);
+    expect(months.query['from'], '2026-07-01');
+    expect(months.query['to'], '2026-12-31');
+    final SalesReport none = (rows: const [], orders: 0, revenue: 0);
+    final points = dayPoints(none, end);
+    expect(points, hasLength(7));
+    expect(points.first.label, '26/11');
+    expect(points.last.row.revenue, 0);
+    expect(monthPoints(none, end).map((p) => p.label).first, 'T7');
+  });
+  test('Shift chart keeps the five latest shifts in order', () {
+    ReportRow row(int id) => (
+      bucket: '$id',
+      orders: 1,
+      revenue: id,
+      cost: 0,
+      profit: id,
+      missing: 0,
+      refundedCount: null,
+      refundedTotal: null,
+      inventoryLoss: null,
+      netProfit: null,
+    );
+    final points = shiftPoints((
+      rows: [
+        for (final id in [9, 3, 12, 8, 11, 10]) row(id),
+      ],
+      orders: 6,
+      revenue: 53,
+    ), const {});
+    expect(points.map((p) => p.label), ['#08', '#09', '#10', '#11', '#12']);
   });
   test('A date range cannot be combined with shift ID', () {
     final ReportFilter mixed = (

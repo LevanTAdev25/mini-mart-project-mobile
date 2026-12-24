@@ -2,11 +2,14 @@ import 'package:mini_mart_flutter/base/widget/base_details.dart';
 import 'package:mini_mart_flutter/features/sales/view/sales_widgets.dart';
 import 'package:mini_mart_flutter/const/cashier_strings.dart';
 import 'package:flutter/material.dart';
+import 'package:mini_mart_flutter/features/dashboard/model/dashboard_access.dart';
+import 'package:mini_mart_flutter/features/shift/view/shift_bottom_sheet.dart';
+import 'package:mini_mart_flutter/features/shift/view/manager/manager_history_view.dart';
 import 'package:get/get.dart';
-import 'package:mini_mart_flutter/const/base_text_styles.dart';
 import 'package:mini_mart_flutter/features/shift/model/shift_cash.dart';
 import 'package:mini_mart_flutter/base/button/base_button.dart';
 import 'package:mini_mart_flutter/base/widget/base_widget.dart';
+import 'package:mini_mart_flutter/base/widget/base_skeleton.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
 import 'package:mini_mart_flutter/const/base_spacing.dart';
 import 'package:mini_mart_flutter/const/string_value.dart';
@@ -20,14 +23,21 @@ class ShiftHistoryPage extends BaseGetWidget<ShiftHistoryController> {
 
   @override
   Widget buildWidgets() => Builder(
-    builder: (context) => saleLayout(
-      context,
-      title: controller.isCashier
-          ? CashierStrings.history
-          : StringValue.shiftHistoryTitle,
-      subtitle: controller.isCashier ? CashierStrings.historyHint : null,
-      body: Obx(_list),
-    ),
+    builder: (context) {
+      if (shiftAccess == DashboardAccess.manager) {
+        return buildLoadingOverlay(
+          () => ManagerShiftHistoryView(controller: controller),
+        );
+      }
+      return saleLayout(
+        context,
+        title: controller.isCashier
+            ? CashierStrings.history
+            : StringValue.shiftHistoryTitle,
+        subtitle: controller.isCashier ? CashierStrings.historyHint : null,
+        body: Obx(_list),
+      );
+    },
   );
 
   Widget _list() {
@@ -71,24 +81,19 @@ class ShiftHistoryPage extends BaseGetWidget<ShiftHistoryController> {
     retry: controller.loadCurrent,
   );
 
-  Widget _filters(ShiftHistoryStatus? selected) {
-    return Wrap(
-      spacing: BaseSpacing.space8,
-      runSpacing: BaseSpacing.space4,
-      children: [
-        if (controller.employees != null) _employees(),
-        for (final status in [null, ...ShiftHistoryStatus.values])
-          ChoiceChip(
-            label: Text(_statusLabel(status)),
-            selected: selected == status,
-            labelStyle: BaseTextStyles.tabLabel(selected == status),
-            showCheckmark: false,
-            selectedColor: BaseColor.splashCream,
-            onSelected: (_) => controller.filterBy(status),
-          ),
-      ],
-    );
-  }
+  Widget _filters(ShiftHistoryStatus? selected) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: BaseSpacing.space4,
+    children: [
+      if (controller.employees != null) _employees(),
+      BaseButton.segmented<ShiftHistoryStatus?>(
+        values: [null, ...ShiftHistoryStatus.values],
+        selected: selected,
+        labelOf: _statusLabel,
+        onSelected: controller.filterBy,
+      ),
+    ],
+  );
 
   Widget _employees() {
     if (controller.staffFailed.value) {
@@ -124,6 +129,11 @@ class ShiftHistoryPage extends BaseGetWidget<ShiftHistoryController> {
       context: context,
       builder: (dialog) => AlertDialog(
         scrollable: true,
+        icon: const Icon(
+          Icons.lock_clock_outlined,
+          size: 32,
+          color: BaseColor.tetBurgundy,
+        ),
         title: Text('${StringValue.forceClose} · ${shiftCode(entry.id)}'),
         content: Form(
           key: form,
@@ -178,7 +188,7 @@ class ShiftHistoryPage extends BaseGetWidget<ShiftHistoryController> {
 
   Widget _listFooter(bool empty) {
     if (controller.loading) {
-      return Center(child: BaseWidget.buildLoading());
+      return BaseSkeleton.rows(height: 76, count: empty ? 3 : 1);
     }
     if (controller.error.value case final message?) {
       return Column(

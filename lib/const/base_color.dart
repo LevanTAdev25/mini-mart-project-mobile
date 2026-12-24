@@ -92,6 +92,13 @@ abstract final class BaseColor {
   static const tetTabInk = Color(0xFF634E42);
   static const tetTabShadow = Color(0x0D8A662A);
   static const tetWarmWhite = Color(0xFFFFFDF7);
+  static const reportTrack = Color(0xFFDFE4EF);
+  static const reportSegment = Color(0xFFE4E9F4);
+  static const reportBar = Color(0xFF98ADCF);
+  static const reportSlate = Color(0xFF7590B8);
+  static const reportBlue = Color(0xFF5573A8);
+  static const reportTeal = Color(0xFF0F7B6C);
+  static const reportAmber = Color(0xFFC77D1A);
 
   // Manager V2 Revenue Chart palette
   static const chartBorder = Color(0xFFECD6B6);

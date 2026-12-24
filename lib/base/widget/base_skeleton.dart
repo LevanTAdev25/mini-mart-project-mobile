@@ -33,6 +33,57 @@ class BaseSkeleton extends StatefulWidget {
     );
   }
 
+  static Widget heading({double width = 120}) => BaseSkeleton(
+    placeholder: Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: block(width: width, height: 16),
+    ),
+    child: const SizedBox(height: 22, width: double.infinity),
+  );
+
+  static Widget rows({required double height, int count = 3}) {
+    const spacing = 12.0;
+    return BaseSkeleton(
+      placeholder: Column(
+        spacing: spacing,
+        children: [
+          for (var i = 0; i < count; i++)
+            SizedBox(
+              height: height,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Row(
+                  spacing: 12,
+                  children: [
+                    block(width: 34, height: 34, radius: 10),
+                    Expanded(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 8,
+                        children: [
+                          block(height: 14),
+                          FractionallySizedBox(
+                            widthFactor: .6,
+                            child: block(height: 10),
+                          ),
+                        ],
+                      ),
+                    ),
+                    block(width: 42, height: 13),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+      child: SizedBox(
+        width: double.infinity,
+        height: height * count + spacing * (count - 1),
+      ),
+    );
+  }
+
   @override
   State<BaseSkeleton> createState() => _BaseSkeletonState();
 }

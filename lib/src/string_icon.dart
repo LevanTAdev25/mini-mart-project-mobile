@@ -35,5 +35,8 @@ abstract final class StringIcon {
   static const icArrowLeft = 'assets/icons/manager/ic_arrow_left.svg';
   static const icPlus = 'assets/icons/manager/ic_plus.svg';
   static const icSearch = 'assets/icons/manager/ic_search.svg';
+  static const icCheckCircle = 'assets/icons/manager/ic_check_circle.svg';
+  static const icPackageLow = 'assets/icons/manager/ic_package_low.svg';
+  static const icAlert = 'assets/icons/manager/ic_alert.svg';
   static const icShieldCheck = 'assets/icons/manager/ic_shield_check.svg';
 }

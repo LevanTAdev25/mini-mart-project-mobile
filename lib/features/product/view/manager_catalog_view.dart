@@ -3,6 +3,7 @@ import 'package:mini_mart_flutter/const/string_value.dart';
 import 'package:mini_mart_flutter/features/dashboard/view/dashboard.dart';
 import 'package:flutter/material.dart';
 import 'package:mini_mart_flutter/base/button/base_button.dart';
+import 'package:mini_mart_flutter/base/widget/manager_widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:mini_mart_flutter/base/widget/base_skeleton.dart';
@@ -170,58 +171,70 @@ class SharedCatalogView extends StatelessWidget {
     );
   }
 
+  bool get _modern => controller.access == DashboardAccess.manager;
+
   Widget _buildFilters(bool inactive, bool loading) {
+    final status = controller.canManage
+        ? _buildStatusTabs(inactive, loading)
+        : null;
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 14,
       children: [
-        if (controller.canManage)
-          Row(
-            spacing: 8,
-            children: [
-              Expanded(
-                child: ManagerProductTab(
-                  label: StockStrings.tabBatches,
-                  onPressed: () => onOpenStock(StockTab.batches),
-                ),
-              ),
-              const Expanded(
-                child: ManagerProductTab(
-                  label: StockStrings.tabProducts,
-                  selected: true,
-                ),
-              ),
-              Expanded(
-                child: ManagerProductTab(
-                  label: StockStrings.tabMovements,
-                  onPressed: () => onOpenStock(StockTab.movements),
-                ),
-              ),
-            ],
-          ),
+        if (controller.canManage) _modern ? _underlineTabs() : _pillTabs(),
+        if (_modern) ?status,
         _buildSearch(),
-        if (controller.canManage) _buildStatusTabs(inactive, loading),
+        if (!_modern) ?status,
       ],
     );
   }
 
-  Widget _buildStatusTabs(bool inactive, bool loading) {
-    return Row(
-      spacing: 8,
-      children: [
-        for (final (value, label) in const [
-          (false, ProductStrings.selling),
-          (true, ProductStrings.catalogInactive),
-        ])
-          Expanded(
-            child: ManagerProductTab(
-              label: label,
-              selected: value == inactive,
-              onPressed: loading ? null : () => controller.selectStatus(value),
-            ),
-          ),
-      ],
-    );
-  }
+  Widget _underlineTabs() => ManagerUnderlineTabs<StockTab?>(
+    values: const [StockTab.batches, null, StockTab.movements],
+    selected: null,
+    labelOf: (tab) => switch (tab) {
+      StockTab.batches => StockStrings.tabBatches,
+      StockTab.movements => StockStrings.tabMovements,
+      _ => StockStrings.tabProducts,
+    },
+    onSelected: (tab) {
+      if (tab != null) onOpenStock(tab);
+    },
+  );
+
+  Widget _pillTabs() => Row(
+    spacing: 8,
+    children: [
+      Expanded(
+        child: ManagerProductTab(
+          label: StockStrings.tabBatches,
+          onPressed: () => onOpenStock(StockTab.batches),
+        ),
+      ),
+      const Expanded(
+        child: ManagerProductTab(
+          label: StockStrings.tabProducts,
+          selected: true,
+        ),
+      ),
+      Expanded(
+        child: ManagerProductTab(
+          label: StockStrings.tabMovements,
+          onPressed: () => onOpenStock(StockTab.movements),
+        ),
+      ),
+    ],
+  );
+
+  Widget _buildStatusTabs(bool inactive, bool loading) =>
+      BaseButton.segmented<bool>(
+        raised: _modern,
+        values: const [false, true],
+        selected: inactive,
+        labelOf: (value) =>
+            value ? ProductStrings.catalogInactive : ProductStrings.selling,
+        onSelected: loading ? null : controller.selectStatus,
+      );
 
   Widget _buildSearch() => TextFormField(
     initialValue: controller.query.value,

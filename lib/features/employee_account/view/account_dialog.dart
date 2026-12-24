@@ -1,3 +1,6 @@
+import 'package:mini_mart_flutter/base/form/base_dropdown.dart';
+import 'package:mini_mart_flutter/base/dialog/base_confirm_dialog.dart';
+import 'package:mini_mart_flutter/const/confirm_strings.dart';
 import 'package:mini_mart_flutter/base/button/base_button.dart';
 import 'package:mini_mart_flutter/base/widget/base_details.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
@@ -327,28 +330,18 @@ class _AccountDialogState extends State<AccountDialog> {
       controller: name,
       validator: Get.find<EmployeeAccountController>().validateFullName,
     ),
-    DropdownButtonFormField<String>(
-      decoration: const InputDecoration(labelText: StringValue.accountRole),
-      initialValue: role,
-      isExpanded: true,
-      items: [
+    BaseDropdown<String>(
+      value: role,
+      label: StringValue.accountRole,
+      options: {
         if (!EmployeeRole.values.any(
           (v) => v.apiValue == widget.employee?.role,
         ))
-          DropdownMenuItem(
-            value: widget.employee!.role,
-            child: Text(widget.employee!.role),
-          ),
-        const DropdownMenuItem(
-          value: 'MANAGER',
-          child: Text(StringValue.employeeManager),
-        ),
-        const DropdownMenuItem(
-          value: 'CASHIER',
-          child: Text(StringValue.employeeCashier),
-        ),
-      ],
-      onChanged: (v) => setState(() => role = v!),
+          widget.employee!.role: widget.employee!.role,
+        'MANAGER': StringValue.employeeManager,
+        'CASHIER': StringValue.employeeCashier,
+      },
+      onChanged: (v) => setState(() => role = v),
     ),
     SwitchListTile(
       contentPadding: EdgeInsets.zero,
@@ -360,6 +353,7 @@ class _AccountDialogState extends State<AccountDialog> {
 
   Future<void> _save() async {
     if (busy || !form.currentState!.validate()) return;
+    if (!await _confirmSave() || !mounted) return;
     setState(() {
       busy = true;
       error = null;
@@ -374,6 +368,29 @@ class _AccountDialogState extends State<AccountDialog> {
     } finally {
       if (mounted) setState(() => busy = false);
     }
+  }
+
+  Future<bool> _confirmSave() {
+    final username = widget.employee?.username;
+    final locking = !personal && !widget.reset && !active;
+    return showBaseConfirm(
+      context,
+      title: personal
+          ? ConfirmStrings.changePasswordTitle
+          : widget.reset
+          ? ConfirmStrings.resetPasswordTitle
+          : ConfirmStrings.updateAccountTitle,
+      icon: personal || widget.reset
+          ? Icons.lock_reset_outlined
+          : Icons.manage_accounts_outlined,
+      message: personal
+          ? ConfirmStrings.signInAgain
+          : locking
+          ? ConfirmStrings.lockAccountMessage
+          : ConfirmStrings.check,
+      danger: locking || widget.reset,
+      details: [if (username != null) (ConfirmStrings.account, username)],
+    );
   }
 
   Future<void> _submit() {

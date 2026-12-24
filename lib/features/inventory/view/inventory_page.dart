@@ -1,3 +1,6 @@
+import 'package:mini_mart_flutter/base/form/base_dropdown.dart';
+import 'package:mini_mart_flutter/base/dialog/base_confirm_dialog.dart';
+import 'package:mini_mart_flutter/const/confirm_strings.dart';
 import 'package:mini_mart_flutter/base/button/base_button.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -11,6 +14,7 @@ import 'package:mini_mart_flutter/const/base_color.dart';
 import 'package:mini_mart_flutter/core/routes/app_pages.dart';
 import 'package:mini_mart_flutter/core/service/auth_service.dart';
 import 'package:mini_mart_flutter/features/inventory/view/manager_inventory_view.dart';
+import 'package:mini_mart_flutter/features/inventory/view/batch_flow_widgets.dart';
 import 'package:mini_mart_flutter/features/product/view/product_widgets.dart';
 import '../controller/inventory_controller.dart';
 import '../model/stock.dart';
@@ -22,12 +26,16 @@ class InventoryPage extends BaseGetWidget<InventoryController> {
     this.onBack,
     this.onOpenProducts,
     this.onImport,
+    this.onImportProduct,
+    this.onStockDestination,
   });
 
   final InventoryController? tabController;
   final VoidCallback? onBack;
   final VoidCallback? onOpenProducts;
   final VoidCallback? onImport;
+  final ValueChanged<int?>? onImportProduct;
+  final ValueChanged<StockDestination>? onStockDestination;
 
   @override
   InventoryController get controller => tabController ?? super.controller;
@@ -43,14 +51,33 @@ class InventoryPage extends BaseGetWidget<InventoryController> {
       onBack: onBack ?? () => Get.back<void>(),
       onOpenProducts: onOpenProducts,
       onImport: onImport ?? _openImport,
+      onImportProduct: onImportProduct ?? _openImport,
       onAdjust: admin ? _adjust : null,
+      onStockDestination: onStockDestination ?? _showDestination,
     );
   }
 
-  Future<void> _openImport() async {
-    final batchId = await Get.toNamed<Object?>(AppPages.inventoryImport);
-    if (batchId is int && !controller.isClosed) {
+  Future<void> _openImport([int? productId]) async {
+    final batchId = await Get.toNamed<Object?>(
+      AppPages.inventoryImport,
+      arguments: productId,
+    );
+    if (controller.isClosed) return;
+    if (batchId is StockDestination) {
+      _showDestination(batchId);
+    } else if (batchId is int) {
       await controller.load(section: StockTab.batches);
+    }
+  }
+
+  void _showDestination(StockDestination destination) {
+    switch (destination) {
+      case StockDestination.overview:
+        openStandaloneStockDestination(destination);
+      case StockDestination.warehouse:
+        controller.load(section: StockTab.batches);
+      case StockDestination.movements:
+        controller.load(section: StockTab.movements);
     }
   }
 
@@ -124,15 +151,11 @@ class _AdjustState extends State<_AdjustDialog> {
     );
   }
 
-  Widget _kind() => DropdownButtonFormField<String>(
-    initialValue: kind,
-    decoration: const InputDecoration(labelText: StockStrings.reason),
-    isExpanded: true,
-    items: [
-      for (final type in adjustments)
-        DropdownMenuItem(value: type, child: Text(StockStrings.types[type]!)),
-    ],
-    onChanged: (v) => setState(() => kind = v!),
+  Widget _kind() => BaseDropdown<String>(
+    value: kind,
+    label: StockStrings.reason,
+    options: {for (final type in adjustments) type: StockStrings.types[type]!},
+    onChanged: (v) => setState(() => kind = v),
   );
   List<Widget> _fields(bool valid) => [
     TextField(
@@ -154,6 +177,24 @@ class _AdjustState extends State<_AdjustDialog> {
       onChanged: (v) => setState(() => note = v),
     ),
   ];
+  Future<void> _confirm() async {
+    final row = widget.row;
+    final change = delta!;
+    final accepted = await showBaseConfirm(
+      context,
+      title: ConfirmStrings.stocktakeTitle,
+      icon: Icons.fact_check_outlined,
+      message: ConfirmStrings.irreversible,
+      details: [
+        (ConfirmStrings.product, row.title),
+        (StockStrings.batchCode, row.caption),
+        (StockStrings.reason, StockStrings.types[kind]!),
+        (StockStrings.balanceAfter, '${row.qty} → ${row.qty + change}'),
+      ],
+    );
+    if (accepted && mounted) Navigator.pop(context, (kind, change, note));
+  }
+
   List<Widget> _actions(bool valid) => [
     BaseButton.action(
       role: BaseButtonRole.text,
@@ -162,9 +203,7 @@ class _AdjustState extends State<_AdjustDialog> {
     ),
     BaseButton.action(
       role: BaseButtonRole.filled,
-      onPressed: valid
-          ? () => Navigator.pop(context, (kind, delta!, note))
-          : null,
+      onPressed: valid ? _confirm : null,
       child: const Text(StockStrings.adjust),
     ),
   ];

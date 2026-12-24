@@ -1,4 +1,8 @@
+import 'package:mini_mart_flutter/base/dialog/base_confirm_dialog.dart';
+import 'package:mini_mart_flutter/const/confirm_strings.dart';
 import 'package:flutter/material.dart';
+import 'package:mini_mart_flutter/features/shift/view/manager/manager_personal_shift_view.dart';
+import 'package:mini_mart_flutter/features/shift/view/manager/manager_shift_hub_view.dart';
 import 'package:mini_mart_flutter/const/base_text_styles.dart';
 import 'package:mini_mart_flutter/base/button/base_button.dart';
 import 'package:get/get.dart';
@@ -51,11 +55,34 @@ class ShiftPage extends BaseGetWidget<ShiftController> {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && !busy && internal) _back(context, screen);
       },
-      child: BaseWidget(
-        appBar: _appBar(screen, busy ? null : () => _back(context, screen)),
-        backgroundColor: BaseColor.canvas,
-        body: buildLoadingOverlay(() => _body(context, screen, error)),
-        footer: _footer(context, screen, busy),
+      child: shiftAccess == DashboardAccess.manager
+          ? _managerView(context, screen, busy)
+          : BaseWidget(
+              appBar: _appBar(
+                screen,
+                busy ? null : () => _back(context, screen),
+              ),
+              backgroundColor: BaseColor.canvas,
+              body: buildLoadingOverlay(() => _body(context, screen, error)),
+              footer: _footer(context, screen, busy),
+            ),
+    );
+  }
+
+  Widget _managerView(BuildContext context, ShiftScreen screen, bool busy) {
+    if (approvalOnly) {
+      return buildLoadingOverlay(
+        () => ManagerShiftHubView(
+          controller: controller,
+          onBack: () => _leave(context),
+        ),
+      );
+    }
+    return buildLoadingOverlay(
+      () => ManagerPersonalShiftView(
+        controller: controller,
+        onBack: busy ? null : () => _back(context, screen),
+        onLeave: () => _leave(context),
       ),
     );
   }
@@ -165,17 +192,7 @@ class ShiftPage extends BaseGetWidget<ShiftController> {
         StringValue.shiftActiveTitle,
         StringValue.shiftActiveDescription,
       ),
-      if (shiftAccess == DashboardAccess.manager) ...[
-        _activeCard(context, shift),
-        shiftCard(
-          child: shiftCashRow(
-            context,
-            StringValue.shiftOpeningCash,
-            shift.openingCash,
-          ),
-        ),
-      ] else
-        buildShiftCurrentCard(shift, showStartTime: true),
+      buildShiftCurrentCard(shift, showStartTime: true),
       _shortcut(
         StringValue.shiftClosingTitle,
         StringValue.shiftClosingShortcut,
@@ -184,31 +201,6 @@ class ShiftPage extends BaseGetWidget<ShiftController> {
       _historyShortcut(),
       if (controller.canApprove) _pendingShortcut(),
     ];
-  }
-
-  Widget _activeCard(BuildContext context, OpenShift shift) {
-    final text = Theme.of(context).textTheme;
-    return shiftCard(
-      color: BaseColor.deepPurple,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            StringValue.dashboardShiftOpen,
-            style: BaseTextStyles.button.copyWith(color: BaseColor.lime),
-          ),
-          Text(
-            shiftNumber(shift.id),
-            style: BaseTextStyles.screenTitle.copyWith(color: BaseColor.white),
-          ),
-          if (shift.openedAt case final openedAt?)
-            Text(
-              '${StringValue.shiftStartedAt} ${shiftTime(openedAt)}',
-              style: text.bodySmall?.copyWith(color: BaseColor.white),
-            ),
-        ],
-      ),
-    );
   }
 
   Future<void> _closeShift(BuildContext context, int id) async {
@@ -337,7 +329,7 @@ class ShiftPage extends BaseGetWidget<ShiftController> {
       ShiftScreen.pendingDetail => (
         StringValue.shiftApprove,
         Icons.check_rounded,
-        controller.approve,
+        () => _confirmApprove(context),
       ),
       ShiftScreen.approved => (
         StringValue.shiftSeePending,
@@ -351,6 +343,19 @@ class ShiftPage extends BaseGetWidget<ShiftController> {
       ),
       _ => (StringValue.shiftBackToDashboard, null, () => _leave(context)),
     };
+  }
+
+  Future<void> _confirmApprove(BuildContext context) async {
+    final shift = controller.selectedPending;
+    if (shift == null) return;
+    final accepted = await showBaseConfirm(
+      context,
+      title: ConfirmStrings.approveShiftTitle,
+      icon: Icons.verified_outlined,
+      message: ConfirmStrings.irreversible,
+      details: [(ConfirmStrings.shift, shiftNumber(shift.id))],
+    );
+    if (accepted && !controller.isClosed) await controller.approve();
   }
 
   void _back(BuildContext context, ShiftScreen screen) {

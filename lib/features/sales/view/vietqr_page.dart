@@ -1,6 +1,6 @@
+import 'package:mini_mart_flutter/base/dialog/base_confirm_dialog.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:mini_mart_flutter/base/button/base_button.dart';
 import 'package:get/get.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
 import 'package:mini_mart_flutter/const/sales_strings.dart';
@@ -54,26 +54,16 @@ class _VietQrPageState extends State<VietQrPage> {
 
   Future<void> _cancel() async {
     _confirming = true;
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text(SalesStrings.qrCancelAsk),
-        actions: [
-          BaseButton.action(
-            role: BaseButtonRole.text,
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text(SalesStrings.qrKeep),
-          ),
-          BaseButton.action(
-            role: BaseButtonRole.filled,
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text(SalesStrings.cancel),
-          ),
-        ],
-      ),
+    final yes = await showBaseConfirm(
+      context,
+      title: SalesStrings.qrCancelAsk,
+      icon: Icons.qr_code_2_outlined,
+      cancelLabel: SalesStrings.qrKeep,
+      confirmLabel: SalesStrings.cancel,
+      danger: true,
     );
     _confirming = false;
-    if (mounted && yes == true) await _check(cancel: true);
+    if (mounted && yes) await _check(cancel: true);
   }
 
   @override

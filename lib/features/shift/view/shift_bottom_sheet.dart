@@ -1,3 +1,5 @@
+import 'package:mini_mart_flutter/base/dialog/base_confirm_dialog.dart';
+import 'package:mini_mart_flutter/const/confirm_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:mini_mart_flutter/base/button/base_button.dart';
 import 'package:mini_mart_flutter/base/form/base_money_input_formatter.dart';
@@ -251,6 +253,44 @@ Widget _notice(String label) => Container(
   ),
 );
 
+Future<void> _openShift(BuildContext context, ShiftController c) async {
+  final amount = ShiftCash.parseInput(c.openingCash.text);
+  // Invalid input goes straight to the controller, which reports the error.
+  if (amount != null) {
+    final accepted = await showBaseConfirm(
+      context,
+      title: ConfirmStrings.openShiftTitle,
+      icon: Icons.lock_open_outlined,
+      details: [(StringValue.shiftOpeningCash, shiftMoney(amount))],
+    );
+    if (!accepted || !context.mounted) return;
+  }
+  await c.open();
+  if (context.mounted && c.screen.value == ShiftScreen.active) {
+    Navigator.pop(context);
+  }
+}
+
+Future<void> _closeShift(BuildContext context, ShiftSheetController c) async {
+  final amount = ShiftCash.parseInput(c.actualCash.text);
+  final needsNote = (c.variance ?? 0) != 0 && c.note.text.trim().isEmpty;
+  if (amount != null && !needsNote) {
+    final accepted = await showBaseConfirm(
+      context,
+      title: ConfirmStrings.closeShiftTitle,
+      icon: Icons.lock_clock_outlined,
+      message: ConfirmStrings.irreversible,
+      details: [
+        (CashierStrings.actual, shiftMoney(amount)),
+        if (c.variance case final variance?)
+          (CashierStrings.variance, shiftMoney(variance)),
+      ],
+    );
+    if (!accepted || !context.mounted) return;
+  }
+  await c.close();
+}
+
 List<Widget> _actions(
   BuildContext context,
   ShiftController c,
@@ -258,14 +298,7 @@ List<Widget> _actions(
 ) {
   switch (screen) {
     case ShiftScreen.opening:
-      return [
-        saleAction(CashierStrings.confirm, () async {
-          await c.open();
-          if (context.mounted && c.screen.value == ShiftScreen.active) {
-            Navigator.pop(context);
-          }
-        }),
-      ];
+      return [saleAction(CashierStrings.confirm, () => _openShift(context, c))];
     case ShiftScreen.closing:
       if (c is! ShiftSheetController) return [];
       return [
@@ -275,7 +308,7 @@ List<Widget> _actions(
             (c.variance ?? 0) == 0
                 ? StringValue.shiftConfirmClose
                 : CashierStrings.submitNote,
-            c.close,
+            () => _closeShift(context, c),
           ),
         ),
         saleAction(CashierStrings.recount, c.actualCash.clear, secondary: true),
