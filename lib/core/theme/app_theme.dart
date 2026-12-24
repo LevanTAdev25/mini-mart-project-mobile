@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
+import 'package:mini_mart_flutter/const/base_font.dart';
 
 abstract final class AppTheme {
   static final light = ThemeData(
+    fontFamily: BaseFont.family,
     colorScheme: ColorScheme.fromSeed(seedColor: BaseColor.primary).copyWith(
       primary: BaseColor.primary,
       onPrimary: BaseColor.white,
@@ -25,7 +27,11 @@ abstract final class AppTheme {
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         minimumSize: const Size(0, 44),
-        textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+        textStyle: const TextStyle(
+          fontFamily: BaseFont.family,
+          fontSize: 13,
+          fontWeight: FontWeight.w700,
+        ),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
     ),

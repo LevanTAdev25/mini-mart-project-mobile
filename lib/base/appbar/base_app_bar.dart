@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:mini_mart_flutter/base/appbar/base_account_menu.dart';
+import 'package:mini_mart_flutter/base/responsive/base_fit_text.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
+import 'package:mini_mart_flutter/const/base_font.dart';
 import 'package:mini_mart_flutter/const/base_size.dart';
 import 'package:mini_mart_flutter/src/string_icon.dart';
 
@@ -25,6 +27,7 @@ class BaseAppBar extends AppBar {
          scrolledUnderElevation: 0,
          surfaceTintColor: BaseColor.transparent,
          titleTextStyle: const TextStyle(
+           fontFamily: BaseFont.family,
            color: BaseColor.ink,
            fontSize: 18,
            fontWeight: FontWeight.w700,
@@ -74,7 +77,7 @@ class BaseAppBar extends AppBar {
        );
 
   static Widget _buildTitle(String title, {required bool showLogo}) {
-    final label = Text(title, maxLines: 1, overflow: TextOverflow.ellipsis);
+    final label = BaseFitText(title);
     if (!showLogo) return label;
 
     return Row(

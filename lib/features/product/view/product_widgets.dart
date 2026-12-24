@@ -1,9 +1,11 @@
-import 'package:mini_mart_flutter/base/widget/base_details.dart';
+import 'package:mini_mart_flutter/base/responsive/base_adaptive_row.dart';
+import 'package:mini_mart_flutter/features/product/view/manager_product_ui.dart';
 import 'package:mini_mart_flutter/features/product/model/product_input.dart';
 import 'package:flutter/material.dart';
 import 'package:mini_mart_flutter/base/appbar/base_app_bar.dart';
 import 'package:mini_mart_flutter/base/button/base_primary_button.dart';
 import 'package:mini_mart_flutter/base/form/base_text_form_field.dart';
+import 'package:mini_mart_flutter/base/widget/base_snack_bar.dart';
 import 'package:mini_mart_flutter/base/widget/base_widget.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
 import 'package:mini_mart_flutter/const/base_spacing.dart';
@@ -18,15 +20,17 @@ class ProductLayout extends StatelessWidget {
     required this.title,
     required this.body,
     this.footer,
+    this.onBack,
   });
 
   final String title;
   final Widget body;
   final Widget? footer;
+  final VoidCallback? onBack;
 
   @override
   Widget build(BuildContext context) => BaseWidget(
-    appBar: BaseAppBar.section(title: title),
+    appBar: BaseAppBar.section(title: title, onBack: onBack),
     backgroundColor: BaseColor.canvas,
     footer: footer,
     body: body,
@@ -101,6 +105,7 @@ class ProductField extends BaseTextFormField {
     required TextEditingController super.controller,
     super.validator,
     super.keyboardType,
+    super.inputFormatters,
     super.suffixIcon,
   }) : super(hintText: StringValue.empty);
 }
@@ -172,24 +177,10 @@ class ProductFields extends StatelessWidget {
   final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) {
-      final stack =
-          constraints.maxWidth < 270 ||
-          MediaQuery.textScalerOf(context).scale(12) > 17;
-      if (stack) {
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: BaseSpacing.space12,
-          children: children,
-        );
-      }
-      return Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: BaseSpacing.space12,
-        children: [for (final child in children) Expanded(child: child)],
-      );
-    },
+  Widget build(BuildContext context) => BaseAdaptiveRow(
+    minWidth: 300,
+    spacing: BaseSpacing.space12,
+    children: children,
   );
 }
 
@@ -217,19 +208,143 @@ class ProductSection extends StatelessWidget {
   );
 }
 
-Widget _restoreContent(Product product, String hint) => Column(
-  mainAxisSize: MainAxisSize.min,
-  spacing: BaseSpacing.space16,
-  crossAxisAlignment: CrossAxisAlignment.start,
+Widget _restoreIcon(IconData icon, {required bool danger}) => Container(
+  width: 36,
+  height: 36,
+  decoration: BoxDecoration(
+    color: BaseColor.white,
+    borderRadius: BorderRadius.circular(10),
+    border: Border.all(color: BaseColor.tetGoldBorder),
+  ),
+  alignment: Alignment.center,
+  child: Icon(
+    icon,
+    size: 20,
+    color: danger ? BaseColor.tetRedIcon : BaseColor.tetCrimsonText,
+  ),
+);
+
+Widget _restoreProductCard(
+  Product product, {
+  required IconData icon,
+  required bool danger,
+}) => Container(
+  padding: const EdgeInsets.all(12),
+  decoration: BoxDecoration(
+    color: danger ? BaseColor.tetSoftRedBg : BaseColor.tetCreamSurface,
+    borderRadius: BorderRadius.circular(14),
+    border: Border.all(color: BaseColor.tetGoldTileBorder),
+  ),
+  child: Row(
+    children: [
+      _restoreIcon(icon, danger: danger),
+      const SizedBox(width: 10),
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              product.name,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 14.5,
+                fontWeight: FontWeight.w700,
+                color: BaseColor.tetInk,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              '${ProductStrings.sku} · ${product.sku}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 12.5, color: BaseColor.tetMuted),
+            ),
+          ],
+        ),
+      ),
+    ],
+  ),
+);
+
+Widget _confirmActions(
+  BuildContext dialog,
+  String confirmLabel, {
+  required bool danger,
+}) => Row(
+  spacing: 10,
   children: [
-    BaseIdentity(
-      title: product.name,
-      subtitle: '${ProductStrings.sku} · ${product.sku}',
-      tint: BaseColor.lavender,
-      icon: Icons.restore_rounded,
+    Expanded(
+      child: ManagerSecondaryButton(
+        label: ProductStrings.cancel,
+        onPressed: () => Navigator.pop(dialog, false),
+      ),
     ),
-    Text(hint, style: const TextStyle(color: BaseColor.muted)),
+    Expanded(
+      child: danger
+          ? ManagerDangerButton(
+              label: confirmLabel,
+              onPressed: () => Navigator.pop(dialog, true),
+            )
+          : ManagerPrimaryButton(
+              label: confirmLabel,
+              onPressed: () => Navigator.pop(dialog, true),
+            ),
+    ),
   ],
+);
+
+Widget _productConfirmDialog(
+  BuildContext dialog,
+  Product product, {
+  required String title,
+  required String hint,
+  required String confirmLabel,
+  required IconData icon,
+  bool danger = false,
+}) => Dialog(
+  backgroundColor: BaseColor.transparent,
+  insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+  child: ConstrainedBox(
+    constraints: const BoxConstraints(maxWidth: 340),
+    child: Container(
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
+      decoration: BoxDecoration(
+        color: BaseColor.white,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: BaseColor.tetGoldBorder),
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              title,
+              style: const TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w800,
+                color: BaseColor.tetInk,
+              ),
+            ),
+            const SizedBox(height: 14),
+            _restoreProductCard(product, icon: icon, danger: danger),
+            const SizedBox(height: 12),
+            Text(
+              hint,
+              style: const TextStyle(
+                fontSize: 13.5,
+                height: 1.45,
+                color: BaseColor.tetMuted,
+              ),
+            ),
+            const SizedBox(height: 18),
+            _confirmActions(dialog, confirmLabel, danger: danger),
+          ],
+        ),
+      ),
+    ),
+  ),
 );
 
 Future<bool> confirmRestore(
@@ -237,45 +352,45 @@ Future<bool> confirmRestore(
   Product product, {
   bool duplicate = false,
 }) async {
+  final title = duplicate ? ProductStrings.duplicate : ProductStrings.restore;
   final hint = duplicate
       ? ProductStrings.duplicateHint
       : ProductStrings.restoreHint;
   return await showDialog<bool>(
         context: context,
-        builder: (dialog) => AlertDialog(
-          backgroundColor: BaseColor.surface,
-          insetPadding: BaseSpacing.employeeAccountBody,
-          scrollable: true,
-          title: Text(
-            duplicate ? ProductStrings.duplicate : ProductStrings.restore,
-          ),
-          content: _restoreContent(product, hint),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialog, false),
-              child: const Text(ProductStrings.cancel),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(dialog, true),
-              child: const Text(ProductStrings.restore),
-            ),
-          ],
+        builder: (dialog) => _productConfirmDialog(
+          dialog,
+          product,
+          title: title,
+          hint: hint,
+          confirmLabel: ProductStrings.restore,
+          icon: Icons.restore_rounded,
         ),
       ) ??
       false;
 }
 
-void showProductMessage(BuildContext context, String message) {
-  ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(
-      SnackBar(
-        content: Text(message),
-        behavior: SnackBarBehavior.floating,
-        margin: const EdgeInsets.fromLTRB(16, 0, 16, 80),
-      ),
-    );
+Future<bool> confirmDeactivate(BuildContext context, Product product) async {
+  return await showDialog<bool>(
+        context: context,
+        builder: (dialog) => _productConfirmDialog(
+          dialog,
+          product,
+          title: ProductStrings.deactivate,
+          hint: ProductStrings.deactivateHint,
+          confirmLabel: ProductStrings.stopBusiness,
+          icon: Icons.pause_circle_outline_rounded,
+          danger: true,
+        ),
+      ) ??
+      false;
 }
+
+void showProductMessage(
+  BuildContext context,
+  String message, {
+  BaseSnackBarType type = BaseSnackBarType.info,
+}) => BaseSnackBar.show(context, message, type: type);
 
 abstract class BaseProductForm<T extends StatefulWidget> extends State<T> {
   final formKey = GlobalKey<FormState>();
@@ -366,7 +481,9 @@ abstract class BaseProductForm<T extends StatefulWidget> extends State<T> {
       if (mounted) onSuccess(result);
     } catch (failure) {
       if (mounted) {
-        setState(() => error = ProductController.messageFor(failure, fallback));
+        final message = ProductController.messageFor(failure, fallback);
+        setState(() => error = message);
+        BaseSnackBar.error(context, message);
       }
     } finally {
       if (mounted) setState(() => saving = false);

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:mini_mart_flutter/base/appbar/base_app_bar.dart';
 import 'package:mini_mart_flutter/base/button/base_primary_button.dart';
+import 'package:mini_mart_flutter/base/form/base_money_input_formatter.dart';
 import 'package:mini_mart_flutter/base/form/base_text_form_field.dart';
 import 'package:mini_mart_flutter/base/widget/base_widget.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
@@ -16,9 +17,19 @@ import 'package:mini_mart_flutter/features/shift/view/pending_shifts_view.dart';
 import 'package:mini_mart_flutter/features/shift/view/shift_result_view.dart';
 
 class ShiftPage extends BaseGetWidget<ShiftController> {
-  const ShiftPage({super.key, this.approvalOnly = false});
+  const ShiftPage({
+    super.key,
+    this.approvalOnly = false,
+    this.tabController,
+    this.onLeave,
+  });
 
   final bool approvalOnly;
+  final ShiftController? tabController;
+  final VoidCallback? onLeave;
+
+  @override
+  ShiftController get controller => tabController ?? super.controller;
 
   @override
   String? get tag => approvalOnly ? AppPages.shiftApproval : null;
@@ -140,6 +151,7 @@ class ShiftPage extends BaseGetWidget<ShiftController> {
           labelColor: BaseColor.white,
           hintText: StringValue.shiftOpeningHint,
           controller: controller.openingCash,
+          inputFormatters: const [BaseMoneyInputFormatter()],
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           suffixIcon: _currency(),
           inputStyle: Theme.of(context).textTheme.headlineSmall?.copyWith(
@@ -277,6 +289,7 @@ class ShiftPage extends BaseGetWidget<ShiftController> {
         label: StringValue.shiftActualCash,
         hintText: StringValue.shiftActualCashHint,
         controller: controller.actualCash,
+        inputFormatters: const [BaseMoneyInputFormatter()],
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         suffixIcon: _currency(),
       ),
@@ -444,6 +457,10 @@ class ShiftPage extends BaseGetWidget<ShiftController> {
   }
 
   void _leave(BuildContext context) {
+    if (onLeave case final leave?) {
+      leave();
+      return;
+    }
     if (Navigator.canPop(context)) {
       Navigator.pop(context);
       return;

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:mini_mart_flutter/base/form/base_money_input_formatter.dart';
 import 'package:mini_mart_flutter/base/widget/base_widget.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
 import 'package:mini_mart_flutter/const/product_strings.dart';
@@ -123,6 +124,7 @@ class _InventoryImportPageState extends BaseProductForm<InventoryImportPage> {
         label: ProductStrings.importPrice,
         controller: _price,
         validator: ProductInput.money,
+        inputFormatters: const [BaseMoneyInputFormatter()],
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
       ),
     ],

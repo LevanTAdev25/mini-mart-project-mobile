@@ -13,17 +13,11 @@ class ProductBinding extends Bindings {
 
   final String? tag;
 
+  static ProductController createController() =>
+      ProductController(ProductRepository(BaseApi().dio), _access, Get.find());
+
   @override
-  void dependencies() {
-    Get.lazyPut(
-      () => ProductController(
-        ProductRepository(BaseApi().dio),
-        _access,
-        Get.find(),
-      ),
-      tag: tag,
-    );
-  }
+  void dependencies() => Get.lazyPut(createController, tag: tag);
 }
 
 class SupervisorMiddleware extends SessionMiddleware {

@@ -4,26 +4,64 @@ import 'package:mini_mart_flutter/base/controller/base_getx_controller.dart';
 import 'package:mini_mart_flutter/const/string_value.dart';
 import 'package:mini_mart_flutter/core/service/auth_service.dart';
 import 'package:mini_mart_flutter/features/dashboard/model/dashboard_access.dart';
+import 'package:mini_mart_flutter/features/dashboard/model/manager_home_summary.dart';
 import 'package:mini_mart_flutter/features/dashboard/repository/dashboard_repository.dart';
+import 'package:mini_mart_flutter/features/shift/model/shift.dart';
 
 enum DashboardShiftStatus { loading, closed, open, error }
 
 class DashboardController extends BaseGetxController {
-  DashboardController(this._repository, AuthService authService)
-    : access = DashboardAccess.fromRole(authService.getToken()?.user?.role);
+  DashboardController(this._repository, this._authService)
+    : access = DashboardAccess.fromRole(_authService.getToken()?.user?.role);
 
   final DashboardRepository _repository;
+  final AuthService _authService;
   final DashboardAccess access;
+  static const _minRefreshDuration = Duration(milliseconds: 1200);
   final _shiftStatus = DashboardShiftStatus.loading.obs;
+  final _managerRefreshing = false.obs;
+  final managerSummary = const ManagerHomeSummary().obs;
+  final managerLoading = false.obs;
+  final chartRange = ManagerChartRange.sevenDays.obs;
+  final selectedChartIndex = 0.obs;
+  final chartLoading = false.obs;
+  final sevenDayBars = <RevenueBarPoint>[].obs;
+  final sixMonthBars = <RevenueBarPoint>[].obs;
   bool _isLoadingShift = false;
+  bool _loadedSixMonths = false;
   String shiftError = StringValue.dashboardShiftError;
 
   DashboardShiftStatus get shiftStatus => _shiftStatus.value;
+  bool get managerRefreshing => _managerRefreshing.value;
+
+  List<RevenueBarPoint> get activeChartBars =>
+      chartRange.value == ManagerChartRange.sevenDays
+      ? sevenDayBars
+      : sixMonthBars;
+
+  Future<void> refreshManagerHome() async {
+    if (isClosed ||
+        access != DashboardAccess.manager ||
+        _managerRefreshing.value) {
+      return;
+    }
+    _managerRefreshing.value = true;
+    try {
+      await Future.wait<void>([
+        loadManagerHome(),
+        loadShift(),
+        Future<void>.delayed(_minRefreshDuration),
+      ]);
+    } finally {
+      if (!isClosed) _managerRefreshing.value = false;
+    }
+  }
 
   @override
   void onInit() {
     super.onInit();
     loadShift();
+    if (access == DashboardAccess.manager) loadManagerHome();
   }
 
   Future<void> loadShift() async {
@@ -42,6 +80,92 @@ class DashboardController extends BaseGetxController {
       _showShiftError(StringValue.dashboardShiftError);
     } finally {
       _isLoadingShift = false;
+    }
+  }
+
+  Future<void> loadManagerHome() async {
+    if (isClosed || access != DashboardAccess.manager || managerLoading.value) {
+      return;
+    }
+    managerLoading.value = true;
+    final now = DateTime.now();
+    final results = await Future.wait<Object?>([
+      _safe(_fetchDisplayName),
+      _safe(() => _repository.fetchSevenDaysSales(now)),
+      _safe(_repository.fetchPendingShifts),
+      _safe(() => _repository.fetchExpiringAlert(now)),
+      _safe(_repository.fetchLowStockAlert),
+    ]);
+    if (isClosed) return;
+    final sales = results[1] as SevenDaysSalesResult?;
+    final pending = (results[2] as List<PendingShift>?) ?? const [];
+    sevenDayBars.assignAll(sales?.bars ?? const []);
+    _loadedSixMonths = false;
+    if (chartRange.value == ManagerChartRange.sevenDays) {
+      selectedChartIndex.value = sevenDayBars.isEmpty
+          ? 0
+          : sevenDayBars.length - 1;
+    }
+    managerSummary.value = ManagerHomeSummary(
+      displayName: (results[0] as String?) ?? managerSummary.value.displayName,
+      metrics: sales?.today ?? const ManagerTodayMetrics(),
+      pendingShift: pending.isEmpty ? null : pending.first,
+      pendingShiftCount: pending.length,
+      expiring: results[3] as ExpiringAlert?,
+      lowStock: results[4] as LowStockAlert?,
+    );
+    managerLoading.value = false;
+    if (chartRange.value == ManagerChartRange.sixMonths) {
+      await _loadSixMonths();
+    }
+  }
+
+  Future<void> selectChartRange(ManagerChartRange range) async {
+    if (isClosed || chartRange.value == range) return;
+    chartRange.value = range;
+    if (range == ManagerChartRange.sixMonths && !_loadedSixMonths) {
+      await _loadSixMonths();
+      return;
+    }
+    final bars = activeChartBars;
+    selectedChartIndex.value = bars.isEmpty ? 0 : bars.length - 1;
+  }
+
+  void selectChartBar(int index) {
+    final bars = activeChartBars;
+    if (index < 0 || index >= bars.length) return;
+    selectedChartIndex.value = index;
+  }
+
+  Future<void> _loadSixMonths() async {
+    if (isClosed || chartLoading.value) return;
+    chartLoading.value = true;
+    final bars = await _safe(
+      () => _repository.fetchSixMonthsSales(DateTime.now()),
+    );
+    if (isClosed) return;
+    sixMonthBars.assignAll(bars ?? const []);
+    _loadedSixMonths = bars != null;
+    if (chartRange.value == ManagerChartRange.sixMonths) {
+      selectedChartIndex.value = sixMonthBars.isEmpty
+          ? 0
+          : sixMonthBars.length - 1;
+    }
+    chartLoading.value = false;
+  }
+
+  Future<String> _fetchDisplayName() async {
+    final profile = await _authService.profile();
+    final fullName = (profile['fullName'] as String?)?.trim() ?? '';
+    if (fullName.isNotEmpty) return fullName;
+    return (profile['username'] as String?)?.trim() ?? '';
+  }
+
+  Future<T?> _safe<T>(Future<T?> Function() run) async {
+    try {
+      return await run();
+    } catch (_) {
+      return null;
     }
   }
 

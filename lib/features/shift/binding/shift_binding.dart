@@ -14,18 +14,16 @@ class ShiftBinding extends Bindings {
 
   final bool approvalOnly;
 
+  ShiftController createController() => ShiftController(
+    ShiftRepository(BaseApi().dio),
+    canApprove: _access.canSupervise,
+    approvalOnly: approvalOnly,
+  );
+
   @override
   void dependencies() {
     final tag = approvalOnly ? AppPages.shiftApproval : null;
-    Get.lazyPut(() => ShiftRepository(BaseApi().dio), tag: tag);
-    Get.lazyPut(
-      () => ShiftController(
-        Get.find(tag: tag),
-        canApprove: _access.canSupervise,
-        approvalOnly: approvalOnly,
-      ),
-      tag: tag,
-    );
+    Get.lazyPut(createController, tag: tag);
   }
 }
 

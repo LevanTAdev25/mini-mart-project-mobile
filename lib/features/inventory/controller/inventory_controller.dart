@@ -6,13 +6,18 @@ import '../model/stock.dart';
 import '../repository/inventory_repository.dart';
 
 class InventoryController extends BaseGetxController {
-  InventoryController(this._repository);
+  InventoryController(
+    this._repository, {
+    StockTab initialTab = StockTab.batches,
+  }) : tab = initialTab.obs;
   final InventoryRepository _repository;
-  final tab = StockTab.batches.obs, filter = 0.obs;
+  final Rx<StockTab> tab;
+  final filter = 0.obs;
   final rows = <StockRow>[].obs;
   final error = RxnString();
   final more = false.obs;
   int _page = 0;
+  int _loadVersion = 0;
   @override
   void onInit() {
     super.onInit();
@@ -24,7 +29,11 @@ class InventoryController extends BaseGetxController {
     int? selection,
     bool next = false,
   }) async {
-    if (isShowLoading.value || isClosed) return;
+    if (isClosed) return;
+    if (isShowLoading.value && (section == null || section == tab.value)) {
+      return;
+    }
+    final version = ++_loadVersion;
     isShowLoading.value = true;
     if (section != null) tab.value = section;
     if (selection != null) filter.value = selection;
@@ -36,18 +45,20 @@ class InventoryController extends BaseGetxController {
     error.value = null;
     try {
       final data = await _repository.load(tab.value, _page + 1, filter.value);
-      if (isClosed) return;
+      if (isClosed || version != _loadVersion) return;
       rows.addAll(data.rows);
       more.value = data.more;
       _page++;
     } catch (e) {
-      error.value = ProductController.messageFor(e, StockStrings.error);
+      if (!isClosed && version == _loadVersion) {
+        error.value = ProductController.messageFor(e, StockStrings.error);
+      }
     } finally {
-      isShowLoading.value = false;
+      if (!isClosed && version == _loadVersion) isShowLoading.value = false;
     }
   }
 
-  Future<String?> adjust(
+  Future<({bool ok, String message})?> adjust(
     StockRow row,
     String kind,
     int delta,
@@ -57,9 +68,12 @@ class InventoryController extends BaseGetxController {
     isLoadingOverlay.value = true;
     try {
       await _repository.adjust(row, kind, delta, note);
-      return StockStrings.done;
+      return (ok: true, message: StockStrings.done);
     } catch (e) {
-      return ProductController.messageFor(e, StockStrings.verify);
+      return (
+        ok: false,
+        message: ProductController.messageFor(e, StockStrings.verify),
+      );
     } finally {
       await load();
       isLoadingOverlay.value = false;

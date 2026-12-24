@@ -8,6 +8,16 @@ abstract final class ProductStrings {
   static const catalogTitle = 'Kệ hàng của bạn';
   static const catalogHint = 'Tìm theo tên, SKU hoặc mã vạch.';
   static const searchHint = 'Tìm sản phẩm…';
+  static const managerSearchHint = 'Tên, mã hàng hoặc mã vạch';
+  static const createNew = 'Tạo mới';
+  static const catalogInactive = 'Ngừng bán';
+  static const catalogMovements = 'Nhật ký';
+  static const catalogLowStock = 'Tồn thấp';
+  static const viewLowStock = 'Xem hàng dưới ngưỡng tồn';
+  static const availableStock = 'Tồn còn hạn';
+  static const inactiveHistoryPreserved =
+      'Lịch sử nhập kho và giao dịch trước khi ngừng bán vẫn được lưu.';
+  static const catalogLoading = 'Đang tải danh sách sản phẩm';
   static const products = 'Sản phẩm';
   static const productCount = 'sản phẩm';
   static const units = 'Đơn vị bán';
@@ -93,11 +103,56 @@ abstract final class ProductStrings {
   static const required = 'Vui lòng nhập thông tin.';
   static const positiveInteger = 'Nhập số nguyên dương.';
   static const invalidMoney = 'Nhập số tiền hợp lệ, tối đa 2 chữ số thập phân.';
+  static const unitNameNumericError =
+      'Nhập tên đơn vị bằng chữ (VD: chai, lon, gói).';
+  static const nameHint = 'VD: Nước suối 500ml';
+  static const skuHint = 'VD: NUOC500';
+  static const thresholdHint = 'VD: 10';
+  static const barcodeScanHint = 'Nhập hoặc quét mã vạch';
+  static const barcodeHint = 'Nhập mã vạch (tùy chọn)';
+  static const rateHint = 'VD: 6';
+  static const priceHint = 'VD: 10.000';
+  static const baseUnitHint = 'VD: chai, lon, gói';
+  static const unitNameHint = 'VD: lốc 6, thùng';
   static const batchLimit = 'Mã lô tối đa 50 ký tự.';
   static const dateOrder = 'Hạn sử dụng phải từ ngày sản xuất trở đi.';
   static const currency = 'đ';
   static const emptyValue = '—';
 
+  static const edit = 'Sửa';
+  static const editProduct = 'Sửa sản phẩm';
+  static const createProduct = 'Tạo sản phẩm';
+  static const skuLabel = 'Mã hàng (SKU)';
+  static const lowStockThreshold = 'Ngưỡng tồn thấp';
+  static const alertWhenStockAtOrBelow = 'Cảnh báo khi tồn bằng hoặc dưới';
+  static const firstSellingUnit = 'Đơn vị bán đầu tiên';
+  static const baseUnitShort = 'Cơ sở';
+  static const conversionLabel = 'Quy đổi';
+  static const viewBatches = 'Xem lô';
+  static const importMoreBatch = 'Nhập thêm lô';
+  static const stopBusiness = 'Ngừng kinh doanh';
+  static const saveChanges = 'Lưu thay đổi';
+  static const editProductNotice =
+      'Giá bán và mã vạch được quản lý riêng theo từng đơn vị bán.';
+  static const editUnitNotice =
+      'Giá mới chỉ áp dụng cho đơn hàng mới. Hóa đơn cũ giữ nguyên đơn giá.';
+  static const baseUnitRequired =
+      'Cần ít nhất một đơn vị bán có hệ số quy đổi bằng 1.';
+
+  static String thresholdWithUnit(String baseUnit) =>
+      baseUnit.isEmpty ? lowStockThreshold : '$lowStockThreshold ($baseUnit)';
+
+  static String pricePerUnit(String baseUnit) =>
+      baseUnit.isEmpty ? sellingPrice : 'Giá bán mỗi $baseUnit';
+
+  static String baseUnitSummary(String sku, String baseUnit) =>
+      '$sku · Đơn vị cơ sở là $baseUnit';
+
+  static String unitConversionShort(String baseUnit) =>
+      baseUnit.isEmpty ? '1 = 1' : '1 $baseUnit = 1 $baseUnit';
+
   static String conversion(String unit, int rate, String base) =>
       '1 $unit bán tương ứng $rate $base trong kho.';
+
+  static String catalogUnitCount(int count) => '$count đơn vị bán';
 }

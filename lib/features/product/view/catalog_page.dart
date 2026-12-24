@@ -2,6 +2,7 @@ import 'package:mini_mart_flutter/base/widget/base_details.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:mini_mart_flutter/base/api/base_error_response.dart';
+import 'package:mini_mart_flutter/base/widget/base_snack_bar.dart';
 import 'package:mini_mart_flutter/base/widget/base_widget.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
 import 'package:mini_mart_flutter/const/base_spacing.dart';
@@ -10,28 +11,62 @@ import 'package:mini_mart_flutter/const/string_value.dart';
 import 'package:mini_mart_flutter/core/routes/app_pages.dart';
 import 'package:mini_mart_flutter/features/dashboard/model/dashboard_access.dart';
 import 'package:mini_mart_flutter/features/dashboard/view/dashboard.dart';
+import 'package:mini_mart_flutter/features/inventory/model/stock.dart';
 import 'package:mini_mart_flutter/features/product/controller/product_controller.dart';
 import 'package:mini_mart_flutter/features/product/model/product.dart';
 import 'package:mini_mart_flutter/features/product/model/product_input.dart';
 import 'package:mini_mart_flutter/features/product/view/create_product_page.dart';
+import 'package:mini_mart_flutter/features/product/view/manager_catalog_view.dart';
 import 'package:mini_mart_flutter/features/product/view/product_detail_page.dart';
 import 'package:mini_mart_flutter/features/product/view/product_scanner_page.dart';
 import 'package:mini_mart_flutter/features/product/view/product_widgets.dart';
 
 class CatalogPage extends BaseGetWidget<ProductController> {
-  const CatalogPage({super.key});
+  const CatalogPage({
+    super.key,
+    this.tabController,
+    this.onTabBack,
+    this.onTabStock,
+  });
+
+  final ProductController? tabController;
+  final VoidCallback? onTabBack;
+  final ValueChanged<StockTab>? onTabStock;
+
+  @override
+  ProductController get controller => tabController ?? super.controller;
 
   @override
   Widget buildWidgets() => Builder(
-    builder: (context) => ProductLayout(
-      title: StringValue.dashboardCatalog,
-      footer: DashboardNavigation(
-        tabs: controller.access.tabs,
-        selected: DashboardDestination.catalog,
-        onSelected: (destination) => _navigate(context, destination),
-      ),
-      body: buildLoadingOverlay(() => _content(context)),
+    builder: (context) {
+      if (controller.access == DashboardAccess.manager) {
+        return _managerCatalog(context);
+      }
+      return _defaultCatalog(context);
+    },
+  );
+
+  Widget _managerCatalog(BuildContext context) => buildLoadingOverlay(
+    () => ManagerCatalogView(
+      controller: controller,
+      embedded: tabController != null,
+      onCreate: () => _create(context),
+      onScanProduct: () => _scan(context),
+      onOpenProduct: (product) => _detail(context, product),
+      onRestore: (product) => _restore(context, product),
+      onNavigate: (destination) => _navigate(context, destination),
+      onOpenStock: _openStock,
     ),
+  );
+
+  Widget _defaultCatalog(BuildContext context) => ProductLayout(
+    title: StringValue.dashboardCatalog,
+    footer: DashboardNavigation(
+      tabs: controller.access.tabs,
+      selected: DashboardDestination.catalog,
+      onSelected: (destination) => _navigate(context, destination),
+    ),
+    body: buildLoadingOverlay(() => _content(context)),
   );
 
   Widget _content(BuildContext context) {
@@ -255,10 +290,12 @@ class CatalogPage extends BaseGetWidget<ProductController> {
     products.isLoadingOverlay.value = true;
     try {
       await products.restore(product);
-      if (context.mounted) showProductMessage(context, ProductStrings.restored);
+      if (context.mounted) {
+        BaseSnackBar.success(context, ProductStrings.restored);
+      }
     } catch (error) {
       if (!context.mounted) return;
-      showProductMessage(
+      BaseSnackBar.error(
         context,
         ProductController.messageFor(error, ProductStrings.restoreError),
       );
@@ -269,13 +306,14 @@ class CatalogPage extends BaseGetWidget<ProductController> {
 
   Future<void> _create(BuildContext context) async {
     if (!controller.hasSession) return;
-    final restored = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        builder: (_) => CreateProductPage(products: controller),
-      ),
-    );
+    final restored = await Navigator.of(context, rootNavigator: true)
+        .push<bool>(
+          MaterialPageRoute(
+            builder: (_) => CreateProductPage(products: controller),
+          ),
+        );
     if (!context.mounted || restored == null) return;
-    showProductMessage(
+    BaseSnackBar.success(
       context,
       restored ? ProductStrings.restored : ProductStrings.saved,
     );
@@ -283,32 +321,33 @@ class CatalogPage extends BaseGetWidget<ProductController> {
 
   Future<void> _detail(BuildContext context, Product product) async {
     if (!controller.hasSession) return;
-    final deactivated = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        builder: (_) =>
-            ProductDetailPage(products: controller, product: product),
-      ),
-    );
+    final deactivated = await Navigator.of(context, rootNavigator: true)
+        .push<bool>(
+          MaterialPageRoute(
+            builder: (_) =>
+                ProductDetailPage(products: controller, product: product),
+          ),
+        );
     if (!context.mounted || deactivated != true) return;
-    showProductMessage(context, ProductStrings.deactivated);
+    BaseSnackBar.success(context, ProductStrings.deactivated);
   }
 
   Future<void> _scan(BuildContext context) async {
     final products = controller;
     if (!products.hasSession) return;
     if (!ProductScannerPage.supported) {
-      showProductMessage(context, ProductStrings.scanError);
+      BaseSnackBar.error(context, ProductStrings.scanError);
       return;
     }
     FocusScope.of(context).unfocus();
-    final code = await Navigator.of(context).push<String>(
+    final code = await Navigator.of(context, rootNavigator: true).push<String>(
       MaterialPageRoute(builder: (_) => const ProductScannerPage()),
     );
     if (!context.mounted || code == null || !products.hasSession) return;
     if (products.inactive.value) {
       final match = products.inactiveBarcode(code);
       if (match == null) {
-        showProductMessage(context, ProductStrings.inactiveLookupError);
+        BaseSnackBar.error(context, ProductStrings.inactiveLookupError);
         return;
       }
       await _restore(context, match);
@@ -331,7 +370,7 @@ class CatalogPage extends BaseGetWidget<ProductController> {
         final message = error is BaseErrorResponse && error.statusCode == 404
             ? ProductStrings.lookupError
             : ProductController.messageFor(error, ProductStrings.loadError);
-        showProductMessage(context, message);
+        BaseSnackBar.error(context, message);
       }
     } finally {
       if (!products.isClosed) products.isLoadingOverlay.value = false;
@@ -345,15 +384,30 @@ class CatalogPage extends BaseGetWidget<ProductController> {
       case DashboardDestination.catalog:
         return;
       case DashboardDestination.overview:
-        Navigator.of(context).maybePop();
+        if (onTabBack case final back?) {
+          back();
+        } else {
+          Navigator.of(context).maybePop();
+        }
       case DashboardDestination.shifts:
         Get.toNamed<void>(AppPages.shifts);
       case DashboardDestination.reports:
         Get.toNamed<void>(AppPages.salesReport);
       case DashboardDestination.sales:
         Get.toNamed<void>(AppPages.sales);
+      case DashboardDestination.inventory:
+        _openStock(StockTab.batches);
       default:
         showProductMessage(context, StringValue.dashboardUnavailable);
     }
+  }
+
+  void _openStock(StockTab section) {
+    if (!controller.hasSession || controller.isLoadingOverlay.value) return;
+    if (onTabStock case final openStock?) {
+      openStock(section);
+      return;
+    }
+    Get.toNamed<void>(AppPages.inventory, arguments: section);
   }
 }
