@@ -1,3 +1,5 @@
+import 'package:mini_mart_flutter/base/dialog/base_confirm_dialog.dart';
+import 'package:mini_mart_flutter/const/confirm_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:mini_mart_flutter/const/base_text_styles.dart';
 import 'package:mini_mart_flutter/base/form/base_money_input_formatter.dart';
@@ -65,7 +67,9 @@ class _CreateProductPageState extends BaseProductForm<CreateProductPage> {
           if (error case final message?)
             Text(
               message,
-              style: const TextStyle(color: BaseColor.tetRedIcon, fontSize: 13),
+              style: BaseTextStyles.caption.copyWith(
+                color: BaseColor.tetRedIcon,
+              ),
             ),
           ManagerPrimaryButton(
             label: ProductStrings.createProduct,
@@ -169,18 +173,16 @@ class _CreateProductPageState extends BaseProductForm<CreateProductPage> {
 
   Widget _conversionLabel(String baseText) => Row(
     children: [
-      const Expanded(
+      Expanded(
         child: Text(
           ProductStrings.conversionLabel,
-          style: TextStyle(fontSize: 14, color: BaseColor.tetMuted),
+          style: BaseTextStyles.body.copyWith(color: BaseColor.tetMuted),
         ),
       ),
       Flexible(
         child: Text(
           ProductStrings.unitConversionShort(baseText),
-          style: const TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w700,
+          style: BaseTextStyles.itemTitle.copyWith(
             color: BaseColor.tetCrimsonText,
           ),
         ),
@@ -227,14 +229,7 @@ class _CreateProductPageState extends BaseProductForm<CreateProductPage> {
   Widget _unitHeader(_UnitFields unit) => Row(
     children: [
       const Expanded(
-        child: Text(
-          ProductStrings.units,
-          style: TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.w700,
-            color: BaseColor.tetInk,
-          ),
-        ),
+        child: Text(ProductStrings.units, style: BaseTextStyles.itemTitle),
       ),
       if (_units.length > 1)
         IconButton(
@@ -265,7 +260,18 @@ class _CreateProductPageState extends BaseProductForm<CreateProductPage> {
       _units.first.name.text = _base.text.trim();
     }
     _units.first.rate.text = '1';
-    return _create();
+    return _confirmCreate();
+  }
+
+  Future<void> _confirmCreate() async {
+    if (saving || !(formKey.currentState?.validate() ?? false)) return;
+    final accepted = await showBaseConfirm(
+      context,
+      title: ConfirmStrings.createProductTitle,
+      icon: Icons.add_box_outlined,
+      details: [(ConfirmStrings.product, _name.text.trim())],
+    );
+    if (accepted && mounted) await _create();
   }
 
   Future<void> _scan(_UnitFields unit) async {

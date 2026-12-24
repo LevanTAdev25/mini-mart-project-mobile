@@ -1,5 +1,5 @@
+import 'package:mini_mart_flutter/features/invoice/view/manager_invoice_detail.dart';
 import 'package:flutter/material.dart';
-import 'package:mini_mart_flutter/base/button/base_button.dart';
 import 'package:get/get.dart';
 import 'package:mini_mart_flutter/base/api/base_api.dart';
 import 'package:mini_mart_flutter/base/widget/base_bottom_sheet.dart';
@@ -13,8 +13,6 @@ import 'package:mini_mart_flutter/features/invoice/controller/invoice_controller
 import 'package:mini_mart_flutter/features/invoice/invoice_pdf.dart';
 import 'package:mini_mart_flutter/features/invoice/model/invoice.dart';
 import 'package:mini_mart_flutter/features/invoice/repository/invoice_repository.dart';
-import 'package:mini_mart_flutter/base/widget/base_snack_bar.dart';
-import 'package:mini_mart_flutter/const/base_spacing.dart';
 import 'package:mini_mart_flutter/core/service/auth_service.dart';
 import 'package:mini_mart_flutter/features/dashboard/model/dashboard_access.dart';
 import 'package:mini_mart_flutter/features/product/view/product_widgets.dart';
@@ -64,6 +62,9 @@ Widget invoiceContent(
       retry: controller.retry,
     );
   }
+  if (controller.canRefund) {
+    return managerInvoiceContent(context, controller, order, sheet: sheet);
+  }
   return Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     spacing: 12,
@@ -90,15 +91,7 @@ List<Widget> _invoiceActions(
   InvoiceController controller,
   Invoice order,
 ) => [
-  if (controller.refundable)
-    saleAction(
-      InvoiceStrings.refund,
-      controller.isLoadingOverlay.value
-          ? null
-          : () => _confirm(context, controller, order),
-      secondary: true,
-    ),
-  if (!controller.canRefund && order.status == 'COMPLETED')
+  if (order.status == 'COMPLETED')
     Text(
       CashierStrings.returnHelp,
       style: posText(12, color: BaseColor.posMuted),
@@ -169,90 +162,6 @@ Widget _payment(Invoice order) => Column(
     ),
     for (final p in order.payments)
       saleRow(InvoiceStrings.method(p.method), saleMoney(p.amount)),
-  ],
-);
-
-Future<void> _confirm(
-  BuildContext context,
-  InvoiceController controller,
-  Invoice order,
-) async {
-  final messenger = ScaffoldMessenger.of(context);
-  var note = '';
-  var cash = false;
-  final accepted = await showDialog<bool>(
-    context: context,
-    builder: (dialog) => StatefulBuilder(
-      builder: (_, update) => _refundDialog(
-        dialog,
-        order,
-        cash,
-        controller.canRefundCash,
-        note.trim().length >= 3,
-        (value) => update(() => note = value),
-        (value) => update(() => cash = value),
-      ),
-    ),
-  );
-  if (accepted != true || !context.mounted) return;
-  final message = await controller.refund(order, note, cash: cash);
-  if (message != null && messenger.mounted) {
-    BaseSnackBar.showWith(messenger, message);
-  }
-}
-
-Widget _refundDialog(
-  BuildContext dialog,
-  Invoice order,
-  bool cash,
-  bool canRefundCash,
-  bool valid,
-  ValueChanged<String> onNote,
-  ValueChanged<bool> onCash,
-) => AlertDialog(
-  backgroundColor: BaseColor.surface,
-  insetPadding: BaseSpacing.employeeAccountBody,
-  scrollable: true,
-  title: BaseIdentity(
-    title: InvoiceStrings.refund,
-    subtitle: order.code,
-    icon: Icons.assignment_return_outlined,
-    tint: BaseColor.peach,
-  ),
-  content: Column(
-    mainAxisSize: MainAxisSize.min,
-    spacing: BaseSpacing.space12,
-    children: [
-      BaseAmount(
-        label: InvoiceStrings.refundTotal,
-        amount: saleMoney(order.total),
-        color: BaseColor.peach,
-      ),
-      const Text(InvoiceStrings.refundWarning),
-      if (canRefundCash)
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: const Text(SalesStrings.cash),
-          value: cash,
-          onChanged: onCash,
-        ),
-      TextField(
-        decoration: const InputDecoration(hintText: InvoiceStrings.note),
-        onChanged: onNote,
-      ),
-    ],
-  ),
-  actions: [
-    BaseButton.action(
-      role: BaseButtonRole.text,
-      onPressed: () => Navigator.pop(dialog),
-      child: const Text(InvoiceStrings.cancel),
-    ),
-    BaseButton.action(
-      role: BaseButtonRole.filled,
-      onPressed: valid ? () => Navigator.pop(dialog, true) : null,
-      child: const Text(InvoiceStrings.refund),
-    ),
   ],
 );
 

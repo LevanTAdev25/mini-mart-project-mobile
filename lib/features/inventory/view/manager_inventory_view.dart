@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:mini_mart_flutter/base/button/base_button.dart';
+import 'package:mini_mart_flutter/base/widget/manager_widgets.dart';
 import 'package:mini_mart_flutter/const/base_text_styles.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -10,9 +12,12 @@ import 'package:mini_mart_flutter/const/inventory_strings.dart';
 import 'package:mini_mart_flutter/const/product_strings.dart';
 import 'package:mini_mart_flutter/features/inventory/controller/inventory_controller.dart';
 import 'package:mini_mart_flutter/features/inventory/model/stock.dart';
+import 'package:mini_mart_flutter/features/product/model/product_input.dart';
 import 'package:mini_mart_flutter/features/inventory/view/manager_batch_pages.dart';
 import 'package:mini_mart_flutter/features/product/view/manager_product_ui.dart';
 import 'package:mini_mart_flutter/src/string_icon.dart';
+
+part 'manager_movement_list.dart';
 
 class SharedInventoryView extends StatelessWidget {
   const SharedInventoryView({
@@ -20,17 +25,21 @@ class SharedInventoryView extends StatelessWidget {
     required this.controller,
     required this.onBack,
     required this.onImport,
+    this.onImportProduct,
     this.onOpenProducts,
     this.onAdjust,
+    this.onStockDestination,
     this.embedded = false,
   });
 
   final InventoryController controller;
   final VoidCallback onBack;
   final VoidCallback onImport;
+  final ValueChanged<int?>? onImportProduct;
   final VoidCallback? onOpenProducts;
   final bool embedded;
   final void Function(BuildContext, StockRow)? onAdjust;
+  final ValueChanged<StockDestination>? onStockDestination;
 
   @override
   Widget build(BuildContext context) {
@@ -71,6 +80,7 @@ class SharedInventoryView extends StatelessWidget {
           child: Column(
             children: [
               Obx(_buildHeader),
+              Obx(_buildPinnedControls),
               Expanded(child: Obx(() => _buildBody(context))),
             ],
           ),
@@ -96,6 +106,32 @@ class SharedInventoryView extends StatelessWidget {
     );
   }
 
+  Widget _buildPinnedControls() {
+    final tab = controller.tab.value;
+    if (tab == StockTab.low) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        16,
+        ManagerCatalogHeader.tabsTopInset,
+        16,
+        10,
+      ),
+      child: Column(
+        children: [
+          _buildTopTabs(tab),
+          if (tab == StockTab.batches) ...[
+            const SizedBox(height: 10),
+            _buildBatchFilters(),
+            if (controller.productId.value != null) ...[
+              const SizedBox(height: 10),
+              _buildProductFilterChip(),
+            ],
+          ],
+        ],
+      ),
+    );
+  }
+
   Widget _buildBody(BuildContext context) {
     final tab = controller.tab.value;
     final rows = controller.rows.toList();
@@ -110,31 +146,27 @@ class SharedInventoryView extends StatelessWidget {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: EdgeInsets.fromLTRB(
           16,
-          ManagerCatalogHeader.tabsTopInset,
+          tab == StockTab.low ? ManagerCatalogHeader.tabsTopInset : 4,
           16,
           20 + bottomPad,
         ),
         children: [
-          if (tab != StockTab.low) ...[
-            _buildTopTabs(tab),
-            const SizedBox(height: 10),
-          ],
-          if (tab == StockTab.batches) ...[
-            _buildBatchFilters(),
-            const SizedBox(height: 14),
-          ],
           if (tab == StockTab.low && !loading && failure == null) ...[
             _buildLowStockHero(rows.length),
             const SizedBox(height: 14),
           ],
           if (loading && rows.isEmpty)
-            _buildSkeletons()
+            _buildSkeletons(tab)
           else if (failure != null && rows.isEmpty)
             _buildErrorCard(failure)
           else if (rows.isEmpty)
             _buildEmptyCard()
           else
             ..._buildRows(context, tab, rows),
+          if (loading && rows.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            _buildCardSkeleton(tab),
+          ],
           if (more && !loading) ...[
             const SizedBox(height: 12),
             ManagerSecondaryButton(
@@ -155,6 +187,7 @@ class SharedInventoryView extends StatelessWidget {
   }
 
   Widget _buildTopTabs(StockTab tab) {
+    if (isManagerSession) return _underlineTabs(tab);
     return Row(
       spacing: 8,
       children: [
@@ -188,82 +221,110 @@ class SharedInventoryView extends StatelessWidget {
     );
   }
 
-  Widget _buildBatchFilters() {
-    final selected = controller.filter.value;
-    const items = [
-      (0, StockStrings.all),
-      (1, StockStrings.due),
-      (2, StockStrings.expired),
-    ];
-    return Row(
-      spacing: 8,
-      children: [
-        for (final item in items)
-          Expanded(
-            child: ManagerProductTab(
-              label: item.$2,
-              selected: selected == item.$1,
-              onPressed: () => controller.load(selection: item.$1),
-            ),
-          ),
-      ],
-    );
-  }
+  Widget _underlineTabs(StockTab tab) => ManagerUnderlineTabs<StockTab?>(
+    values: [
+      StockTab.batches,
+      if (onOpenProducts != null) null,
+      StockTab.movements,
+    ],
+    selected: tab,
+    labelOf: (value) => switch (value) {
+      StockTab.batches => StockStrings.tabBatches,
+      StockTab.movements => StockStrings.tabMovements,
+      _ => StockStrings.tabProducts,
+    },
+    onSelected: (value) {
+      if (value == null) return onOpenProducts!();
+      if (value != tab) controller.load(section: value);
+    },
+  );
 
-  Widget _buildLowStockHero(int count) {
+  Widget _buildBatchFilters() => BaseButton.segmented<int>(
+    raised: isManagerSession,
+    values: const [0, 1, 2],
+    selected: controller.filter.value,
+    labelOf: (value) =>
+        const [StockStrings.all, StockStrings.due, StockStrings.expired][value],
+    onSelected: (value) => controller.load(selection: value),
+  );
+
+  Widget _buildProductFilterChip() {
+    final name = controller.productName.value;
+    final label = (name == null || name.isEmpty)
+        ? '${StockStrings.sku} #${controller.productId.value}'
+        : name;
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.only(left: 12, right: 4, top: 2, bottom: 2),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            BaseColor.tetButtonStart,
-            BaseColor.tetButtonMid,
-            BaseColor.tetButtonEnd,
-          ],
-        ),
+        color: BaseColor.tetCreamSurface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: BaseColor.tetGoldBorder),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 6,
+      child: Row(
         children: [
-          const Text(
-            StockStrings.lowStockBannerTitle,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: BaseColor.tetGoldFabBorder,
+          const Icon(
+            Icons.filter_alt_outlined,
+            size: 16,
+            color: BaseColor.tetCrimsonText,
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: BaseTextStyles.button.copyWith(
+                color: BaseColor.tetCrimsonText,
+              ),
             ),
           ),
-          Text(
-            StockStrings.lowStockCount(count),
-            style: BaseTextStyles.metric.copyWith(
-              color: BaseColor.tetWarmWhite,
+          BaseButton.action(
+            role: BaseButtonRole.icon,
+            tooltip: StockStrings.clearProductFilter,
+            onPressed: controller.clearProductFilter,
+            icon: const Icon(Icons.close, size: 18),
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints.tightFor(
+              width: BaseButtonSize.compact,
+              height: BaseButtonSize.compact,
             ),
-          ),
-          const Text(
-            StockStrings.lowStockBannerHint,
-            style: TextStyle(fontSize: 12.5, color: BaseColor.tetWarmWhite),
           ),
         ],
       ),
     );
   }
 
+  Widget _buildLowStockHero(int count) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    spacing: 6,
+    children: [
+      Text(
+        StockStrings.lowStockCount(count),
+        style: BaseTextStyles.screenTitle,
+      ),
+      Text(
+        StockStrings.lowStockBannerHint,
+        style: BaseTextStyles.caption.copyWith(color: BaseColor.tetMuted),
+      ),
+    ],
+  );
+
   List<Widget> _buildRows(
     BuildContext context,
     StockTab tab,
     List<StockRow> rows,
   ) {
+    if (tab == StockTab.movements) return movementGroups(rows);
     return [
       for (var i = 0; i < rows.length; i++) ...[
         if (i > 0) const SizedBox(height: 12),
         switch (tab) {
           StockTab.batches => _batch(context, rows[i]),
-          StockTab.low => _LowStockCard(row: rows[i], onImport: onImport),
-          StockTab.movements => _MovementCard(row: rows[i]),
+          StockTab.low => _LowStockCard(
+            row: rows[i],
+            onImport: () => _triggerImport(rows[i].productId),
+          ),
+          StockTab.movements => const SizedBox.shrink(),
         },
       ],
     ];
@@ -289,18 +350,125 @@ class SharedInventoryView extends StatelessWidget {
     );
   }
 
-  Widget _buildSkeletons() {
+  void _triggerImport(int? productId) {
+    final handler = onImportProduct;
+    if (handler != null) {
+      handler(productId);
+      return;
+    }
+    onImport();
+  }
+
+  Widget _buildSkeletons(StockTab tab) {
+    if (tab == StockTab.movements) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 8,
+        children: [
+          BaseSkeleton.heading(),
+          ManagerProductCard(
+            padding: const EdgeInsets.symmetric(horizontal: 2),
+            child: BaseSkeleton.rows(height: 66),
+          ),
+        ],
+      );
+    }
     return Column(
       spacing: 12,
       children: [
-        for (var i = 0; i < 3; i++)
-          BaseSkeleton(
-            placeholder: BaseSkeleton.block(height: 108, radius: 18),
-            child: const SizedBox(height: 108, width: double.infinity),
-          ),
+        if (tab == StockTab.low) _buildLowStockHeroSkeleton(),
+        for (var i = 0; i < 3; i++) _buildCardSkeleton(tab),
       ],
     );
   }
+
+  Widget _buildLowStockHeroSkeleton() => Container(
+    padding: const EdgeInsets.all(20),
+    decoration: BoxDecoration(
+      color: BaseColor.white,
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: BaseColor.tetGoldBorder),
+    ),
+    child: BaseSkeleton(
+      placeholder: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 10,
+        children: [
+          BaseSkeleton.block(width: 180, height: 14),
+          BaseSkeleton.block(width: 120, height: 28, radius: 8),
+          BaseSkeleton.block(width: 220, height: 12),
+        ],
+      ),
+      child: const SizedBox(height: 74, width: double.infinity),
+    ),
+  );
+
+  Widget _buildCardSkeleton(StockTab tab) {
+    final (placeholder, height) = switch (tab) {
+      StockTab.low => (_lowCardPlaceholder(), 126.0),
+      StockTab.movements => (_movementCardPlaceholder(), 66.0),
+      StockTab.batches => (_batchCardPlaceholder(), 72.0),
+    };
+    return ManagerProductCard(
+      child: BaseSkeleton(
+        placeholder: placeholder,
+        child: SizedBox(height: height, width: double.infinity),
+      ),
+    );
+  }
+
+  Widget _batchCardPlaceholder() => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    spacing: 10,
+    children: [
+      Row(
+        children: [
+          Expanded(child: BaseSkeleton.block(height: 16)),
+          const SizedBox(width: 16),
+          BaseSkeleton.block(width: 72, height: 22, radius: 10),
+        ],
+      ),
+      Row(
+        children: [
+          BaseSkeleton.block(width: 90, height: 14),
+          const Spacer(),
+          BaseSkeleton.block(width: 64, height: 16),
+        ],
+      ),
+      BaseSkeleton.block(width: 160, height: 12),
+    ],
+  );
+
+  Widget _lowCardPlaceholder() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 10,
+    children: [
+      BaseSkeleton.block(width: 170, height: 16),
+      BaseSkeleton.block(width: 120, height: 12),
+      BaseSkeleton.block(height: 14),
+      BaseSkeleton.block(height: 7, radius: 99),
+      BaseSkeleton.block(height: 36, radius: 12),
+    ],
+  );
+
+  Widget _movementCardPlaceholder() => Row(
+    children: [
+      BaseSkeleton.block(width: 40, height: 40, radius: 12),
+      const SizedBox(width: 12),
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 8,
+          children: [
+            BaseSkeleton.block(height: 15),
+            BaseSkeleton.block(width: 140, height: 12),
+          ],
+        ),
+      ),
+      const SizedBox(width: 12),
+      BaseSkeleton.block(width: 36, height: 16),
+    ],
+  );
 
   Widget _buildErrorCard(String message) {
     return ManagerProductCard(
@@ -310,7 +478,7 @@ class SharedInventoryView extends StatelessWidget {
           Text(
             message,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: BaseColor.tetRedIcon, fontSize: 14),
+            style: BaseTextStyles.body.copyWith(color: BaseColor.tetRedIcon),
           ),
           ManagerSecondaryButton(
             label: ProductStrings.retry,
@@ -322,13 +490,13 @@ class SharedInventoryView extends StatelessWidget {
   }
 
   Widget _buildEmptyCard() {
-    return const ManagerProductCard(
+    return ManagerProductCard(
       child: Padding(
-        padding: EdgeInsets.symmetric(vertical: 16),
+        padding: const EdgeInsets.symmetric(vertical: 16),
         child: Text(
           StockStrings.empty,
           textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 14, color: BaseColor.tetMuted),
+          style: BaseTextStyles.body.copyWith(color: BaseColor.tetMuted),
         ),
       ),
     );
@@ -336,12 +504,16 @@ class SharedInventoryView extends StatelessWidget {
 
   Future<void> _openBatchDetail(BuildContext context, StockRow row) async {
     if (row.id == null) return;
-    await Navigator.of(context, rootNavigator: true).push<bool>(
-      MaterialPageRoute(
-        builder: (_) =>
-            ManagerBatchDetailPage(controller: controller, row: row),
-      ),
-    );
+    final destination = await Navigator.of(context, rootNavigator: true)
+        .push<StockDestination>(
+          MaterialPageRoute(
+            builder: (_) =>
+                ManagerBatchDetailPage(controller: controller, row: row),
+          ),
+        );
+    if (context.mounted && destination != null) {
+      onStockDestination?.call(destination);
+    }
   }
 }
 
@@ -364,10 +536,7 @@ class _BatchCard extends StatelessWidget {
           children: [
             _heading(),
             _balance(),
-            Text(
-              expiryLine,
-              style: const TextStyle(fontSize: 13, color: BaseColor.tetMuted),
-            ),
+            Text(expiryLine, style: BaseTextStyles.caption),
           ],
         ),
       ),
@@ -400,9 +569,8 @@ class _BatchCard extends StatelessWidget {
         ),
         child: Text(
           row.status,
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
+          style: BaseTextStyles.caption.copyWith(
+            fontWeight: FontWeight.w600,
             color: badgeColor,
           ),
         ),
@@ -417,11 +585,7 @@ class _BatchCard extends StatelessWidget {
           row.caption,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            fontSize: 13.5,
-            fontWeight: FontWeight.w600,
-            color: BaseColor.tetMuted,
-          ),
+          style: BaseTextStyles.itemTitle.copyWith(color: BaseColor.tetMuted),
         ),
       ),
       const SizedBox(width: 8),
@@ -476,7 +640,7 @@ class _LowStockCard extends StatelessWidget {
           Text(row.title, style: BaseTextStyles.itemTitle),
           Text(
             ProductStrings.baseUnitSummary(row.caption, row.unit),
-            style: const TextStyle(fontSize: 13, color: BaseColor.tetMuted),
+            style: BaseTextStyles.caption,
           ),
           _row(
             ProductStrings.availableStock,
@@ -518,123 +682,15 @@ class _LowStockCard extends StatelessWidget {
             label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 13.5, color: BaseColor.tetMuted),
+            style: BaseTextStyles.body.copyWith(color: BaseColor.tetMuted),
           ),
         ),
         const SizedBox(width: 8),
-        Flexible(
-          child: Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.end,
-            style: BaseTextStyles.itemTitle.copyWith(color: valueColor),
-          ),
+        Text(
+          value,
+          style: BaseTextStyles.itemTitle.copyWith(color: valueColor),
         ),
       ],
     );
-  }
-}
-
-class _MovementCard extends StatelessWidget {
-  const _MovementCard({required this.row});
-
-  final StockRow row;
-
-  @override
-  Widget build(BuildContext context) {
-    final delta = row.change ?? 0;
-    final positive = delta > 0;
-    final (icon, bg, fg) = _iconStyle(row.kind);
-    final deltaText = positive ? '+$delta' : '$delta';
-    return ManagerProductCard(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: bg,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            alignment: Alignment.center,
-            child: Icon(icon, size: 20, color: fg),
-          ),
-          const SizedBox(width: 12),
-          Expanded(child: _details()),
-          const SizedBox(width: 8),
-          Text(
-            deltaText,
-            style: BaseTextStyles.itemTitle.copyWith(
-              color: positive
-                  ? BaseColor.snackSuccessIcon
-                  : BaseColor.tetRedIcon,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _details() => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    spacing: 3,
-    children: [
-      Text(
-        '${row.status} · ${row.title}',
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-        style: const TextStyle(
-          fontSize: 14.5,
-          fontWeight: FontWeight.w700,
-          color: BaseColor.tetInk,
-        ),
-      ),
-      Text(
-        [if (row.time != null) row.time!, row.caption].join(' · '),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: const TextStyle(fontSize: 12.5, color: BaseColor.tetMuted),
-      ),
-      if (row.kind == 'IMPORT')
-        for (final field in row.fields.where(
-          (f) => f.label == StockStrings.price,
-        ))
-          Text('${field.label} · ${field.value}'),
-      if (row.note != null) _note(),
-    ],
-  );
-  Widget _note() => Text(
-    row.note!,
-    maxLines: 2,
-    overflow: TextOverflow.ellipsis,
-    style: const TextStyle(fontSize: 12.5, color: BaseColor.tetMuted),
-  );
-
-  (IconData, Color, Color) _iconStyle(String? kind) {
-    return switch (kind) {
-      'IMPORT' || 'RETURN' => (
-        Icons.local_shipping_outlined,
-        BaseColor.snackSuccessBg,
-        BaseColor.snackSuccessIcon,
-      ),
-      'DAMAGED' || 'EXPIRED_WRITEOFF' => (
-        Icons.warning_amber_rounded,
-        BaseColor.tetSoftRedBg,
-        BaseColor.tetRedIcon,
-      ),
-      'STOCKTAKE_ADJUST' => (
-        Icons.tune_rounded,
-        BaseColor.tetCreamSurface,
-        BaseColor.tetAmberIcon,
-      ),
-      _ => (
-        Icons.shopping_bag_outlined,
-        BaseColor.tetCreamSurface,
-        BaseColor.tetInk,
-      ),
-    };
   }
 }

@@ -1,5 +1,8 @@
+import 'package:mini_mart_flutter/const/manager_shift_strings.dart';
+import 'package:mini_mart_flutter/const/confirm_strings.dart';
 import 'package:mini_mart_flutter/features/product/view/manager_product_ui.dart';
 import 'package:mini_mart_flutter/features/inventory/view/manager_inventory_view.dart';
+import 'package:mini_mart_flutter/features/inventory/view/manager_batch_pages.dart';
 import 'dart:async';
 import 'package:mini_mart_flutter/features/inventory/model/stock.dart';
 import 'package:mini_mart_flutter/features/invoice/controller/invoice_controller.dart';
@@ -36,7 +39,11 @@ import 'package:mini_mart_flutter/features/product/view/manager_catalog_view.dar
 import 'package:mini_mart_flutter/const/inventory_strings.dart';
 import 'package:mini_mart_flutter/const/role_strings.dart';
 import 'package:mini_mart_flutter/const/manager_home_strings.dart';
+import 'package:mini_mart_flutter/const/manager_invoice_strings.dart';
+import 'package:mini_mart_flutter/base/widget/manager_widgets.dart';
 import 'package:mini_mart_flutter/const/sales_report_strings.dart';
+import 'package:mini_mart_flutter/features/sales_report/model/report_period.dart';
+import 'package:mini_mart_flutter/features/sales_report/model/sales_report.dart';
 import 'package:mini_mart_flutter/const/sales_strings.dart';
 import 'package:mini_mart_flutter/const/string_value.dart';
 import 'package:mini_mart_flutter/core/routes/app_pages.dart';
@@ -121,7 +128,7 @@ void main() {
     'Manager switches all tabs without remounting the bottom bar or report',
     _testManagerTabs,
   );
-  testWidgets('Admin filters sales by shift without dates', _testReport);
+  testWidgets('Admin compares days and switches to shifts', _testReport);
   testWidgets(
     'Admin returns to the same catalog after dismissing the shift sheet',
     _testCatalogShift,
@@ -147,10 +154,7 @@ void main() {
     'Manager refresh uses static skeletons with reduced motion and clears on error',
     (tester) => _testManagerHomeSkeleton(tester, statusCode: 500),
   );
-  testWidgets(
-    'Admin retries report and discards unsubmitted filters',
-    _retryReport,
-  );
+  testWidgets('Admin retries report and keeps the chosen group', _retryReport);
   testWidgets('Cashier cannot request sales reports', (tester) async {
     final adapter = await _openDashboard(tester, 'CASHIER');
     Get.toNamed<void>(AppPages.salesReport);
@@ -165,6 +169,10 @@ void main() {
   testWidgets(
     'Manager can remove a barcode and import a batch',
     _testProductManagement,
+  );
+  testWidgets(
+    'Import shows red required errors and clears only the field tapped',
+    _testImportRequiredErrors,
   );
   testWidgets(
     'Manager product form clears field error on tap without losing text',
@@ -267,6 +275,7 @@ void main() {
       await tester.enterText(fields.first, 'a' * 8);
       await tester.enterText(fields.last, 'b' * 8);
       await _tapPasswordAction(tester, CashierStrings.updatePassword);
+      await _agree(tester);
       expect(find.byType(LoginPage), findsOneWidget);
       expect(find.text(CashierStrings.passwordChanged), findsOneWidget);
       await tester.pump(const Duration(seconds: 4));
@@ -284,6 +293,7 @@ void main() {
     await tester.drag(find.byType(ListView).first, const Offset(0, -400));
     await tester.pumpAndSettle();
     await tester.tap(logout);
+    await _agree(tester);
     await tester.pumpAndSettle();
     expect(find.byType(LoginPage), findsOneWidget);
     expect(find.text(CashierStrings.passwordChanged), findsNothing);
@@ -535,6 +545,7 @@ void main() {
       await tester.drag(find.byType(ListView).first, const Offset(0, -400));
       await tester.pumpAndSettle();
       await tester.tap(logout);
+      await _agree(tester);
       await tester.pumpAndSettle();
       expect(history.isClosed, isTrue);
       expect(Get.isRegistered<InvoiceController>(), isFalse);
@@ -583,9 +594,11 @@ void main() {
       await tester.tap(link);
       await tester.pumpAndSettle();
       expect(
-        find.text(
-          role == 'CASHIER' ? InvoiceStrings.orders : InvoiceStrings.history,
-        ),
+        find.text(switch (role) {
+          'CASHIER' => InvoiceStrings.orders,
+          'MANAGER' => ManagerShiftStrings.hubTitle,
+          _ => InvoiceStrings.history,
+        }),
         findsOneWidget,
       );
       await tester.tap(find.text('ORD42'));
@@ -642,16 +655,65 @@ void main() {
     expect(find.text('5 chai'), findsOneWidget);
     await tester.tap(find.text('LO-001'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text(StockStrings.stocktakeAction));
+    final action = find.text(StockStrings.stocktakeAction);
+    await tester.ensureVisible(action);
+    await tester.tap(action);
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField).first, '3');
     await tester.enterText(find.byType(TextFormField).last, 'Kiểm kê kho');
     await tester.pump();
-    await tester.tap(find.text(StockStrings.confirmStocktake));
+    final confirm = find.text(StockStrings.confirmStocktake);
+    await tester.ensureVisible(confirm);
+    await tester.tap(confirm);
     await tester.pumpAndSettle();
+    await tester.tap(find.text(ConfirmStrings.cancel));
+    await tester.pumpAndSettle();
+    expect(adapter.stock, 5);
+    await tester.tap(confirm);
+    await _agree(tester);
     expect(adapter.stock, 3);
-    expect(find.textContaining('3 chai'), findsOneWidget);
+    expect(find.text(StockStrings.stocktakeRecorded), findsOneWidget);
+    expect(find.text('3 chai'), findsOneWidget);
+    await tester.tap(find.text(StockStrings.warehouseAction));
+    await tester.pumpAndSettle();
+    expect(find.text('3 chai'), findsOneWidget);
   });
+  testWidgets(
+    'Manager can switch batches before entering the stocktake count',
+    (tester) async {
+      await _openDashboard(tester, 'MANAGER');
+      tester.view.physicalSize = const Size(390, 844);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(ManagerHomeStrings.opStocktake));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Nước suối 500 ml'));
+      await tester.pumpAndSettle();
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('LO-001'), findsNothing);
+      expect(find.byType(ManagerBatchPickerPage), findsOneWidget);
+      await tester.tap(find.text('Nước suối 500 ml'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('LO-001'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextFormField).first, '4');
+      await tester.tap(find.text(StockStrings.changeBatch));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('LO-002'));
+      await tester.pumpAndSettle();
+      expect(find.text('LO-002'), findsOneWidget);
+      expect(
+        tester
+            .widget<TextFormField>(find.byType(TextFormField).first)
+            .controller!
+            .text,
+        isEmpty,
+      );
+      await tester.enterText(find.byType(TextFormField).first, '10');
+      await tester.pumpAndSettle();
+      expect(find.text('-2 chai'), findsOneWidget);
+    },
+  );
   testWidgets(
     'Stock cards label thresholds and long movement details on narrow screens',
     (tester) async {
@@ -687,6 +749,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text(InvoiceStrings.refundTotal), findsOneWidget);
       expect(find.text(InvoiceStrings.refundWarning), findsOneWidget);
+      await tester.ensureVisible(find.text(InvoiceStrings.cancel));
+      await tester.pumpAndSettle();
       await tester.tap(find.text(InvoiceStrings.cancel));
       await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsNothing);
@@ -703,7 +767,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('staff01'), findsOneWidget);
     expect(find.text(StringValue.employeeAccountTitle), findsNothing);
-    await tester.tap(find.widgetWithText(OutlinedButton, RoleStrings.title));
+    await tester.tap(find.text(RoleStrings.title).last);
     await tester.pumpAndSettle();
     expect(find.text('STOCK'), findsOneWidget);
     expect(find.text(RoleStrings.create), findsNothing);
@@ -732,11 +796,11 @@ void main() {
     await _openDashboard(tester, 'MANAGER');
     Get.toNamed<void>(AppPages.salesReport);
     await tester.pumpAndSettle();
-    final stats = find.text(ReportStrings.details);
-    await tester.ensureVisible(stats);
-    await tester.tap(stats);
+    await tester.tap(find.text(ReportStrings.inventoryTab));
     await tester.pumpAndSettle();
-    expect(find.text(ReportStrings.valuation), findsOneWidget);
+    expect(find.text(ReportStrings.stockValue), findsOneWidget);
+    await tester.tap(find.text(ReportStrings.productTab));
+    await tester.pumpAndSettle();
     expect(find.text('Milk'), findsOneWidget);
   });
   testWidgets('Manager can open reports', (tester) async {
@@ -895,7 +959,8 @@ Future<void> _testInactive(WidgetTester tester) async {
   final search = find.byType(TextField);
   final inactiveTab = find.text(ProductStrings.catalogInactive);
   final searchTop = tester.getTopLeft(search).dy;
-  expect(searchTop, lessThan(tester.getTopLeft(inactiveTab).dy));
+  // The status switch sits above the search field.
+  expect(searchTop, greaterThan(tester.getTopLeft(inactiveTab).dy));
   await tester.enterText(search, 'nước');
   await tester.tap(inactiveTab);
   await tester.pumpAndSettle();
@@ -952,7 +1017,7 @@ Future<void> _testWarehouseHeaders(WidgetTester tester) async {
     (StockStrings.tabProducts, ProductStrings.products),
     (StockStrings.tabMovements, StockStrings.movementsTitle),
   ]) {
-    await tester.tap(find.widgetWithText(ManagerProductTab, tab));
+    await tester.tap(_warehouseTab(tab));
     await tester.pumpAndSettle();
     expect(_warehouseHeaderLayout(tester, title), layout);
     if (tab == StockStrings.tabBatches) {
@@ -971,11 +1036,9 @@ Future<void> _testWarehouseHeaders(WidgetTester tester) async {
   final header = find.byType(ManagerCatalogHeader);
   final back = find.descendant(
     of: header,
-    matching: find.byWidgetPredicate(
-      (widget) => widget is ManagerCatalogButton && widget.iconOnly,
-    ),
+    matching: find.byType(ManagerBackButton),
   );
-  final tabs = find.widgetWithText(ManagerProductTab, StockStrings.tabBatches);
+  final tabs = _warehouseTab(StockStrings.tabBatches);
   return (
     tester.getRect(header),
     tester.getRect(back),
@@ -986,6 +1049,17 @@ Future<void> _testWarehouseHeaders(WidgetTester tester) async {
   );
 }
 
+/// One of the underline tabs of the warehouse screens.
+Finder _warehouseTab(String label) => find.descendant(
+  of: find.byWidgetPredicate((widget) => widget is ManagerUnderlineTabs),
+  matching: find.ancestor(
+    of: find.text(label),
+    matching: find.byWidgetPredicate(
+      (widget) => widget is BaseButton && widget.selected != null,
+    ),
+  ),
+);
+
 Size _expectWarehouseTabs(WidgetTester tester, String selected) {
   final sizes = <Size>[];
   for (final label in [
@@ -993,29 +1067,13 @@ Size _expectWarehouseTabs(WidgetTester tester, String selected) {
     StockStrings.tabProducts,
     StockStrings.tabMovements,
   ]) {
-    final tab = find.widgetWithText(ManagerProductTab, label);
-    final ink = find.descendant(of: tab, matching: find.byType(Ink));
-    final decoration = tester.widget<Ink>(ink).decoration as BoxDecoration;
-    expect(tester.widget<ManagerProductTab>(tab).selected, label == selected);
-    if (label == selected) {
-      expect((decoration.gradient as LinearGradient).colors, [
-        BaseColor.tetButtonStart,
-        BaseColor.tetButtonMid,
-        BaseColor.tetButtonEnd,
-      ]);
-    } else {
-      expect(decoration.color, BaseColor.tetTabSurface);
-    }
+    final tab = _warehouseTab(label);
+    expect(tester.widget<BaseButton>(tab).selected, label == selected);
     expect(tester.getSize(tab).height, BaseButtonSize.secondary);
-    sizes.add(tester.getSize(ink));
+    sizes.add(tester.getSize(tab));
   }
-  expect(sizes.first.height, BaseButtonSize.compact);
   expect(
-    sizes.every(
-      (size) =>
-          (size.width - sizes.first.width).abs() < 0.01 &&
-          size.height == sizes.first.height,
-    ),
+    sizes.every((size) => (size.width - sizes.first.width).abs() < 0.01),
     isTrue,
   );
   return sizes.first;
@@ -1061,7 +1119,7 @@ Future<void> _testHomeStyles(WidgetTester tester) async {
   final face = find.descendant(of: scan, matching: find.byType(Ink));
   final decoration = tester.widget<Ink>(face).decoration as BoxDecoration;
   expect(decoration.shape, BoxShape.circle);
-  expect(decoration.gradient, isNotNull);
+  expect(decoration.color, BaseColor.chartActiveBar);
   expect(
     decoration.border,
     Border.all(color: BaseColor.tetGoldFabBorder, width: 2),
@@ -1085,31 +1143,31 @@ Future<void> _testFlatWarehouseControls(WidgetTester tester) async {
     StockStrings.tabProducts,
     StockStrings.tabMovements,
   ]) {
-    await _expectPressPixels(
-      tester,
-      find.widgetWithText(ManagerProductTab, label),
-    );
+    await _expectPressPixels(tester, _warehouseTab(label));
   }
-  await tester.tap(
-    find.widgetWithText(ManagerProductTab, StockStrings.tabBatches),
-  );
+  await tester.tap(_warehouseTab(StockStrings.tabBatches));
   await tester.pumpAndSettle();
   for (final label in [
     StockStrings.due,
     StockStrings.expired,
     StockStrings.all,
   ]) {
-    final tab = find.widgetWithText(ManagerProductTab, label);
+    final tab = find.ancestor(
+      of: find.text(label),
+      matching: find.byWidgetPredicate(
+        (widget) => widget is BaseButton && widget.selected != null,
+      ),
+    );
     _expectNoPointerFeedback(tester, tab);
     await _expectPressPixels(tester, tab);
     final gesture = await tester.startGesture(tester.getCenter(tab));
     await tester.pump();
     await gesture.up();
     await tester.pumpAndSettle();
-    expect(tester.widget<ManagerProductTab>(tab).selected, isTrue);
+    expect(tester.widget<BaseButton>(tab).selected, isTrue);
     final ink = find.descendant(of: tab, matching: find.byType(Ink));
     expect(
-      (tester.widget<Ink>(ink).decoration as BoxDecoration).boxShadow,
+      (tester.widget<Ink>(ink).decoration as BoxDecoration?)?.boxShadow,
       isNull,
     );
   }
@@ -1439,12 +1497,12 @@ Future<void> _testManagerTabs(WidgetTester tester) async {
     ),
     (
       ManagerHomeStrings.navShiftsAndOrders,
-      StringValue.shiftReadyTitle,
+      ManagerShiftStrings.hubTitle,
       DashboardDestination.shifts,
     ),
     (
       ManagerHomeStrings.navReports,
-      ReportStrings.title,
+      ReportStrings.business,
       DashboardDestination.reports,
     ),
     (
@@ -1480,6 +1538,7 @@ Future<void> _tapManagerTab(WidgetTester tester, String label) => tester.tap(
 
 Future<void> _retryReport(WidgetTester tester) async {
   final adapter = await _openDashboard(tester, 'ADMIN');
+  adapter.recentSales = true;
   adapter.failReport = true;
   await tester.tap(find.text(StringValue.dashboardReports).last);
   await tester.pumpAndSettle();
@@ -1487,42 +1546,34 @@ Future<void> _retryReport(WidgetTester tester) async {
   adapter.failReport = false;
   await tester.tap(find.text(StringValue.dashboardRetry));
   await tester.pumpAndSettle();
-  expect(find.text('55.000 ₫'), findsOneWidget);
-  await tester.tap(find.text(ReportStrings.filters));
-  await tester.pumpAndSettle();
-  await tester.tap(find.text(ReportStrings.month));
-  await tester.pageBack();
+  expect(find.text('30.000 ₫'), findsOneWidget);
+  await tester.tap(find.text(ManagerInvoiceStrings.byGroup(ReportStrings.day)));
   await tester.pumpAndSettle();
   expect(adapter.reports, hasLength(2));
-  expect(find.text(ReportStrings.results(ReportStrings.day)), findsOneWidget);
 }
 
 Future<void> _testReport(WidgetTester tester) async {
   final adapter = await _openDashboard(tester, 'ADMIN');
+  adapter.recentSales = true;
   final action = find.text(StringValue.dashboardViewReport);
   await tester.ensureVisible(action);
   await tester.tap(action);
   await tester.pumpAndSettle();
   expect(adapter.reports.single['groupBy'], 'day');
-  expect(find.text('55.000 ₫'), findsOneWidget);
-  await tester.drag(find.byType(ListView), const Offset(0, -450));
+  expect(find.text('30.000 ₫'), findsOneWidget);
+  final today = vietnamToday();
+  final yesterday = DateTime(today.year, today.month, today.day - 1);
+  await tester.tap(find.text(reportDate(yesterday).substring(0, 5)));
   await tester.pumpAndSettle();
+  expect(find.text('25.000 ₫'), findsOneWidget);
   expect(find.text(ReportStrings.missing(1)), findsOneWidget);
-  await tester.tap(find.text(ReportStrings.change));
+  await tester.tap(
+    find.text(ManagerInvoiceStrings.byGroup(ReportStrings.shift)),
+  );
   await tester.pumpAndSettle();
-  await tester.tap(find.text(ReportStrings.shift));
-  await tester.tap(find.byIcon(Icons.close).first);
-  await tester.pump();
-  await tester.tap(find.text(ReportStrings.apply));
-  await tester.pump();
-  expect(find.text(ReportStrings.invalidDates), findsOneWidget);
-  await tester.tap(find.byIcon(Icons.close));
-  await tester.enterText(find.byType(TextFormField), '01');
-  await tester.tap(find.text(ReportStrings.apply));
-  await tester.pumpAndSettle();
-  expect(adapter.reports.last, {'groupBy': 'shift', 'shiftId': '1'});
+  expect(adapter.reports.last['groupBy'], 'shift');
+  expect(adapter.reports.last, contains('from'));
   expect(find.text(ReportStrings.empty), findsOneWidget);
-  expect(find.text('55.000 ₫'), findsNothing);
 }
 
 Future<void> _testProductReadOnly(WidgetTester tester) async {
@@ -1614,6 +1665,7 @@ Future<void> _testProductManagement(WidgetTester tester) async {
   await tester.pumpAndSettle();
   await tester.tap(find.byTooltip(ProductStrings.removeBarcode));
   await tester.tap(find.text(ProductStrings.saveUnit));
+  await _agree(tester);
   await tester.pumpAndSettle();
   expect(find.textContaining(ProductStrings.noBarcode), findsOneWidget);
   expect(find.byType(ManagerBottomNav), findsNothing);
@@ -1623,13 +1675,14 @@ Future<void> _testProductManagement(WidgetTester tester) async {
   await tester.pumpAndSettle();
   await _tapManagerTab(tester, ManagerHomeStrings.navHome);
   await tester.pumpAndSettle();
+  adapter.includeImportPack = true;
   await tester.tap(find.text(ManagerHomeStrings.opImport));
   await tester.pumpAndSettle();
   await _submitTestBatch(tester);
   expect(adapter.productWrites.last.data, {
     'productId': 1,
-    'batchCode': 'LO-001',
-    'qty': 10,
+    'batchCode': 'LO-002',
+    'qty': 12,
     'importPrice': 8000,
   });
 }
@@ -1670,25 +1723,101 @@ Future<void> _testManagerFieldErrorReset(WidgetTester tester) async {
   expect(find.text(ProductStrings.unitNameNumericError), findsOneWidget);
 }
 
+Future<void> _testImportRequiredErrors(WidgetTester tester) async {
+  final adapter = await _openDashboard(tester, 'MANAGER');
+  tester.view.physicalSize = const Size(390, 850);
+  Get.toNamed<void>(AppPages.inventoryImport);
+  await tester.pumpAndSettle();
+
+  Future<void> tap(Finder field) async {
+    await tester.ensureVisible(field);
+    await tester.tap(field);
+    await tester.pumpAndSettle();
+  }
+
+  final required = find.text(ProductStrings.required);
+  final productError = find.text(ProductStrings.selectImportProductError);
+  final expiryError = find.text(ProductStrings.expiryRequired);
+  final confirm = find.text(ProductStrings.confirmImport);
+  await tap(confirm);
+  expect(required, findsNWidgets(3));
+  for (final error in [productError, expiryError]) {
+    expect(tester.widget<Text>(error).style?.color, BaseColor.tetRedIcon);
+  }
+
+  for (final (index, label) in [
+    ProductStrings.quantity,
+    ProductStrings.pricePerImportUnit,
+    StockStrings.batchCode,
+  ].indexed) {
+    await tap(_productInput(label));
+    expect(required, findsNWidgets(2 - index));
+  }
+
+  await tap(confirm);
+  expect(required, findsNWidgets(3));
+  await tap(find.byTooltip(ProductStrings.expiryDate));
+  await tap(
+    find.descendant(
+      of: find.byType(DatePickerDialog),
+      matching: find.text('Cancel'),
+    ),
+  );
+  expect(expiryError, findsNothing);
+  expect(productError, findsOneWidget);
+
+  await tap(find.text(ProductStrings.chooseProduct));
+  await tester.pageBack();
+  await tester.pumpAndSettle();
+  expect(productError, findsNothing);
+  expect(required, findsNWidgets(3));
+  expect(adapter.productWrites, isEmpty);
+}
+
 Future<void> _submitTestBatch(WidgetTester tester) async {
   await tester.tap(find.text(ProductStrings.chooseProduct));
   await tester.pumpAndSettle();
-  await tester.tap(find.text('Nước suối 500 ml · NUOC500').last);
+  await tester.tap(find.text('Nước suối 500 ml').last);
   await tester.pumpAndSettle();
-  await tester.enterText(_productInput(ProductStrings.batchCode), ' LO-001 ');
-  await tester.enterText(_productInput('Số lượng (chai)'), '10');
-  await tester.enterText(_productInput(ProductStrings.importPrice), '8.000');
-  await _checkDateFocus(tester, ProductStrings.productionDate);
+  await tester.tap(find.text('chai').last);
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Lốc 6').last);
+  await tester.pumpAndSettle();
+  await tester.enterText(_productInput(StockStrings.batchCode), ' LO-001 ');
+  await tester.enterText(_productInput(ProductStrings.quantity), '2');
+  await tester.enterText(
+    _productInput(ProductStrings.pricePerImportUnit),
+    '48.000',
+  );
   await _checkDateFocus(tester, ProductStrings.expiryDate);
-  await tester.tap(find.text(ProductStrings.confirmImport));
+  await tester.tap(find.text(ProductStrings.undatedBatch));
+  await tester.pumpAndSettle();
+  expect(find.text('+12 chai'), findsOneWidget);
+  expect(find.text('96.000 đ'), findsOneWidget);
+  final confirm = find.text(ProductStrings.confirmImport);
+  await tester.ensureVisible(confirm);
+  await tester.tap(confirm);
+  await _agree(tester);
+  expect(find.text(ProductStrings.duplicateBatchCode), findsOneWidget);
+  final useCode = find.text(ProductStrings.suggestedBatchCode('LO-002'));
+  await tester.ensureVisible(useCode);
+  await tester.tap(useCode);
+  await tester.pumpAndSettle();
+  expect(find.text(ProductStrings.duplicateBatchCode), findsNothing);
+  await tester.ensureVisible(confirm);
+  await tester.tap(confirm);
+  await _agree(tester);
+  expect(find.text(ProductStrings.importResult), findsOneWidget);
+  expect(find.text('+12 chai'), findsOneWidget);
+  expect(find.text('17 chai'), findsOneWidget);
+  await tester.tap(find.text(StockStrings.overviewAction));
   await tester.pumpAndSettle();
   expect(find.byType(DashboardPage), findsOneWidget);
   expect(find.byType(InventoryImportPage), findsNothing);
-  expect(find.text('${ProductStrings.imported} #5'), findsOneWidget);
 }
 
 Future<void> _checkDateFocus(WidgetTester tester, String label) async {
-  await tester.showKeyboard(_productInput(ProductStrings.importPrice));
+  await tester.showKeyboard(_productInput(ProductStrings.pricePerImportUnit));
   final calendar = find.byTooltip(label);
   await tester.ensureVisible(calendar);
   await tester.pumpAndSettle();
@@ -1698,8 +1827,6 @@ Future<void> _checkDateFocus(WidgetTester tester, String label) async {
   await tester.tap(find.text('OK'));
   await tester.pumpAndSettle();
   expect(tester.testTextInput.isVisible, isFalse);
-  await tester.tap(find.byTooltip(ProductStrings.clearDate));
-  await tester.pumpAndSettle();
 }
 
 Future<void> _testCreateProduct(WidgetTester tester) async {
@@ -1833,6 +1960,7 @@ Future<void> _testAccountMenu(WidgetTester tester) async {
   await tester.tap(find.byTooltip(StringValue.accountMenu));
   await tester.pumpAndSettle();
   await tester.tap(find.text(StringValue.accountLogout));
+  await _agree(tester);
   await _finishTransition(tester);
 
   expect(Get.find<AuthService>().getToken(), isNull);
@@ -1900,11 +2028,9 @@ Future<void> _testEmployeeAccount(WidgetTester tester) async {
   await tester.pumpAndSettle();
   expect(find.byType(EmployeeAccountPage), findsOneWidget);
   expect(find.text(StringValue.employeeAccountTitle), findsOneWidget);
-  final submit = find.widgetWithText(
-    FilledButton,
-    StringValue.employeeAccountSubmit,
-  );
+  final submit = find.text(StringValue.employeeAccountSubmit);
   final fields = find.byType(EditableText);
+  await tester.ensureVisible(submit);
   await tester.tap(submit);
   await tester.pumpAndSettle();
   expect(find.text(StringValue.loginUsernameRequired), findsOneWidget);
@@ -1913,6 +2039,7 @@ Future<void> _testEmployeeAccount(WidgetTester tester) async {
 
   await tester.enterText(fields.at(1), '  new_staff  ');
   await tester.enterText(fields.last, List.filled(25, 'ệ').join());
+  await tester.ensureVisible(submit);
   await tester.tap(submit);
   await tester.pumpAndSettle();
   expect(find.text(StringValue.employeePasswordTooLong), findsOneWidget);
@@ -1922,8 +2049,9 @@ Future<void> _testEmployeeAccount(WidgetTester tester) async {
   await tester.tap(find.byTooltip(StringValue.loginShowPassword));
   await tester.pumpAndSettle();
   expect(tester.widget<EditableText>(fields.last).obscureText, isFalse);
+  await tester.ensureVisible(submit);
   await tester.tap(submit);
-  await tester.pumpAndSettle();
+  await _agree(tester);
   expect(find.text(StringValue.employeeUsernameTaken), findsOneWidget);
   expect(adapter.employeeRequests.single, {
     'username': 'new_staff',
@@ -1945,8 +2073,9 @@ Future<void> _createManager(
   final manager = find.text(StringValue.employeeManager);
   await tester.ensureVisible(manager);
   await tester.tap(manager);
+  await tester.ensureVisible(submit);
   await tester.tap(submit);
-  await tester.pumpAndSettle();
+  await _agree(tester);
 
   expect(adapter.employeeRequests, hasLength(2));
   expect(adapter.employeeRequests.last, {
@@ -2338,6 +2467,7 @@ Future<void> _submitPasswordChange(
   await tester.enterText(fields.first, 'a' * 8);
   await tester.enterText(fields.last, 'b' * 8);
   await _tapPasswordAction(tester, CashierStrings.updatePassword);
+  await _agree(tester);
 }
 
 Future<_LoginAdapter> _openPasswordDialog(WidgetTester tester) async {
@@ -2566,6 +2696,9 @@ class _LoginAdapter implements HttpClientAdapter {
   final employeeRequests = <Object?>[];
   final reports = <Map<String, String>>[];
   bool failReport = false;
+
+  /// Sales dated today and yesterday instead of the fixed December days.
+  bool recentSales = false;
   bool failPasswordChange = false;
   final productWrites = <RequestOptions>[];
   int? availableStock;
@@ -2576,6 +2709,7 @@ class _LoginAdapter implements HttpClientAdapter {
   int calls = 0;
   int shiftCalls = 0;
   int stock = 5;
+  bool includeImportPack = false;
   Future<ResponseBody>? lowStockResponse;
 
   @override
@@ -2643,9 +2777,14 @@ class _LoginAdapter implements HttpClientAdapter {
       );
     }
     if (options.uri.path == '/api/inventory/batches') {
+      const alternate =
+          '{"id":2,"productId":1,"batchCode":"LO-002","productName":"Water","remainingQty":12,"baseUnit":"chai"}';
+      final additional = options.uri.queryParameters['productId'] == '1'
+          ? ',$alternate'
+          : '';
       return _jsonResponse(
         200,
-        '{"rows":[{"id":1,"batchCode":"LO-001","productName":"Water","remainingQty":$stock,"baseUnit":"chai"}],"hasMore":false}',
+        '{"rows":[{"id":1,"productId":1,"batchCode":"LO-001","productName":"Water","remainingQty":$stock,"baseUnit":"chai"}$additional],"hasMore":false}',
       );
     }
     if (options.uri.path == '/api/inventory/adjust') {
@@ -2655,8 +2794,12 @@ class _LoginAdapter implements HttpClientAdapter {
         'qtyChange': -2,
         'note': 'Kiểm kê kho',
       });
+      final before = stock;
       stock -= 2;
-      return _jsonResponse(200, '{"batchId":1,"afterQty":$stock}');
+      return _jsonResponse(
+        200,
+        '{"batchId":1,"beforeQty":$before,"afterQty":$stock}',
+      );
     }
     if (options.uri.path.startsWith(StringValue.apiOrdersPath)) {
       return _invoices(options);
@@ -2669,10 +2812,19 @@ class _LoginAdapter implements HttpClientAdapter {
       if (options.uri.queryParameters['groupBy'] == 'shift') {
         return _jsonResponse(200, '{"groupBy":"shift","rows":[]}');
       }
+      final today = recentSales ? vietnamToday() : DateTime(2026, 12, 9);
+      final yesterday = DateTime(today.year, today.month, today.day - 1);
+      String iso(DateTime date) => date.toIso8601String().substring(0, 10);
       return _jsonResponse(200, '''{"groupBy":"day","rows":[
-        {"bucket":"2026-12-09","orderCount":2,"revenue":"30000.00","cogs":"20000","grossProfit":"10000","ordersWithoutCost":0},
-        {"bucket":"2026-12-08","orderCount":1,"revenue":"25000","cogs":null,"grossProfit":null,"ordersWithoutCost":1}
+        {"bucket":"${iso(today)}","orderCount":2,"revenue":"30000.00","cogs":"20000","grossProfit":"10000","ordersWithoutCost":0},
+        {"bucket":"${iso(yesterday)}","orderCount":1,"revenue":"25000","cogs":null,"grossProfit":null,"ordersWithoutCost":1}
       ]}''');
+    }
+    if (options.uri.path == StringValue.apiShiftHistoryPath) {
+      return _jsonResponse(
+        200,
+        '{"rows":[],"page":1,"pageSize":20,"hasMore":false}',
+      );
     }
     if (productResponse != null) return productResponse;
     if (options.uri.path == StringValue.apiCurrentShiftPath) {
@@ -2755,6 +2907,13 @@ class _LoginAdapter implements HttpClientAdapter {
     if (path == StringValue.apiInventoryImportPath) {
       expect(options.method, 'POST');
       productWrites.add(options);
+      if (options.data case {'batchCode': 'LO-001'} when includeImportPack) {
+        return _jsonResponse(
+          409,
+          '{"message":"Mã lô đã tồn tại cho sản phẩm này."}',
+        );
+      }
+      stock += (options.data as Map)['qty'] as int;
       return _jsonResponse(201, '{"batchId":5}');
     }
     return null;
@@ -2785,7 +2944,16 @@ class _LoginAdapter implements HttpClientAdapter {
     if (restored) {
       return page('[${_testProductJson(stock)},$_inactiveJson]');
     }
-    return page('[${_testProductJson(stock)}]');
+    final product = _testProductJson(stock);
+    if (includeImportPack) {
+      final packed = product.replaceFirst(
+        '$_testUnitJson]',
+        '$_testUnitJson,'
+            '{"id":4,"unit_name":"Lốc 6","conversion_rate":6,"barcode":null,"price":"60000.00"}]',
+      );
+      return page('[$packed]');
+    }
+    return page('[$product]');
   }
 
   ResponseBody _jsonResponse(int code, String body) {
@@ -2856,4 +3024,10 @@ Future<void> _finishTransition(WidgetTester tester) async {
   for (var frame = 0; frame < 12; frame++) {
     await tester.pump(const Duration(milliseconds: 50));
   }
+}
+
+Future<void> _agree(WidgetTester tester) async {
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(ConfirmStrings.agree));
+  await tester.pumpAndSettle();
 }

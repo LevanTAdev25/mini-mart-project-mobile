@@ -16,11 +16,27 @@ enum BaseButtonAppearance {
   reconcile,
   bell,
   back,
-  dashboardNav;
+  dashboardNav,
+  stockPrimary,
+  stockSecondary,
+  stockTab,
+  stockCancel,
+  stockBack,
+  reportTab,
+  caution;
 
   Color foreground(bool selected) => switch (this) {
     bell || scan => BaseColor.white,
-    primary || catalogPrimary || reconcile => BaseColor.tetWarmWhite,
+    primary ||
+    catalogPrimary ||
+    reconcile ||
+    stockPrimary => BaseColor.tetWarmWhite,
+    stockSecondary => BaseColor.tetCrimsonText,
+    stockTab => selected ? BaseColor.tetWarmWhite : const Color(0xFF60493C),
+    stockCancel => const Color(0xFF57483D),
+    stockBack => BaseColor.tetInk,
+    reportTab => selected ? BaseColor.tetBurgundy : BaseColor.tetNavMuted,
+    caution => BaseColor.tetAmberIcon,
     catalogAction || cream => BaseColor.tetCrimsonText,
     catalogIcon || back => BaseColor.tetInk,
     tab => selected ? BaseColor.tetWarmWhite : BaseColor.tetTabInk,
@@ -36,16 +52,6 @@ enum BaseButtonAppearance {
       : selected
       ? BaseColor.lavender
       : BaseColor.transparent;
-  static const primaryGradient = LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [
-      BaseColor.tetButtonStart,
-      BaseColor.tetButtonMid,
-      BaseColor.tetButtonEnd,
-    ],
-    stops: [0.0, 0.55, 1.0],
-  );
   static const creamGradient = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
@@ -59,12 +65,8 @@ enum BaseButtonAppearance {
       border: Border.all(
         color: filled ? BaseColor.tetGoldButtonBorder : BaseColor.tetGoldBorder,
       ),
-      color: filled ? null : BaseColor.tetWarmWhite,
-      gradient: filled
-          ? primaryGradient
-          : outlinedAction || iconOnly
-          ? creamGradient
-          : null,
+      color: filled ? BaseColor.chartActiveBar : BaseColor.tetWarmWhite,
+      gradient: !filled && (outlinedAction || iconOnly) ? creamGradient : null,
       boxShadow: [
         if (filled)
           const BoxShadow(
@@ -84,12 +86,11 @@ enum BaseButtonAppearance {
 
   BoxDecoration _tab(bool selected) => BoxDecoration(
     borderRadius: const BorderRadius.all(Radius.circular(10)),
-    color: selected ? null : BaseColor.tetTabSurface,
+    color: selected ? BaseColor.chartActiveBar : BaseColor.tetTabSurface,
     border: Border.all(
       color: selected ? BaseColor.tetGoldButtonBorder : BaseColor.tetTabBorder,
       width: selected ? 0.75 : 1,
     ),
-    gradient: selected ? primaryGradient : null,
   );
   BoxDecoration? decoration(bool selected, double height) => switch (this) {
     dashboardNav => null,
@@ -108,7 +109,78 @@ enum BaseButtonAppearance {
     nav => _nav(),
     reconcile => _reconcile(),
     bell => _bell(),
+    stockPrimary => _stockFace(filled: true),
+    stockSecondary => _stockFace(),
+    stockCancel => _stockFace(cancel: true),
+    stockTab => _stockFace(filled: selected, compact: true),
+    stockBack => _stockFace(back: true),
+    reportTab => null,
+    caution => _caution(),
   };
+  BoxDecoration _caution() => BoxDecoration(
+    color: BaseColor.tetCreamSurface,
+    borderRadius: BorderRadius.circular(13),
+    border: Border.all(color: BaseColor.tetGoldTileBorder),
+  );
+  BoxDecoration _stockFace({
+    bool filled = false,
+    bool compact = false,
+    bool cancel = false,
+    bool back = false,
+  }) {
+    const fade = LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: [BaseColor.white, Color(0xFFFAF1DF)],
+    );
+    const subdued = LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: [Color(0xFFFCF9F3), Color(0xFFF2EBE0)],
+    );
+    return BoxDecoration(
+      borderRadius: BorderRadius.circular(
+        compact
+            ? 10
+            : back
+            ? 11
+            : 13,
+      ),
+      color: filled
+          ? BaseColor.chartActiveBar
+          : compact
+          ? const Color(0xFFFCF9F3)
+          : null,
+      border: Border.all(
+        color: filled
+            ? BaseColor.tetGoldButtonBorder
+            : cancel
+            ? const Color(0xFFDDD2C0)
+            : const Color(0xFFEBDBB7),
+        width: filled ? .75 : 1,
+      ),
+      gradient: filled || compact
+          ? null
+          : cancel
+          ? subdued
+          : fade,
+      boxShadow: [
+        if (filled)
+          BoxShadow(
+            color: const Color(0x38650A19),
+            blurRadius: compact ? 4 : 6,
+            offset: Offset(0, compact ? 3 : 5),
+          ),
+        if (back)
+          const BoxShadow(
+            color: Color(0x148A662A),
+            blurRadius: 3,
+            offset: Offset(0, 2),
+          ),
+      ],
+    );
+  }
+
   BoxDecoration _danger() => BoxDecoration(
     color: BaseColor.tetSoftRedBg,
     borderRadius: BorderRadius.circular(14),
@@ -124,7 +196,7 @@ enum BaseButtonAppearance {
       height == BaseButtonSize.compact ? 12 : 14,
     ),
     border: Border.all(color: BaseColor.tetGoldButtonBorder, width: 0.75),
-    gradient: primaryGradient,
+    color: BaseColor.chartActiveBar,
     boxShadow: const [
       BoxShadow(
         color: BaseColor.tetFabShadow,
@@ -135,8 +207,7 @@ enum BaseButtonAppearance {
   );
   BoxDecoration _batch(bool selected) => BoxDecoration(
     borderRadius: BorderRadius.circular(14),
-    color: selected ? null : BaseColor.tetCreamSurface,
-    gradient: selected ? primaryGradient : null,
+    color: selected ? BaseColor.chartActiveBar : BaseColor.tetCreamSurface,
     border: Border.all(
       color: selected
           ? BaseColor.tetGoldButtonBorder
@@ -146,14 +217,14 @@ enum BaseButtonAppearance {
   BoxDecoration _scan() => BoxDecoration(
     shape: BoxShape.circle,
     border: Border.all(color: BaseColor.tetGoldFabBorder, width: 2),
-    gradient: primaryGradient,
+    color: BaseColor.chartActiveBar,
   );
   BoxDecoration _nav() =>
       BoxDecoration(borderRadius: BorderRadius.circular(18));
   BoxDecoration _reconcile() => BoxDecoration(
     borderRadius: BorderRadius.circular(10),
     border: Border.all(color: BaseColor.tetGoldButtonBorder, width: 0.75),
-    gradient: primaryGradient,
+    color: BaseColor.chartActiveBar,
   );
   BoxDecoration _bell() => BoxDecoration(
     color: BaseColor.tetGlassOverlay,
@@ -214,7 +285,7 @@ enum BaseButtonRole {
   ButtonStyle _period(bool selected) => FilledButton.styleFrom(
     padding: EdgeInsets.zero,
     minimumSize: const Size(0, BaseButtonSize.secondary),
-    backgroundColor: selected ? BaseColor.primary : BaseColor.lavender,
+    backgroundColor: selected ? BaseColor.chartActiveBar : BaseColor.lavender,
     foregroundColor: selected ? BaseColor.white : BaseColor.primary,
   ).copyWith(overlayColor: BaseButtonFeedback.focusOnly);
   ButtonStyle _exportReport() => FilledButton.styleFrom(
@@ -256,7 +327,9 @@ enum BaseButtonRole {
   );
   ButtonStyle _segment(bool selected) => TextButton.styleFrom(
     foregroundColor: selected ? BaseColor.white : BaseColor.deepPurple,
-    backgroundColor: selected ? BaseColor.primary : BaseColor.transparent,
+    backgroundColor: selected
+        ? BaseColor.chartActiveBar
+        : BaseColor.transparent,
     padding: const EdgeInsets.symmetric(
       horizontal: BaseSpacing.space4,
       vertical: BaseSpacing.space10,

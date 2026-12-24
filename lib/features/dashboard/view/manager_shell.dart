@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mini_mart_flutter/features/shift/view/manager/manager_shift_hub_view.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:mini_mart_flutter/base/widget/base_snack_bar.dart';
@@ -14,6 +15,7 @@ import 'package:mini_mart_flutter/features/inventory/controller/inventory_contro
 import 'package:mini_mart_flutter/features/inventory/inventory_binding.dart';
 import 'package:mini_mart_flutter/features/inventory/model/stock.dart';
 import 'package:mini_mart_flutter/features/inventory/view/inventory_page.dart';
+import 'package:mini_mart_flutter/features/inventory/view/manager_batch_pages.dart';
 import 'package:mini_mart_flutter/features/product/binding/product_binding.dart';
 import 'package:mini_mart_flutter/features/product/controller/product_controller.dart';
 import 'package:mini_mart_flutter/features/product/view/catalog_page.dart';
@@ -58,6 +60,7 @@ class _ManagerShellState extends State<ManagerShell> {
   InventoryController? _inventory;
   ProductController? _products;
   ShiftController? _shift;
+  ShiftController? _approvals;
   SalesReportController? _report;
 
   @override
@@ -67,6 +70,7 @@ class _ManagerShellState extends State<ManagerShell> {
     _inventory?.onDelete();
     _products?.onDelete();
     _shift?.onDelete();
+    _approvals?.onDelete();
     _report?.onDelete();
     super.dispose();
   }
@@ -140,9 +144,10 @@ class _ManagerShellState extends State<ManagerShell> {
       DashboardDestination.overview => ManagerHomeView(
         onOpenDestination: _openDestination,
         onOpenApproval: widget.onOpenApproval,
+        onOpenStocktake: _openStocktake,
       ),
       DashboardDestination.inventory => _navigator(_stockKey, _buildStock),
-      DashboardDestination.shifts => _navigator(_shiftKey, _buildShift),
+      DashboardDestination.shifts => _navigator(_shiftKey, _buildShiftHub),
       DashboardDestination.reports => _navigator(_reportKey, _buildReport),
       _ => const SizedBox.shrink(),
     };
@@ -174,6 +179,8 @@ class _ManagerShellState extends State<ManagerShell> {
               onBack: _back,
               onOpenProducts: _openCatalog,
               onImport: () => _openImport(context),
+              onImportProduct: (id) => _openImport(context, productId: id),
+              onStockDestination: _showStockDestination,
             )
           else
             const SizedBox.shrink(),
@@ -190,14 +197,37 @@ class _ManagerShellState extends State<ManagerShell> {
     );
   }
 
-  Widget _buildShift(BuildContext context) {
-    _shift ??= ShiftBinding().createController()..onStart();
-    return ShiftPage(tabController: _shift, onLeave: _leaveShift);
+  Widget _buildShiftHub(BuildContext context) {
+    final approvals = _approvals ??= ShiftBinding(
+      approvalOnly: true,
+    ).createController()..onStart();
+    return ManagerShiftHubView(
+      controller: approvals,
+      onBack: _back,
+      onOpenMine: _openMyShift,
+    );
+  }
+
+  Future<void> _openMyShift() async {
+    final shift = _shift ??= ShiftBinding().createController()..onStart();
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (route) => ShiftPage(
+          tabController: shift,
+          onLeave: () => Navigator.of(route).pop(),
+        ),
+      ),
+    );
+    if (shift.screen.value == ShiftScreen.result) await shift.loadCurrent();
   }
 
   Widget _buildReport(BuildContext context) {
     _report ??= SalesReportBinding.createController()..onStart();
-    return SalesReportPage(tabController: _report, onBack: _back);
+    return SalesReportPage(
+      tabController: _report,
+      onBack: _back,
+      onCheckStock: () => _openInventory(StockTab.batches),
+    );
   }
 
   void _setTab(DashboardDestination tab) {
@@ -216,7 +246,15 @@ class _ManagerShellState extends State<ManagerShell> {
       _openInventory(StockTab.batches);
       return;
     }
+    if (tab == DashboardDestination.shifts) _refreshApprovals();
     _setTab(tab);
+  }
+
+  void _refreshApprovals() {
+    final approvals = _approvals;
+    if (approvals?.screen.value == ShiftScreen.pending) {
+      approvals?.showPending();
+    }
   }
 
   void _openDestination(DashboardDestination destination) {
@@ -228,7 +266,9 @@ class _ManagerShellState extends State<ManagerShell> {
         _openInventory(StockTab.batches);
       case DashboardDestination.inventoryImport:
         _openImport(context);
-      case DashboardDestination.shifts || DashboardDestination.reports:
+      case DashboardDestination.shifts:
+        _openMyShift();
+      case DashboardDestination.reports:
         _setTab(destination);
       default:
         widget.onOpenDestination(destination);
@@ -242,13 +282,46 @@ class _ManagerShellState extends State<ManagerShell> {
     _setTab(DashboardDestination.inventory);
   }
 
-  Future<void> _openImport(BuildContext context) async {
-    final batchId = await Get.toNamed<Object?>(AppPages.inventoryImport);
-    if (!mounted || batchId is! int) return;
-    BaseSnackBar.success(this.context, '${ProductStrings.imported} #$batchId');
+  Future<void> _openImport(BuildContext context, {int? productId}) async {
+    final batchId = await Get.toNamed<Object?>(
+      AppPages.inventoryImport,
+      arguments: productId,
+    );
+    if (!mounted) return;
+    if (batchId is StockDestination) _showStockDestination(batchId);
+    if (batchId is int) {
+      BaseSnackBar.success(
+        this.context,
+        '${ProductStrings.imported} #$batchId',
+      );
+    }
+    if (batchId == null) return;
     final inventory = _inventory;
     if (inventory != null && !inventory.isClosed) {
       await inventory.load(section: StockTab.batches);
+    }
+  }
+
+  Future<void> _openStocktake() async {
+    if (!Get.find<SessionGuard>().allowAction()) return;
+    final inventory = _inventory ??= InventoryBinding.createController()
+      ..onStart();
+    final destination = await Navigator.of(context).push<StockDestination>(
+      MaterialPageRoute(
+        builder: (_) => ManagerBatchPickerPage(controller: inventory),
+      ),
+    );
+    if (mounted && destination != null) _showStockDestination(destination);
+  }
+
+  void _showStockDestination(StockDestination destination) {
+    switch (destination) {
+      case StockDestination.overview:
+        _setTab(DashboardDestination.overview);
+      case StockDestination.warehouse:
+        _openInventory(StockTab.batches);
+      case StockDestination.movements:
+        _openInventory(StockTab.movements);
     }
   }
 
@@ -291,12 +364,6 @@ class _ManagerShellState extends State<ManagerShell> {
       }
     }
     _showHome();
-  }
-
-  void _leaveShift() {
-    _showHome();
-    final shift = _shift;
-    if (shift?.screen.value == ShiftScreen.result) shift?.loadCurrent();
   }
 
   void _showHome() => _setTab(DashboardDestination.overview);

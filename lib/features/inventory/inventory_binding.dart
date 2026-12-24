@@ -7,13 +7,33 @@ import 'repository/inventory_repository.dart';
 class InventoryBinding extends Bindings {
   static InventoryController createController({
     StockTab tab = StockTab.batches,
-  }) =>
-      InventoryController(InventoryRepository(BaseApi().dio), initialTab: tab);
+    int? productId,
+    String? productName,
+  }) => InventoryController(
+    InventoryRepository(BaseApi().dio),
+    initialTab: tab,
+    initialProductId: productId,
+    initialProductName: productName,
+  );
 
   @override
   void dependencies() {
     final arguments = Get.arguments;
-    final initialTab = arguments is StockTab ? arguments : StockTab.batches;
-    Get.lazyPut(() => createController(tab: initialTab));
+    final initialTab = switch (arguments) {
+      final StockTab tab => tab,
+      final InventoryArgs args => args.tab,
+      _ => StockTab.batches,
+    };
+    final productId = arguments is InventoryArgs ? arguments.productId : null;
+    final productName = arguments is InventoryArgs
+        ? arguments.productName
+        : null;
+    Get.lazyPut(
+      () => createController(
+        tab: initialTab,
+        productId: productId,
+        productName: productName,
+      ),
+    );
   }
 }

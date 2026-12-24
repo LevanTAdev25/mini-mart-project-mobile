@@ -114,8 +114,7 @@ class ManagerRevenueChart extends StatelessWidget {
               const SizedBox(height: 2),
               BaseFitText(
                 unit,
-                style: const TextStyle(
-                  fontSize: 12,
+                style: BaseTextStyles.caption.copyWith(
                   color: BaseColor.chartMuted,
                 ),
               ),
@@ -167,10 +166,10 @@ class ManagerRevenueChart extends StatelessWidget {
             style: BaseTextStyles.itemTitle,
           ),
           const SizedBox(height: 4),
-          const Text(
+          Text(
             ManagerHomeStrings.chartEmptyHint,
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 12, color: BaseColor.chartMuted),
+            style: BaseTextStyles.caption.copyWith(color: BaseColor.chartMuted),
           ),
         ],
       ),
@@ -223,8 +222,7 @@ class ManagerRevenueChart extends StatelessWidget {
               point.detailLabel,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 12,
+              style: BaseTextStyles.caption.copyWith(
                 color: BaseColor.chartDetailLabel,
               ),
             ),
@@ -232,9 +230,7 @@ class ManagerRevenueChart extends StatelessWidget {
           const SizedBox(width: 8),
           Text(
             amount,
-            style: const TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
+            style: BaseTextStyles.itemTitle.copyWith(
               color: BaseColor.chartActiveText,
             ),
           ),
@@ -362,8 +358,7 @@ class _BarColumn extends StatelessWidget {
             _formatValue(point.revenue),
             maxLines: 1,
             overflow: TextOverflow.clip,
-            style: TextStyle(
-              fontSize: 11,
+            style: BaseTextStyles.caption.copyWith(
               fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
               color: selected
                   ? BaseColor.chartActiveText

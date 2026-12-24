@@ -1,5 +1,8 @@
+import 'package:mini_mart_flutter/base/dialog/base_confirm_dialog.dart';
+import 'package:mini_mart_flutter/const/confirm_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
+import 'package:mini_mart_flutter/const/base_text_styles.dart';
 import 'package:mini_mart_flutter/const/product_strings.dart';
 import 'package:mini_mart_flutter/features/product/controller/product_controller.dart';
 import 'package:mini_mart_flutter/features/product/model/product.dart';
@@ -51,13 +54,16 @@ class _EditProductPageState extends BaseProductForm<EditProductPage> {
           if (error case final message?)
             Text(
               message,
-              style: const TextStyle(color: BaseColor.tetRedIcon, fontSize: 13),
+              style: BaseTextStyles.caption.copyWith(
+                color: BaseColor.tetRedIcon,
+              ),
             ),
           ManagerPrimaryButton(
             label: ProductStrings.saveChanges,
             onPressed: saving ? null : _save,
           ),
           ManagerSecondaryButton(
+            muted: true,
             label: ProductStrings.cancel,
             onPressed: saving ? null : () => Navigator.of(context).pop(),
           ),
@@ -94,20 +100,15 @@ class _EditProductPageState extends BaseProductForm<EditProductPage> {
           const Divider(height: 1, color: BaseColor.tetGoldBorder),
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
                   ProductStrings.baseUnit,
-                  style: TextStyle(fontSize: 14, color: BaseColor.tetMuted),
+                  style: BaseTextStyles.body.copyWith(
+                    color: BaseColor.tetMuted,
+                  ),
                 ),
               ),
-              Text(
-                widget.product.baseUnit,
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: BaseColor.tetInk,
-                ),
-              ),
+              Text(widget.product.baseUnit, style: BaseTextStyles.itemTitle),
             ],
           ),
         ],
@@ -125,6 +126,14 @@ class _EditProductPageState extends BaseProductForm<EditProductPage> {
       Navigator.of(context).pop();
       return;
     }
+    if (!(formKey.currentState?.validate() ?? false)) return;
+    final accepted = await showBaseConfirm(
+      context,
+      title: ConfirmStrings.saveProductTitle,
+      icon: Icons.edit_note_outlined,
+      details: [(ConfirmStrings.product, name)],
+    );
+    if (!accepted || !mounted) return;
     await submit(
       () => products.saveDetails(widget.product, name, sku, threshold!),
       (updated) => Navigator.of(context).pop(updated),

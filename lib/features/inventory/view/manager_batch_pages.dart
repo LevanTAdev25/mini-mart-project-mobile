@@ -1,7 +1,17 @@
+import 'package:mini_mart_flutter/base/dialog/base_confirm_dialog.dart';
+import 'package:mini_mart_flutter/const/confirm_strings.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:get/get.dart';
+import 'package:mini_mart_flutter/core/routes/app_pages.dart';
+import 'package:mini_mart_flutter/core/service/auth_service.dart';
+import 'package:mini_mart_flutter/features/dashboard/view/manager_home_widgets.dart';
+import 'package:mini_mart_flutter/features/inventory/view/batch_flow_widgets.dart';
+import 'package:mini_mart_flutter/features/product/binding/product_binding.dart';
+import 'package:mini_mart_flutter/features/product/model/product.dart';
+import 'package:mini_mart_flutter/src/string_icon.dart';
 import 'package:mini_mart_flutter/const/base_text_styles.dart';
 import 'package:mini_mart_flutter/base/button/base_button.dart';
-import 'package:mini_mart_flutter/base/responsive/base_fit_text.dart';
 import 'package:mini_mart_flutter/base/widget/base_snack_bar.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
 import 'package:mini_mart_flutter/const/inventory_strings.dart';
@@ -11,181 +21,333 @@ import 'package:mini_mart_flutter/features/inventory/model/stock.dart';
 import 'package:mini_mart_flutter/features/product/model/product_input.dart';
 import 'package:mini_mart_flutter/features/product/view/manager_product_ui.dart';
 
-class ManagerBatchDetailPage extends StatelessWidget {
+class ManagerBatchDetailPage extends StatefulWidget {
   const ManagerBatchDetailPage({
     super.key,
     required this.controller,
     required this.row,
+    this.onImport,
   });
 
   final InventoryController controller;
   final StockRow row;
-
-  bool get _isExpired => row.status == StockStrings.expired;
+  final ValueChanged<int?>? onImport;
 
   @override
-  Widget build(BuildContext context) {
-    return ManagerProductScaffold(
-      title: StockStrings.batchDetailTitle,
+  State<ManagerBatchDetailPage> createState() => _ManagerBatchDetailPageState();
+}
+
+class _ManagerBatchDetailPageState extends State<ManagerBatchDetailPage> {
+  StockRow get row => widget.row;
+  bool get _isExpired => row.status == StockStrings.expired;
+
+  late Future<StockPage> _movements = _loadMovements();
+  Future<StockPage> _loadMovements() => row.id == null
+      ? Future.value((rows: <StockRow>[], more: false))
+      : widget.controller.batchMovements(row.id!);
+
+  @override
+  Widget build(BuildContext context) => ManagerProductScaffold(
+    title: _isExpired
+        ? StockStrings.expiredBatchTitle
+        : StockStrings.batchDetailTitle,
+    children: [
+      BatchHero(
+        caption: _isExpired
+            ? '${row.caption} · ${StockStrings.expired}'
+            : row.caption,
+        quantity: _isExpired
+            ? '0 ${row.unit} ${StockStrings.availableQuantity}'
+            : StockStrings.batchRatio(row.qty, row.initialQty, row.unit),
+        name: row.title,
+      ),
+      if (!_isExpired) _information(),
+      FutureBuilder<StockPage>(future: _movements, builder: _history),
+      ..._actions(context),
+    ],
+  );
+
+  List<Widget> _actions(BuildContext context) => [
+    if (!_isExpired)
+      ManagerPrimaryButton(
+        label: StockStrings.stocktakeAction,
+        onPressed: () => _openAdjust(context, 'STOCKTAKE_ADJUST'),
+      ),
+    if (!_isExpired && row.qty > 0 && row.expiry != null)
+      ManagerDangerButton(
+        label: StockStrings.damagedAction,
+        onPressed: () => _openAdjust(context, 'DAMAGED'),
+      ),
+    if (!_isExpired && row.expiry == null && widget.onImport != null)
+      ManagerSecondaryButton(
+        label: ProductStrings.newBatch,
+        onPressed: () => widget.onImport!(row.productId),
+      ),
+    if (_isExpired && row.qty > 0)
+      ManagerDangerButton(
+        label: StockStrings.expiredWriteoffAction,
+        onPressed: () => _openAdjust(context, 'EXPIRED_WRITEOFF'),
+      ),
+    if (_isExpired)
+      ManagerSecondaryButton(
+        label: StockStrings.viewMovements,
+        onPressed: () => Navigator.of(context).pop(StockDestination.movements),
+      ),
+  ];
+
+  Widget _information() => ManagerProductCard(
+    child: Column(
+      spacing: 10,
       children: [
-        _buildHeroCard(),
-        _buildInfoCard(),
-        if (_isExpired)
-          const ManagerNoticeBanner(message: StockStrings.expiredNoAddHint),
-        if (!_isExpired)
-          ManagerPrimaryButton(
-            label: StockStrings.stocktakeAction,
-            onPressed: () => _openAdjust(context, 'STOCKTAKE_ADJUST'),
-          ),
-        if (row.qty > 0)
-          ManagerDangerButton(
-            label: _isExpired
-                ? StockStrings.expiredWriteoffAction
-                : StockStrings.damagedAction,
-            onPressed: () => _openAdjust(
-              context,
-              _isExpired ? 'EXPIRED_WRITEOFF' : 'DAMAGED',
-            ),
-          ),
-      ],
-    );
-  }
-
-  Widget _buildHeroCard() {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            BaseColor.tetButtonStart,
-            BaseColor.tetButtonMid,
-            BaseColor.tetButtonEnd,
-          ],
+        BatchMetric(
+          StockStrings.deadline,
+          row.expiry ?? StockStrings.noExpiry,
+          color: row.status == StockStrings.due
+              ? BaseColor.tetCrimsonText
+              : null,
         ),
-        boxShadow: const [
-          BoxShadow(
-            color: BaseColor.tetFabShadow,
-            blurRadius: 16,
-            offset: Offset(0, 6),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 6,
-        children: [
-          Text(
-            row.caption,
-            style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-              color: BaseColor.tetGoldFabBorder,
-            ),
-          ),
-          Text(
-            StockStrings.batchRatio(row.qty, row.initialQty, row.unit),
-            style: BaseTextStyles.metric.copyWith(
-              color: BaseColor.tetWarmWhite,
-            ),
-          ),
-          Text(
-            row.title,
-            style: const TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w500,
-              color: BaseColor.tetWarmWhite,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+        if (row.expiry == null && row.manufactured != null)
+          BatchMetric(StockStrings.manufactured, row.manufactured!),
+        BatchMetric(
+          StockStrings.receivedDate,
+          row.time ?? ProductStrings.emptyValue,
+        ),
+        BatchMetric(
+          StockStrings.price,
+          row.importPrice == null
+              ? ProductStrings.emptyValue
+              : '${_money(row.importPrice)}/${row.unit}',
+        ),
+        const Divider(height: 1, color: BaseColor.tetGoldBorder),
+        BatchMetric(
+          StockStrings.stockValue,
+          _multiplyPrice(row.qty),
+          emphasize: true,
+        ),
+      ],
+    ),
+  );
 
-  Widget _buildInfoCard() {
-    final unitPrice = row.importPrice;
-    final priceText = unitPrice == null
-        ? ProductStrings.emptyValue
-        : '${ProductInput.displayMoney(unitPrice.toString())} ${ProductStrings.currency}/${row.unit}';
-    final totalValue = unitPrice == null
-        ? ProductStrings.emptyValue
-        : '${ProductInput.displayMoney((unitPrice * row.qty).toStringAsFixed(0))} ${ProductStrings.currency}';
+  Widget _history(BuildContext context, AsyncSnapshot<StockPage> data) {
+    if (data.connectionState != ConnectionState.done) {
+      return const BatchSkeleton();
+    }
+    if (data.hasError) {
+      return BatchLoadError(
+        message: StockStrings.error,
+        retry: () => setState(() => _movements = _loadMovements()),
+      );
+    }
+    final rows = data.data?.rows ?? const <StockRow>[];
+    if (_isExpired) return _expiredHistory(rows);
     return ManagerProductCard(
       child: Column(
-        spacing: 12,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 10,
         children: [
-          _infoRow(
-            StockStrings.deadline,
-            row.expiry ?? StockStrings.noExpiry,
-            valueColor: _isExpired
-                ? BaseColor.tetRedIcon
-                : BaseColor.tetCrimsonText,
+          const Text(
+            StockStrings.batchMovements,
+            style: BaseTextStyles.sectionTitle,
           ),
-          _infoRow(
-            StockStrings.manufactured,
-            row.manufactured ?? ProductStrings.emptyValue,
-          ),
-          _infoRow(StockStrings.price, priceText),
-          const Divider(height: 1, color: BaseColor.tetGoldBorder),
-          _infoRow(StockStrings.stockValue, totalValue, emphasize: true),
+          if (rows.isEmpty)
+            const Text(StockStrings.empty, style: BaseTextStyles.body),
+          for (final (index, movement) in rows.indexed) ...[
+            if (index > 0)
+              const Divider(height: 1, color: BaseColor.tetGoldBorder),
+            _movement(context, movement),
+          ],
+          if (data.data?.more ?? false)
+            ManagerSecondaryButton(
+              label: StockStrings.viewMovements,
+              onPressed: () =>
+                  Navigator.of(context).pop(StockDestination.movements),
+            ),
         ],
       ),
     );
   }
 
-  Widget _infoRow(
-    String label,
-    String value, {
-    Color? valueColor,
-    bool emphasize = false,
-  }) {
-    return Row(
+  Widget _movement(BuildContext context, StockRow movement) {
+    final orderId = movement.orderId;
+    final date = [movement.time, movement.actor].nonNulls.join(' · ');
+    final label = Row(
+      spacing: 8,
       children: [
         Expanded(
-          child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: emphasize
-                ? BaseTextStyles.itemTitle
-                : BaseTextStyles.body.copyWith(color: BaseColor.tetMuted),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 4,
+            children: [
+              Text(orderId ?? movement.status, style: BaseTextStyles.itemTitle),
+              if (date.isNotEmpty)
+                Text(
+                  date,
+                  style: BaseTextStyles.caption.copyWith(
+                    color: BaseColor.tetMuted,
+                  ),
+                ),
+            ],
           ),
         ),
-        const SizedBox(width: 8),
-        Flexible(
-          child: Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.end,
-            style:
-                (emphasize
-                        ? BaseTextStyles.sectionTitle
-                        : BaseTextStyles.itemTitle)
-                    .copyWith(color: valueColor),
+        Text(
+          _signedQuantity(movement.change ?? 0, row.unit),
+          style: BaseTextStyles.button.copyWith(
+            color: (movement.change ?? 0) > 0
+                ? BaseColor.snackSuccessIcon
+                : BaseColor.tetMuted,
           ),
+        ),
+        if (orderId != null)
+          const ManagerSvgIcon(
+            StringIcon.icChevronRight,
+            size: 16,
+            color: BaseColor.tetMuted,
+          ),
+      ],
+    );
+    if (orderId == null) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: label,
+      );
+    }
+    return BaseButton.action(
+      role: BaseButtonRole.text,
+      padding: EdgeInsets.zero,
+      child: label,
+      onPressed: () =>
+          Get.toNamed<void>(AppPages.invoiceDetail, arguments: orderId),
+    );
+  }
+
+  Widget _expiredHistory(List<StockRow> rows) {
+    final writeoff = rows
+        .where((item) => item.kind == 'EXPIRED_WRITEOFF')
+        .firstOrNull;
+    final quantity = writeoff?.change?.abs();
+    return Column(
+      spacing: 12,
+      children: [
+        ManagerProductCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 12,
+            children: [
+              const Text(
+                StockStrings.processingHistory,
+                style: BaseTextStyles.sectionTitle,
+              ),
+              BatchMetric(
+                StockStrings.deadline,
+                row.expiry ?? StockStrings.noExpiry,
+              ),
+              if (quantity != null)
+                BatchMetric(
+                  StockStrings.writeoffQuantity,
+                  '$quantity ${row.unit}',
+                  color: BaseColor.tetRedIcon,
+                ),
+              BatchMetric(StockStrings.price, _money(row.importPrice)),
+              if (quantity != null)
+                BatchMetric(
+                  StockStrings.writeoffValue,
+                  _multiplyPrice(quantity),
+                  color: BaseColor.tetRedIcon,
+                ),
+              if (writeoff?.time case final time?)
+                BatchMetric(StockStrings.writeoffTime, time),
+            ],
+          ),
+        ),
+        ManagerNoticeBanner(
+          message: row.qty == 0 && writeoff != null
+              ? StockStrings.writtenOffHint
+              : StockStrings.expiredNoAddHint,
+          icon: StringIcon.icAlert,
         ),
       ],
     );
   }
 
+  String _multiplyPrice(int quantity) =>
+      _money(row.importPrice == null ? null : row.importPrice! * quantity);
+
   Future<void> _openAdjust(BuildContext context, String initialKind) async {
-    final adjusted = await Navigator.of(context).push<bool>(
+    final destination = await Navigator.of(context).push<StockDestination>(
       MaterialPageRoute(
         builder: (_) => ManagerBatchAdjustPage(
-          controller: controller,
+          controller: widget.controller,
           row: row,
           initialKind: initialKind,
+          allowBatchChange: false,
         ),
       ),
     );
-    if (adjusted == true && context.mounted) {
-      Navigator.of(context).pop(true);
+    if (destination != null && context.mounted) {
+      Navigator.of(context).pop(destination);
     }
   }
 }
+
+class BatchHero extends StatelessWidget {
+  const BatchHero({
+    super.key,
+    required this.caption,
+    required this.quantity,
+    required this.name,
+  });
+  final String caption;
+  final String quantity;
+  final String name;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(18),
+      color: BaseColor.tetBurgundy,
+      boxShadow: const [
+        BoxShadow(
+          color: BaseColor.tetFabShadow,
+          blurRadius: 16,
+          offset: Offset(0, 6),
+        ),
+      ],
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 6,
+      children: [
+        Text(
+          caption,
+          style: BaseTextStyles.caption.copyWith(
+            color: BaseColor.tetGoldFabBorder,
+          ),
+        ),
+        Text(
+          quantity,
+          style: BaseTextStyles.metric.copyWith(color: BaseColor.tetWarmWhite),
+        ),
+        Text(
+          name,
+          style: BaseTextStyles.body.copyWith(color: BaseColor.tetWarmWhite),
+        ),
+      ],
+    ),
+  );
+}
+
+String _money(num? value) => value == null
+    ? ProductStrings.emptyValue
+    : '${ProductInput.displayMoney(value.toStringAsFixed(2))} ${ProductStrings.currency}';
+
+String _signedQuantity(int quantity, String unit) =>
+    '${quantity > 0
+            ? '+'
+            : quantity < 0
+            ? '−'
+            : ''}${quantity.abs()} $unit'
+        .trim();
 
 class ManagerBatchAdjustPage extends StatefulWidget {
   const ManagerBatchAdjustPage({
@@ -193,11 +355,13 @@ class ManagerBatchAdjustPage extends StatefulWidget {
     required this.controller,
     required this.row,
     required this.initialKind,
+    this.allowBatchChange = true,
   });
 
   final InventoryController controller;
   final StockRow row;
   final String initialKind;
+  final bool allowBatchChange;
 
   @override
   State<ManagerBatchAdjustPage> createState() => _ManagerBatchAdjustPageState();
@@ -208,15 +372,16 @@ class _ManagerBatchAdjustPageState extends State<ManagerBatchAdjustPage> {
   final _qtyController = TextEditingController();
   final _noteController = TextEditingController();
   late String _kind = widget.initialKind;
+  late StockRow _row = widget.row;
   bool _saving = false;
 
-  bool get _isExpired => widget.row.status == StockStrings.expired;
+  bool get _isExpired => _row.status == StockStrings.expired;
   bool get _isStocktake => _kind == 'STOCKTAKE_ADJUST';
 
   int? get _delta {
     final parsed = int.tryParse(_qtyController.text.trim());
     if (parsed == null) return null;
-    if (_isStocktake) return parsed - widget.row.qty;
+    if (_isStocktake) return parsed - _row.qty;
     return parsed > 0 ? -parsed : null;
   }
 
@@ -243,44 +408,29 @@ class _ManagerBatchAdjustPageState extends State<ManagerBatchAdjustPage> {
       key: _formKey,
       child: ManagerProductScaffold(
         title: _titleFor(_kind),
+        stockStyle: true,
+        onBack: _saving ? () {} : null,
         children: [
           if (!_isExpired) _buildModeSwitch(),
           _buildBatchSummary(),
           _buildFormCard(),
-          ManagerPrimaryButton(
+          StockActionButton(
             label: _confirmLabelFor(_kind),
             onPressed: _saving ? null : _submit,
-          ),
-          ManagerSecondaryButton(
-            label: ProductStrings.cancel,
-            onPressed: _saving ? null : () => Navigator.of(context).pop(),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildModeSwitch() {
-    return Row(
-      spacing: 10,
-      children: [
-        Expanded(
-          child: _ModePill(
-            label: StockStrings.types['STOCKTAKE_ADJUST']!,
-            selected: _kind == 'STOCKTAKE_ADJUST',
-            onTap: () => _selectKind('STOCKTAKE_ADJUST'),
-          ),
-        ),
-        Expanded(
-          child: _ModePill(
-            label: StockStrings.damagedAction,
-            selected: _kind == 'DAMAGED',
-            onTap: () => _selectKind('DAMAGED'),
-          ),
-        ),
-      ],
-    );
-  }
+  Widget _buildModeSwitch() => BaseButton.segmented<String>(
+    values: const ['STOCKTAKE_ADJUST', 'DAMAGED'],
+    selected: _kind,
+    labelOf: (kind) => kind == 'DAMAGED'
+        ? StockStrings.damagedAction
+        : StockStrings.types[kind]!,
+    onSelected: _saving ? null : _selectKind,
+  );
 
   void _selectKind(String next) {
     if (_kind == next || _saving) return;
@@ -291,7 +441,7 @@ class _ManagerBatchAdjustPageState extends State<ManagerBatchAdjustPage> {
   }
 
   Widget _buildBatchSummary() {
-    final row = widget.row;
+    final row = _row;
     return ManagerProductCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -307,6 +457,12 @@ class _ManagerBatchAdjustPageState extends State<ManagerBatchAdjustPage> {
             StockStrings.systemStock,
             '${row.qty} ${row.unit}'.trim(),
           ),
+          if (widget.allowBatchChange && !_isExpired)
+            StockActionButton(
+              appearance: BaseButtonAppearance.stockSecondary,
+              label: StockStrings.changeBatch,
+              onPressed: _saving ? null : _changeBatch,
+            ),
         ],
       ),
     );
@@ -314,8 +470,8 @@ class _ManagerBatchAdjustPageState extends State<ManagerBatchAdjustPage> {
 
   Widget _buildFormCard() {
     final delta = _delta;
-    final valid = adjustmentError(widget.row, _kind, delta) == null;
-    final after = delta == null ? widget.row.qty : widget.row.qty + delta;
+    final valid = adjustmentError(_row, _kind, delta) == null;
+    final after = delta == null ? _row.qty : _row.qty + delta;
     return ManagerProductCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -325,7 +481,7 @@ class _ManagerBatchAdjustPageState extends State<ManagerBatchAdjustPage> {
           if (delta != null) ...[
             _summaryRow(
               StockStrings.differenceLabel,
-              '${delta > 0 ? '+$delta' : '$delta'} ${widget.row.unit}'.trim(),
+              '${delta > 0 ? '+$delta' : '$delta'} ${_row.unit}'.trim(),
               color: delta >= 0
                   ? BaseColor.snackSuccessIcon
                   : BaseColor.tetRedIcon,
@@ -333,7 +489,7 @@ class _ManagerBatchAdjustPageState extends State<ManagerBatchAdjustPage> {
             if (valid)
               _summaryRow(
                 StockStrings.balanceAfter,
-                '$after ${widget.row.unit}'.trim(),
+                '$after ${_row.unit}'.trim(),
                 color: BaseColor.tetCrimsonText,
                 emphasize: true,
               ),
@@ -341,8 +497,10 @@ class _ManagerBatchAdjustPageState extends State<ManagerBatchAdjustPage> {
           ManagerProductField(
             label: StockStrings.requiredReason,
             controller: _noteController,
+            compactStockField: true,
             hintText: StockStrings.reasonHint,
             validator: _validateNote,
+            enabled: !_saving,
           ),
         ],
       ),
@@ -352,11 +510,15 @@ class _ManagerBatchAdjustPageState extends State<ManagerBatchAdjustPage> {
   Widget _quantityField() => ManagerProductField(
     label: _isStocktake ? StockStrings.countedQty : StockStrings.damagedQty,
     controller: _qtyController,
+    compactStockField: true,
+    stockUnit: _row.unit.isEmpty ? null : _row.unit,
     hintText: _isStocktake
         ? StockStrings.countedQtyHint
         : StockStrings.damagedQtyHint,
     validator: _validateQty,
     keyboardType: TextInputType.number,
+    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+    enabled: !_saving,
   );
 
   Widget _summaryRow(
@@ -372,25 +534,23 @@ class _ManagerBatchAdjustPageState extends State<ManagerBatchAdjustPage> {
             label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: emphasize ? FontWeight.w700 : FontWeight.w500,
-              color: emphasize ? BaseColor.tetInk : BaseColor.tetMuted,
-            ),
+            style: emphasize
+                ? BaseTextStyles.itemTitle
+                : BaseTextStyles.body.copyWith(color: BaseColor.tetMuted),
           ),
         ),
         const SizedBox(width: 8),
-        Flexible(
+        Expanded(
           child: Text(
             value,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.end,
-            style: TextStyle(
-              fontSize: emphasize ? 15.5 : 14,
-              fontWeight: FontWeight.w700,
-              color: color ?? BaseColor.tetInk,
-            ),
+            style:
+                (emphasize
+                        ? BaseTextStyles.sectionTitle
+                        : BaseTextStyles.itemTitle)
+                    .copyWith(color: color),
           ),
         ),
       ],
@@ -400,8 +560,8 @@ class _ManagerBatchAdjustPageState extends State<ManagerBatchAdjustPage> {
   String? _validateQty(String? value) {
     final parsed = int.tryParse(value?.trim() ?? '');
     if (parsed == null || parsed < 0) return StockStrings.bad;
-    final delta = _isStocktake ? parsed - widget.row.qty : -parsed;
-    return adjustmentError(widget.row, _kind, delta);
+    final delta = _isStocktake ? parsed - _row.qty : -parsed;
+    return adjustmentError(_row, _kind, delta);
   }
 
   String? _validateNote(String? value) {
@@ -415,23 +575,100 @@ class _ManagerBatchAdjustPageState extends State<ManagerBatchAdjustPage> {
     if (_saving || !(_formKey.currentState?.validate() ?? false)) return;
     final delta = _delta;
     if (delta == null) return;
-    FocusScope.of(context).unfocus();
+    if (!await _confirmAdjust(delta) || !mounted) return;
     setState(() => _saving = true);
     final result = await widget.controller.adjust(
-      widget.row,
+      _row,
       _kind,
       delta,
       _noteController.text.trim(),
     );
     if (!mounted) return;
-    setState(() => _saving = false);
-    if (result == null) return;
-    if (result.ok) {
-      BaseSnackBar.success(context, result.message);
-      Navigator.of(context).pop(true);
+    if (result?.adjustment case final adjustment?) {
+      await _showResult(adjustment);
       return;
     }
-    BaseSnackBar.error(context, result.message);
+    setState(() => _saving = false);
+    if (result != null) BaseSnackBar.error(context, result.message);
+  }
+
+  Future<bool> _confirmAdjust(int delta) => showBaseConfirm(
+    context,
+    title: switch (_kind) {
+      'DAMAGED' => ConfirmStrings.damagedTitle,
+      'EXPIRED_WRITEOFF' => ConfirmStrings.writeoffTitle,
+      _ => ConfirmStrings.stocktakeTitle,
+    },
+    icon: switch (_kind) {
+      'DAMAGED' => Icons.broken_image_outlined,
+      'EXPIRED_WRITEOFF' => Icons.delete_forever_outlined,
+      _ => Icons.fact_check_outlined,
+    },
+    danger: !_isStocktake,
+    message: ConfirmStrings.irreversible,
+    details: [
+      (ConfirmStrings.product, _row.title),
+      (StockStrings.batchCode, _row.caption),
+      (StockStrings.differenceLabel, _signedQuantity(delta, _row.unit)),
+      (StockStrings.balanceAfter, '${_row.qty + delta} ${_row.unit}'.trim()),
+    ],
+  );
+
+  Future<void> _changeBatch() async {
+    final batch = await Navigator.of(context).push<StockRow>(
+      MaterialPageRoute(
+        builder: (_) => ManagerBatchPickerPage(
+          controller: widget.controller,
+          initialBatch: _row,
+          pickOnly: true,
+        ),
+      ),
+    );
+    if (!mounted || batch == null || batch.id == _row.id) return;
+    setState(() => _row = batch);
+    _formKey.currentState?.reset();
+    _qtyController.clear();
+    _noteController.clear();
+  }
+
+  Future<void> _showResult(StockAdjustment adjustment) async {
+    final auth = Get.isRegistered<AuthService>()
+        ? Get.find<AuthService>()
+        : null;
+    final user = auth?.getToken()?.user;
+    final destination = await Navigator.of(context).push<StockDestination>(
+      MaterialPageRoute(
+        builder: (_) => BatchResultPage(
+          title: StockStrings.adjustmentResult,
+          heading: switch (_kind) {
+            'DAMAGED' => StockStrings.damageRecorded,
+            'EXPIRED_WRITEOFF' => StockStrings.writeoffRecorded,
+            _ => StockStrings.stocktakeRecorded,
+          },
+          quantity: _signedQuantity(
+            adjustment.after - adjustment.before,
+            _row.unit,
+          ),
+          caption: _row.caption,
+          details: [
+            BatchMetric(
+              StockStrings.beforeAdjustment,
+              '${adjustment.before} ${_row.unit}',
+            ),
+            BatchMetric(
+              StockStrings.balanceAfter,
+              '${adjustment.after} ${_row.unit}',
+              color: BaseColor.tetCrimsonText,
+            ),
+            if (user?.fullName ?? user?.username case final name?)
+              BatchMetric(StockStrings.actor, name),
+          ],
+        ),
+      ),
+    );
+    if (mounted) {
+      Navigator.of(context).pop(destination ?? StockDestination.warehouse);
+    }
   }
 
   String _titleFor(String kind) => switch (kind) {
@@ -447,32 +684,211 @@ class _ManagerBatchAdjustPageState extends State<ManagerBatchAdjustPage> {
   };
 }
 
-class _ModePill extends StatelessWidget {
-  const _ModePill({
-    required this.label,
-    required this.selected,
-    required this.onTap,
+class ManagerBatchPickerPage extends StatefulWidget {
+  const ManagerBatchPickerPage({
+    super.key,
+    required this.controller,
+    this.initialBatch,
+    this.pickOnly = false,
   });
 
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
+  final InventoryController controller;
+  final StockRow? initialBatch;
+  final bool pickOnly;
 
   @override
-  Widget build(BuildContext context) => BaseButton.decorated(
-    onPressed: onTap,
-    selected: selected,
-    height: BaseButtonSize.secondary,
-    targetHeight: BaseButtonSize.secondary,
-    appearance: BaseButtonAppearance.batch,
-    child: BaseFitText(
-      label,
-      alignment: Alignment.center,
-      style: TextStyle(
-        fontSize: 14,
-        fontWeight: FontWeight.w700,
-        color: BaseButtonAppearance.batch.foreground(selected),
-      ),
-    ),
+  State<ManagerBatchPickerPage> createState() => _ManagerBatchPickerPageState();
+}
+
+class _ManagerBatchPickerPageState extends State<ManagerBatchPickerPage> {
+  late final _products = ProductBinding.createController(forImport: true)
+    ..onStart();
+  bool _openedProducts = false;
+  Product? _product;
+  late int? _productId = widget.initialBatch?.productId;
+  late Future<List<StockRow>>? _batches = _loadBatches();
+
+  Future<List<StockRow>>? _loadBatches() =>
+      _productId == null ? null : widget.controller.productBatches(_productId!);
+
+  @override
+  void dispose() {
+    if (_openedProducts) _products.onDelete();
+    super.dispose();
+  }
+
+  bool get _canLeave => _productId == null || widget.initialBatch != null;
+
+  @override
+  Widget build(BuildContext context) => PopScope<Object?>(
+    canPop: _canLeave,
+    onPopInvokedWithResult: (didPop, _) {
+      if (!didPop) _clearProduct();
+    },
+    child: _buildContent(),
   );
+
+  void _clearProduct() => setState(() {
+    _product = null;
+    _productId = null;
+    _batches = null;
+  });
+
+  Widget _buildContent() => ManagerProductScaffold(
+    title: StockStrings.selectStocktakeBatch,
+    children: [
+      if (_productId == null)
+        _productPicker()
+      else ...[
+        StockProductTile(
+          title: _product?.name ?? widget.initialBatch?.title ?? '',
+          subtitle: _product?.sku ?? '',
+          onTap: _chooseProduct,
+        ),
+        FutureBuilder<List<StockRow>>(future: _batches, builder: _options),
+        const ManagerNoticeBanner(message: StockStrings.stocktakeHint),
+        ManagerSecondaryButton(
+          label: StockStrings.otherProduct,
+          onPressed: _chooseProduct,
+        ),
+      ],
+    ],
+  );
+
+  Widget _productPicker({ValueChanged<Product>? onPick}) {
+    _openedProducts = true;
+    return StockProductPicker(
+      products: _products,
+      onPick: onPick ?? _selectProduct,
+    );
+  }
+
+  Widget _options(
+    BuildContext context,
+    AsyncSnapshot<List<StockRow>> snapshot,
+  ) {
+    if (snapshot.connectionState != ConnectionState.done) {
+      return const BatchSkeleton();
+    }
+    if (snapshot.hasError) {
+      return BatchLoadError(
+        message: StockStrings.error,
+        retry: () => setState(() => _batches = _loadBatches()),
+      );
+    }
+    final batches = snapshot.data ?? const <StockRow>[];
+    return ManagerProductCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 8,
+        children: [
+          if (batches.isEmpty)
+            const Text(StockStrings.noBatches, style: BaseTextStyles.body),
+          for (final (index, batch) in batches.indexed) ...[
+            if (index > 0)
+              const Divider(height: 1, color: BaseColor.tetGoldBorder),
+            BatchChoiceRow(
+              batch: batch,
+              onPick: batch.status == StockStrings.expired
+                  ? null
+                  : () => _pickBatch(batch),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Future<void> _chooseProduct() async {
+    final product = await Navigator.of(context).push<Product>(
+      MaterialPageRoute(
+        builder: (routeContext) => ManagerProductScaffold(
+          title: StockStrings.selectStocktakeProduct,
+          children: [
+            _productPicker(
+              onPick: (product) => Navigator.of(routeContext).pop(product),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (mounted && product != null) _selectProduct(product);
+  }
+
+  void _selectProduct(Product product) => setState(() {
+    _product = product;
+    _productId = product.id;
+    _batches = _loadBatches();
+  });
+
+  Future<void> _pickBatch(StockRow batch) async {
+    if (widget.pickOnly) {
+      Navigator.of(context).pop(batch);
+      return;
+    }
+    final destination = await Navigator.of(context).push<StockDestination>(
+      MaterialPageRoute(
+        builder: (_) => ManagerBatchAdjustPage(
+          controller: widget.controller,
+          row: batch,
+          initialKind: 'STOCKTAKE_ADJUST',
+        ),
+      ),
+    );
+    if (mounted && destination != null) Navigator.of(context).pop(destination);
+  }
+}
+
+class BatchChoiceRow extends StatelessWidget {
+  const BatchChoiceRow({super.key, required this.batch, this.onPick});
+  final StockRow batch;
+  final VoidCallback? onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        spacing: 8,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 4,
+              children: [
+                Text(batch.caption, style: BaseTextStyles.itemTitle),
+                Text(
+                  batch.expiry ?? StockStrings.noExpiry,
+                  style: BaseTextStyles.caption.copyWith(
+                    color: BaseColor.tetMuted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Text(
+            '${batch.qty} ${batch.unit}',
+            style: BaseTextStyles.button.copyWith(
+              color: onPick == null
+                  ? BaseColor.tetMuted
+                  : BaseColor.tetCrimsonText,
+            ),
+          ),
+          if (onPick != null)
+            const ManagerSvgIcon(
+              StringIcon.icChevronRight,
+              size: 16,
+              color: BaseColor.tetMuted,
+            ),
+        ],
+      ),
+    );
+    if (onPick == null) return label;
+    return BaseButton.action(
+      role: BaseButtonRole.text,
+      padding: EdgeInsets.zero,
+      onPressed: onPick,
+      child: label,
+    );
+  }
 }

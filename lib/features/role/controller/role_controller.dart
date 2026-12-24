@@ -25,7 +25,7 @@ class RoleController extends BaseGetxController {
   Future<void> load() => _run(() async {
     final result = await _repository.list();
     if (!isClosed) roles.assignAll(result);
-  });
+  }, loadingList: true);
 
   Future<Role?> detail(Role role) async {
     Role? result;
@@ -57,9 +57,13 @@ class RoleController extends BaseGetxController {
     return saved;
   }
 
-  Future<bool> _run(Future<void> Function() request) async {
-    if (isClosed || isLoadingOverlay.value) return false;
-    isLoadingOverlay.value = true;
+  Future<bool> _run(
+    Future<void> Function() request, {
+    bool loadingList = false,
+  }) async {
+    if (isClosed || isShowLoading.value || isLoadingOverlay.value) return false;
+    final loading = loadingList ? isShowLoading : isLoadingOverlay;
+    loading.value = true;
     error.value = null;
     try {
       await request();
@@ -72,7 +76,7 @@ class RoleController extends BaseGetxController {
       }
       return false;
     } finally {
-      if (!isClosed) isLoadingOverlay.value = false;
+      if (!isClosed) loading.value = false;
     }
   }
 }

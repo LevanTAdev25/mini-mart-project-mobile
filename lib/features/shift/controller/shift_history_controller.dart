@@ -72,7 +72,7 @@ class ShiftHistoryController extends BaseGetxController {
     }
   }
 
-  Future<void> forceClose(
+  Future<bool> forceClose(
     ShiftHistoryEntry entry,
     String cash,
     String note,
@@ -83,12 +83,13 @@ class ShiftHistoryController extends BaseGetxController {
         actual == null ||
         entry.status != ShiftHistoryStatus.open ||
         !rows.contains(entry)) {
-      return;
+      return false;
     }
     isLoadingOverlay.value = true;
     try {
       await _repository.forceClose(entry.id, actual, note);
       if (!isClosed) await reload();
+      return true;
     } catch (failure) {
       if (!isClosed) {
         error.value = failure is BaseErrorResponse
@@ -100,6 +101,7 @@ class ShiftHistoryController extends BaseGetxController {
     } finally {
       if (!isClosed) isLoadingOverlay.value = false;
     }
+    return false;
   }
 
   Future<void> filterBy(ShiftHistoryStatus? status) async {

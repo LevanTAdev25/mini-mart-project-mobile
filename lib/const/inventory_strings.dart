@@ -71,7 +71,36 @@ abstract final class StockStrings {
       confirmDamaged = 'Xác nhận báo hỏng',
       confirmWriteoff = 'Xác nhận hủy hết hạn',
       expiredNoAddHint = 'Lô đã hết hạn không thể cộng thêm tồn kho.',
+      clearProductFilter = 'Bỏ lọc sản phẩm',
       loadMore = 'Xem thêm';
+  static const selectStocktakeBatch = 'Chọn lô kiểm kê',
+      selectStocktakeProduct = 'Chọn sản phẩm kiểm kê',
+      otherProduct = 'Chọn sản phẩm khác',
+      changeBatch = 'Đổi lô',
+      stocktakeHint =
+          'Đối chiếu mã lô trên bao bì trước khi kiểm đếm. Thứ tự xuất bán tự động chỉ áp dụng tại quầy.',
+      noBatches = 'Sản phẩm chưa có lô hàng.',
+      adjustmentResult = 'Kết quả điều chỉnh',
+      stocktakeRecorded = 'Đã ghi nhận kiểm kê',
+      damageRecorded = 'Đã ghi nhận báo hỏng',
+      writeoffRecorded = 'Đã ghi nhận hủy lô',
+      beforeAdjustment = 'Trước điều chỉnh',
+      warehouseAction = 'Về kho hàng',
+      overviewAction = 'Về tổng quan',
+      productBatchesTitle = 'Lô của sản phẩm',
+      expiredBatchTitle = 'Chi tiết lô hết hạn',
+      batchMovements = 'Biến động của lô',
+      processingHistory = 'Lịch sử xử lý',
+      viewMovements = 'Xem nhật ký kho',
+      receivedDate = 'Ngày nhập',
+      writeoffQuantity = 'Số lượng hủy',
+      writeoffValue = 'Giá trị thất thoát',
+      writeoffTime = 'Thời điểm hủy',
+      writtenOffHint =
+          'Lô đã được hủy. Không thể nhập thêm hoặc bán lại từ lô này.',
+      availableQuantity = 'khả dụng',
+      firstOut = 'Xuất trước',
+      lowExpiry = 'Cận hạn';
   static const types = {
     'STOCKTAKE_ADJUST': 'Kiểm kê',
     'DAMAGED': 'Hàng hỏng',
@@ -92,4 +121,7 @@ abstract final class StockStrings {
     final total = initial == null ? '$qty' : '$qty / $initial';
     return '$total $unit'.trim();
   }
+
+  static String todayHeading(String day) => 'Hôm nay, $day';
+  static String monthHeading(int month, String year) => 'Tháng $month/$year';
 }

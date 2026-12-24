@@ -1,3 +1,5 @@
+import 'package:mini_mart_flutter/base/dialog/base_confirm_dialog.dart';
+import 'package:mini_mart_flutter/const/confirm_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:mini_mart_flutter/const/base_text_styles.dart';
 import 'package:mini_mart_flutter/base/form/base_money_input_formatter.dart';
@@ -65,13 +67,16 @@ class _EditUnitPageState extends BaseProductForm<EditUnitPage> {
           if (error case final message?)
             Text(
               message,
-              style: const TextStyle(color: BaseColor.tetRedIcon, fontSize: 13),
+              style: BaseTextStyles.caption.copyWith(
+                color: BaseColor.tetRedIcon,
+              ),
             ),
           ManagerPrimaryButton(
             label: ProductStrings.saveUnit,
             onPressed: saving ? null : _save,
           ),
           ManagerSecondaryButton(
+            muted: true,
             label: ProductStrings.cancel,
             onPressed: saving ? null : () => Navigator.of(context).pop(),
           ),
@@ -92,7 +97,7 @@ class _EditUnitPageState extends BaseProductForm<EditUnitPage> {
               widget.product.sku,
               widget.product.baseUnit,
             ),
-            style: const TextStyle(fontSize: 13, color: BaseColor.tetMuted),
+            style: BaseTextStyles.caption,
           ),
         ],
       ),
@@ -137,17 +142,15 @@ class _EditUnitPageState extends BaseProductForm<EditUnitPage> {
 
   Widget _conversion() => Row(
     children: [
-      const Expanded(
+      Expanded(
         child: Text(
           ProductStrings.rate,
-          style: TextStyle(fontSize: 14, color: BaseColor.tetMuted),
+          style: BaseTextStyles.body.copyWith(color: BaseColor.tetMuted),
         ),
       ),
       Text(
         '${widget.unit!.rate} ${widget.product.baseUnit}',
-        style: const TextStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.w700,
+        style: BaseTextStyles.itemTitle.copyWith(
           color: BaseColor.tetCrimsonText,
         ),
       ),
@@ -195,6 +198,18 @@ class _EditUnitPageState extends BaseProductForm<EditUnitPage> {
     _barcode.text = code;
   }
 
+  Future<bool> _confirmUnit(String name) => showBaseConfirm(
+    context,
+    title: widget.unit == null
+        ? ConfirmStrings.addUnitTitle
+        : ConfirmStrings.saveUnitTitle,
+    icon: Icons.sell_outlined,
+    details: [
+      (ConfirmStrings.product, widget.product.name),
+      (name, _price.text.trim()),
+    ],
+  );
+
   Future<void> _save() async {
     final unit = widget.unit;
     final name = _name.text.trim();
@@ -206,6 +221,8 @@ class _EditUnitPageState extends BaseProductForm<EditUnitPage> {
         barcode == unit.barcode) {
       return;
     }
+    if (!(formKey.currentState?.validate() ?? false)) return;
+    if (!await _confirmUnit(name) || !mounted) return;
     await submit(
       () => unit == null
           ? products.addUnit(

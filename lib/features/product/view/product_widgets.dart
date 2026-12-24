@@ -1,5 +1,6 @@
+import 'package:mini_mart_flutter/base/dialog/base_confirm_dialog.dart';
+import 'package:mini_mart_flutter/const/manager_account_strings.dart';
 import 'package:mini_mart_flutter/base/responsive/base_adaptive_row.dart';
-import 'package:mini_mart_flutter/features/product/view/manager_product_ui.dart';
 import 'package:mini_mart_flutter/features/product/model/product_input.dart';
 import 'package:flutter/material.dart';
 import 'package:mini_mart_flutter/const/base_text_styles.dart';
@@ -194,135 +195,27 @@ class ProductSection extends StatelessWidget {
   );
 }
 
-Widget _restoreIcon(IconData icon, {required bool danger}) => Container(
-  width: 36,
-  height: 36,
+Widget _productSummary(Product product) => Container(
+  padding: const EdgeInsets.all(BaseSpacing.space12),
   decoration: BoxDecoration(
-    color: BaseColor.white,
-    borderRadius: BorderRadius.circular(10),
-    border: Border.all(color: BaseColor.tetGoldBorder),
+    color: BaseColor.posChip,
+    borderRadius: BorderRadius.circular(12),
   ),
-  alignment: Alignment.center,
-  child: Icon(
-    icon,
-    size: 20,
-    color: danger ? BaseColor.tetRedIcon : BaseColor.tetCrimsonText,
-  ),
-);
-
-Widget _restoreProductCard(
-  Product product, {
-  required IconData icon,
-  required bool danger,
-}) => Container(
-  padding: const EdgeInsets.all(12),
-  decoration: BoxDecoration(
-    color: danger ? BaseColor.tetSoftRedBg : BaseColor.tetCreamSurface,
-    borderRadius: BorderRadius.circular(14),
-    border: Border.all(color: BaseColor.tetGoldTileBorder),
-  ),
-  child: Row(
+  child: Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    spacing: BaseSpacing.space4,
     children: [
-      _restoreIcon(icon, danger: danger),
-      const SizedBox(width: 10),
-      Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              product.name,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 14.5,
-                fontWeight: FontWeight.w700,
-                color: BaseColor.tetInk,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              '${ProductStrings.sku} · ${product.sku}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 12.5, color: BaseColor.tetMuted),
-            ),
-          ],
-        ),
+      Text(product.name, style: BaseTextStyles.itemTitle),
+      Text(
+        [
+          product.sku,
+          if (product.availableBaseQty case final qty?)
+            '$qty ${product.baseUnit}',
+          ProductStrings.importUnits(product.units.length),
+        ].join(' · '),
+        style: BaseTextStyles.caption,
       ),
     ],
-  ),
-);
-
-Widget _confirmActions(
-  BuildContext dialog,
-  String confirmLabel, {
-  required bool danger,
-}) => Row(
-  spacing: 10,
-  children: [
-    Expanded(
-      child: ManagerSecondaryButton(
-        label: ProductStrings.cancel,
-        onPressed: () => Navigator.pop(dialog, false),
-      ),
-    ),
-    Expanded(
-      child: danger
-          ? ManagerDangerButton(
-              label: confirmLabel,
-              onPressed: () => Navigator.pop(dialog, true),
-            )
-          : ManagerPrimaryButton(
-              label: confirmLabel,
-              onPressed: () => Navigator.pop(dialog, true),
-            ),
-    ),
-  ],
-);
-
-Widget _productConfirmDialog(
-  BuildContext dialog,
-  Product product, {
-  required String title,
-  required String hint,
-  required String confirmLabel,
-  required IconData icon,
-  bool danger = false,
-}) => Dialog(
-  backgroundColor: BaseColor.transparent,
-  insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-  child: ConstrainedBox(
-    constraints: const BoxConstraints(maxWidth: 340),
-    child: Container(
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
-      decoration: BoxDecoration(
-        color: BaseColor.white,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: BaseColor.tetGoldBorder),
-      ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(title, style: BaseTextStyles.sectionTitle),
-            const SizedBox(height: 14),
-            _restoreProductCard(product, icon: icon, danger: danger),
-            const SizedBox(height: 12),
-            Text(
-              hint,
-              style: const TextStyle(
-                fontSize: 13.5,
-                height: 1.45,
-                color: BaseColor.tetMuted,
-              ),
-            ),
-            const SizedBox(height: 18),
-            _confirmActions(dialog, confirmLabel, danger: danger),
-          ],
-        ),
-      ),
-    ),
   ),
 );
 
@@ -330,40 +223,37 @@ Future<bool> confirmRestore(
   BuildContext context,
   Product product, {
   bool duplicate = false,
-}) async {
-  final title = duplicate ? ProductStrings.duplicate : ProductStrings.restore;
-  final hint = duplicate
+}) => showBaseConfirm(
+  context,
+  title: duplicate
+      ? ProductStrings.duplicate
+      : ManagerAccountStrings.restoreTitle,
+  message: duplicate
       ? ProductStrings.duplicateHint
-      : ProductStrings.restoreHint;
-  return await showDialog<bool>(
-        context: context,
-        builder: (dialog) => _productConfirmDialog(
-          dialog,
-          product,
-          title: title,
-          hint: hint,
-          confirmLabel: ProductStrings.restore,
-          icon: Icons.restore_rounded,
-        ),
-      ) ??
-      false;
-}
+      : ProductStrings.restoreHint,
+  summary: _productSummary(product),
+  details: [
+    for (final unit in product.units)
+      (
+        unit.name,
+        '${ProductInput.displayMoney(unit.price)} ${ProductStrings.currency}',
+      ),
+  ],
+  confirmLabel: ProductStrings.restore,
+  icon: Icons.storefront_outlined,
+  positive: true,
+);
 
-Future<bool> confirmDeactivate(BuildContext context, Product product) async {
-  return await showDialog<bool>(
-        context: context,
-        builder: (dialog) => _productConfirmDialog(
-          dialog,
-          product,
-          title: ProductStrings.deactivate,
-          hint: ProductStrings.deactivateHint,
-          confirmLabel: ProductStrings.stopBusiness,
-          icon: Icons.pause_circle_outline_rounded,
-          danger: true,
-        ),
-      ) ??
-      false;
-}
+Future<bool> confirmDeactivate(BuildContext context, Product product) =>
+    showBaseConfirm(
+      context,
+      title: ManagerAccountStrings.deactivateTitle,
+      message: ProductStrings.deactivateHint,
+      summary: _productSummary(product),
+      confirmLabel: ProductStrings.stopBusiness,
+      icon: Icons.remove_shopping_cart_outlined,
+      danger: true,
+    );
 
 void showProductMessage(
   BuildContext context,

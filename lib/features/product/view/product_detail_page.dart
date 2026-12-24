@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mini_mart_flutter/features/inventory/view/batch_flow_widgets.dart';
 import 'package:mini_mart_flutter/const/base_text_styles.dart';
 import 'package:get/get.dart';
 import 'package:mini_mart_flutter/base/widget/base_snack_bar.dart';
@@ -6,6 +7,7 @@ import 'package:mini_mart_flutter/const/base_color.dart';
 import 'package:mini_mart_flutter/const/product_strings.dart';
 import 'package:mini_mart_flutter/core/routes/app_pages.dart';
 import 'package:mini_mart_flutter/features/dashboard/view/manager_home_widgets.dart';
+import 'package:mini_mart_flutter/features/inventory/model/stock.dart';
 import 'package:mini_mart_flutter/features/product/controller/product_controller.dart';
 import 'package:mini_mart_flutter/features/product/model/product.dart';
 import 'package:mini_mart_flutter/features/product/model/product_input.dart';
@@ -152,9 +154,7 @@ class _ProductDetailPageState extends BaseProductForm<ProductDetailPage> {
               child: Text(
                 price,
                 textAlign: TextAlign.end,
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
+                style: BaseTextStyles.itemTitle.copyWith(
                   color: BaseColor.tetCrimsonText,
                 ),
               ),
@@ -180,27 +180,16 @@ class _ProductDetailPageState extends BaseProductForm<ProductDetailPage> {
       Wrap(
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          Text(
-            unit.name,
-            style: const TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-              color: BaseColor.tetInk,
-            ),
-          ),
+          Text(unit.name, style: BaseTextStyles.itemTitle),
           Text(
             ' · $rateLabel',
-            style: const TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w500,
-              color: BaseColor.tetMuted,
-            ),
+            style: BaseTextStyles.body.copyWith(color: BaseColor.tetMuted),
           ),
         ],
       ),
       Text(
         unit.barcode ?? ProductStrings.noBarcode,
-        style: const TextStyle(fontSize: 13, color: BaseColor.tetMuted),
+        style: BaseTextStyles.caption,
       ),
     ],
   );
@@ -214,7 +203,14 @@ class _ProductDetailPageState extends BaseProductForm<ProductDetailPage> {
             label: ProductStrings.viewBatches,
             onPressed: saving
                 ? null
-                : () => Get.toNamed<void>(AppPages.inventory),
+                : () => Get.toNamed<void>(
+                    AppPages.inventory,
+                    arguments: (
+                      tab: StockTab.batches,
+                      productId: _product.id,
+                      productName: _product.name,
+                    ),
+                  ),
           ),
         ),
         Expanded(
@@ -228,9 +224,16 @@ class _ProductDetailPageState extends BaseProductForm<ProductDetailPage> {
   }
 
   Future<void> _openImportBatch() async {
-    final batchId = await Get.toNamed<Object?>(AppPages.inventoryImport);
-    if (!mounted || batchId is! int) return;
-    BaseSnackBar.success(context, '${ProductStrings.imported} #$batchId');
+    final batchId = await Get.toNamed<Object?>(
+      AppPages.inventoryImport,
+      arguments: _product.id,
+    );
+    if (!mounted) return;
+    if (batchId is StockDestination) {
+      openStandaloneStockDestination(batchId);
+    } else if (batchId is int) {
+      BaseSnackBar.success(context, '${ProductStrings.imported} #$batchId');
+    }
   }
 
   Widget _badge(String text, Color bg, Color fg) {
@@ -242,7 +245,10 @@ class _ProductDetailPageState extends BaseProductForm<ProductDetailPage> {
       ),
       child: Text(
         text,
-        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: fg),
+        style: BaseTextStyles.caption.copyWith(
+          fontWeight: FontWeight.w600,
+          color: fg,
+        ),
       ),
     );
   }
@@ -255,7 +261,7 @@ class _ProductDetailPageState extends BaseProductForm<ProductDetailPage> {
             label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 14, color: BaseColor.tetMuted),
+            style: BaseTextStyles.body.copyWith(color: BaseColor.tetMuted),
           ),
         ),
         const SizedBox(width: 8),
@@ -265,11 +271,7 @@ class _ProductDetailPageState extends BaseProductForm<ProductDetailPage> {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.end,
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-              color: valueColor ?? BaseColor.tetInk,
-            ),
+            style: BaseTextStyles.itemTitle.copyWith(color: valueColor),
           ),
         ),
       ],

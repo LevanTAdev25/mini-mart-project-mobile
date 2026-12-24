@@ -16,6 +16,7 @@ typedef StockRow = ({
   List<StockField> fields,
   String unit,
   int? id,
+  int? productId,
   int qty,
   int? initialQty,
   int? threshold,
@@ -30,7 +31,14 @@ typedef StockRow = ({
   String status,
   String? kind,
   String? expiry,
+  String? orderId,
 });
+
+enum StockDestination { warehouse, overview, movements }
+
+typedef StockAdjustment = ({int before, int after});
+
+typedef InventoryArgs = ({StockTab tab, int? productId, String? productName});
 typedef StockField = ({String label, String value, int change});
 typedef StockPage = ({List<StockRow> rows, bool more});
 const adjustments = ['STOCKTAKE_ADJUST', 'DAMAGED', 'EXPIRED_WRITEOFF'];
@@ -111,14 +119,16 @@ StockRow _batch(Map<String, dynamic> m) {
     expiry: expiry == null ? null : ProductInput.displayDate(expiry),
     status: _status(m['status'], expiry),
     id: m['id'] as int,
+    productId: m['productId'] is int ? m['productId'] as int : null,
     qty: n,
     initialQty: initial,
     threshold: null,
     importPrice: parsedPrice,
     daysLeft: _daysUntil(expiry),
     manufactured: manufactured,
+    orderId: null,
     actor: null,
-    time: null,
+    time: _date(m['createdAt']),
     change: null,
     note: null,
     unit: unit,
@@ -142,12 +152,14 @@ StockRow _low(Map<String, dynamic> m) {
     expiry: null,
     status: n == 0 ? StockStrings.none : StockStrings.lowStatus,
     id: null,
+    productId: m['id'] is int ? m['id'] as int : null,
     qty: n,
     initialQty: null,
     threshold: limit,
     importPrice: null,
     daysLeft: null,
     manufactured: null,
+    orderId: null,
     actor: null,
     time: null,
     change: null,
@@ -175,12 +187,16 @@ StockRow _movement(Map<String, dynamic> m) {
     expiry: null,
     status: StockStrings.types[kind] ?? kind,
     id: null,
+    productId: null,
     qty: m['afterQty'] as int,
     initialQty: null,
     threshold: null,
     importPrice: null,
     daysLeft: null,
     manufactured: null,
+    orderId: m['referenceType'] == 'ORDER'
+        ? m['referenceId']?.toString()
+        : null,
     actor: actor,
     time: time,
     change: delta,

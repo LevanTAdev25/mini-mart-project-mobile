@@ -1,3 +1,4 @@
+import 'package:mini_mart_flutter/features/invoice/view/manager_invoice_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:mini_mart_flutter/base/widget/base_widget.dart';
@@ -13,14 +14,23 @@ class InvoiceDetailPage extends BaseGetWidget<InvoiceController> {
   String get tag => AppPages.invoiceDetail;
 
   @override
-  Widget buildWidgets() => Builder(
-    builder: (context) => saleLayout(
+  Widget buildWidgets() => Builder(builder: _page);
+
+  Widget _page(BuildContext context) {
+    final content = Obx(() => invoiceContent(context, controller));
+    if (controller.canRefund) {
+      return ManagerPageLayout(
+        title: InvoiceStrings.detail,
+        body: ListView(
+          padding: managerListPadding(context),
+          children: [content],
+        ),
+      );
+    }
+    return saleLayout(
       context,
       title: InvoiceStrings.detail,
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [Obx(() => invoiceContent(context, controller))],
-      ),
-    ),
-  );
+      body: ListView(padding: const EdgeInsets.all(16), children: [content]),
+    );
+  }
 }

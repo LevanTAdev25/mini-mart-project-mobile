@@ -183,3 +183,4 @@ phải xử lý trước khi báo cáo hoàn thành.
 - Dùng `BaseButton` cho nút hành động, nút biểu tượng, tab và bộ chọn. Chọn loại nút theo chức năng.
 - Màn hình chỉ cung cấp nội dung, kích thước, hành động và trạng thái. Màu nền, chữ, biểu tượng, viền, gradient và phản hồi khi tương tác do lớp base quản lý.
 - Khi cần kiểu nút mới, bổ sung kiểu dùng chung trong `lib/base/button/`. Không ghi đè màu bằng widget con hoặc tạo nút Material trực tiếp trong màn hình.
+- Hiệu ứng gradient (`LinearGradient`) chỉ dùng cho `BaseButton` (và `HeroHeader` trang chủ hiện có); các thẻ nội dung nổi bật dùng màu đỏ đô đồng nhất `BaseColor.tetBurgundy`.

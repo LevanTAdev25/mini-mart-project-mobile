@@ -2,6 +2,8 @@ import 'dart:typed_data';
 import 'package:mini_mart_flutter/features/shift/model/shift_cash.dart';
 import 'package:dio/dio.dart';
 import 'package:mini_mart_flutter/const/string_value.dart';
+import 'package:mini_mart_flutter/features/shift/model/shift_history.dart';
+import 'package:mini_mart_flutter/features/shift/repository/shift_repository.dart';
 import '../model/sales_report.dart';
 
 class SalesReportRepository {
@@ -16,6 +18,16 @@ class SalesReportRepository {
       queryParameters: {'includeInactive': includeInactive},
     );
     return ShiftCash.fromJson(response.data?['grandTotalValue']);
+  }
+
+  /// Names and dates of recent shifts; the report still works without them.
+  Future<Map<int, ShiftHistoryEntry>> shifts() async {
+    try {
+      final result = await ShiftRepository(_dio).history(page: 1);
+      return {for (final entry in result.rows) entry.id: entry};
+    } on Exception {
+      return const {};
+    }
   }
 
   Future<List<BestSeller>> top(ReportFilter filter, bool quantity) async {
