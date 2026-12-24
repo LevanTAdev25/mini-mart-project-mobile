@@ -1,7 +1,7 @@
 part of 'sales_report_page.dart';
 
-class _ProductStatsPage extends BaseGetWidget<SalesReportController> {
-  const _ProductStatsPage();
+class _ProductStatsPage extends _ReportPage {
+  const _ProductStatsPage({super.tabController});
   @override
   Widget buildWidgets() =>
       ProductLayout(title: ReportStrings.details, body: Obx(_body));

@@ -79,6 +79,7 @@ class BaseWidget extends StatelessWidget {
     this.footer,
     this.safeTop = true,
     this.safeBottom = true,
+    this.resizeToAvoidBottomInset,
   });
 
   final Widget body;
@@ -89,6 +90,7 @@ class BaseWidget extends StatelessWidget {
   final Widget? footer;
   final bool safeTop;
   final bool safeBottom;
+  final bool? resizeToAvoidBottomInset;
 
   static Widget buildLoading({Color? colorIcon, String? textLoading}) {
     return Column(
@@ -108,6 +110,7 @@ class BaseWidget extends StatelessWidget {
     return Scaffold(
       appBar: appBar,
       backgroundColor: backgroundColor,
+      resizeToAvoidBottomInset: resizeToAvoidBottomInset,
       body: SafeArea(
         top: safeTop,
         bottom: safeBottom && footer == null,

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
-class BaseTextFormField extends StatelessWidget {
+class BaseTextFormField extends StatefulWidget {
   const BaseTextFormField({
     super.key,
     required this.label,
@@ -10,6 +11,7 @@ class BaseTextFormField extends StatelessWidget {
     this.onFieldSubmitted,
     this.textInputAction,
     this.keyboardType,
+    this.inputFormatters,
     this.autofillHints,
     this.suffixIcon,
     this.maxLines = 1,
@@ -26,6 +28,7 @@ class BaseTextFormField extends StatelessWidget {
   final ValueChanged<String>? onFieldSubmitted;
   final TextInputAction? textInputAction;
   final TextInputType? keyboardType;
+  final List<TextInputFormatter>? inputFormatters;
   final Iterable<String>? autofillHints;
   final Widget? suffixIcon;
   final int maxLines;
@@ -35,6 +38,45 @@ class BaseTextFormField extends StatelessWidget {
   final bool isSensitive;
 
   @override
+  State<BaseTextFormField> createState() => _BaseTextFormFieldState();
+}
+
+class _BaseTextFormFieldState extends State<BaseTextFormField> {
+  final _fieldKey = GlobalKey<FormFieldState<String>>();
+  final _focusNode = FocusNode();
+  bool _clearingError = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _focusNode.addListener(_onFocusChange);
+  }
+
+  @override
+  void dispose() {
+    _focusNode
+      ..removeListener(_onFocusChange)
+      ..dispose();
+    super.dispose();
+  }
+
+  void _onFocusChange() {
+    if (_focusNode.hasFocus) _clearError();
+  }
+
+  void _clearError() {
+    if (!(_fieldKey.currentState?.hasError ?? false)) return;
+    _clearingError = true;
+    _fieldKey.currentState?.validate();
+    _clearingError = false;
+  }
+
+  String? _validate(String? value) {
+    if (_clearingError) return null;
+    return widget.validator?.call(value);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return Column(
@@ -42,9 +84,9 @@ class BaseTextFormField extends StatelessWidget {
       children: [
         ExcludeSemantics(
           child: Text(
-            label,
+            widget.label,
             style: TextStyle(
-              color: labelColor ?? colors.onSurface,
+              color: widget.labelColor ?? colors.onSurface,
               fontSize: 12,
               fontWeight: FontWeight.w700,
             ),
@@ -58,20 +100,31 @@ class BaseTextFormField extends StatelessWidget {
 
   Widget _buildInput(ColorScheme colors) {
     return Semantics(
-      label: label,
+      label: widget.label,
       child: TextFormField(
-        controller: controller,
-        validator: validator,
-        onFieldSubmitted: onFieldSubmitted,
-        textInputAction: textInputAction,
-        keyboardType: keyboardType,
-        autofillHints: autofillHints,
-        obscureText: obscureText,
-        maxLines: maxLines,
-        autocorrect: !isSensitive,
-        enableSuggestions: !isSensitive,
-        style: inputStyle ?? TextStyle(fontSize: 13, color: colors.onSurface),
-        decoration: InputDecoration(hintText: hintText, suffixIcon: suffixIcon),
+        key: _fieldKey,
+        focusNode: _focusNode,
+        controller: widget.controller,
+        validator: _validate,
+        onTap: _clearError,
+        onChanged: (_) => _clearError(),
+        onFieldSubmitted: widget.onFieldSubmitted,
+        textInputAction: widget.textInputAction,
+        keyboardType: widget.keyboardType,
+        inputFormatters: widget.inputFormatters,
+        autofillHints: widget.autofillHints,
+        obscureText: widget.obscureText,
+        maxLines: widget.maxLines,
+        autocorrect: !widget.isSensitive,
+        enableSuggestions: !widget.isSensitive,
+        style:
+            widget.inputStyle ??
+            TextStyle(fontSize: 13, color: colors.onSurface),
+        decoration: InputDecoration(
+          hintText: widget.hintText,
+          suffixIcon: widget.suffixIcon,
+          errorMaxLines: 2,
+        ),
       ),
     );
   }

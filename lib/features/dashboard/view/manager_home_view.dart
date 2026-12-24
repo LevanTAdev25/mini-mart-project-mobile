@@ -3,10 +3,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:get/get.dart';
 import 'package:mini_mart_flutter/base/appbar/base_account_menu.dart';
+import 'package:mini_mart_flutter/base/responsive/base_content.dart';
+import 'package:mini_mart_flutter/base/responsive/base_fit_text.dart';
 import 'package:mini_mart_flutter/base/widget/base_skeleton.dart';
-import 'package:mini_mart_flutter/base/widget/base_widget.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
-import 'package:mini_mart_flutter/const/base_size.dart';
 import 'package:mini_mart_flutter/const/manager_home_strings.dart';
 import 'package:mini_mart_flutter/const/manager_home_text_styles.dart';
 import 'package:mini_mart_flutter/const/string_value.dart';
@@ -14,6 +14,7 @@ import 'package:mini_mart_flutter/features/dashboard/controller/dashboard_contro
 import 'package:mini_mart_flutter/features/dashboard/model/dashboard_access.dart';
 import 'package:mini_mart_flutter/features/dashboard/model/manager_home_summary.dart';
 import 'package:mini_mart_flutter/features/dashboard/view/manager_home_widgets.dart';
+import 'package:mini_mart_flutter/features/dashboard/view/manager_revenue_chart.dart';
 import 'package:mini_mart_flutter/features/shift/model/shift.dart';
 import 'package:mini_mart_flutter/features/shift/model/shift_cash.dart';
 import 'package:mini_mart_flutter/src/string_icon.dart';
@@ -38,38 +39,9 @@ class ManagerHomeView extends GetView<DashboardController> {
         systemNavigationBarIconBrightness: Brightness.dark,
         systemNavigationBarContrastEnforced: false,
       ),
-      child: BaseWidget(
-        safeTop: false,
-        safeBottom: false,
-        backgroundColor: BaseColor.tetCanvas,
-        body: Stack(
-          children: [
-            Positioned.fill(
-              child: Image.asset(
-                StringIcon.managerBgTet,
-                fit: BoxFit.cover,
-                excludeFromSemantics: true,
-              ),
-            ),
-            Positioned.fill(
-              child: ScrollConfiguration(
-                behavior: ScrollConfiguration.of(
-                  context,
-                ).copyWith(overscroll: false),
-                child: _buildScrollBody(context),
-              ),
-            ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: ManagerBottomNav(
-                onSelect: onOpenDestination,
-                onScan: () => onOpenDestination(DashboardDestination.sales),
-              ),
-            ),
-          ],
-        ),
+      child: ScrollConfiguration(
+        behavior: ScrollConfiguration.of(context).copyWith(overscroll: false),
+        child: _buildScrollBody(context),
       ),
     );
   }
@@ -82,7 +54,7 @@ class ManagerHomeView extends GetView<DashboardController> {
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: EdgeInsets.only(
-          bottom: MediaQuery.paddingOf(context).bottom + 98,
+          bottom: MediaQuery.paddingOf(context).bottom + 12,
         ),
         child: Obx(() {
           final summary = controller.managerSummary.value;
@@ -91,7 +63,7 @@ class ManagerHomeView extends GetView<DashboardController> {
             children: [
               _buildHeaderWithRevenue(context, summary, refreshing: refreshing),
               const SizedBox(height: 12),
-              _buildConstrained(
+              BaseContent(
                 child: Column(
                   children: [
                     _UrgentCard(
@@ -103,6 +75,16 @@ class ManagerHomeView extends GetView<DashboardController> {
                     ),
                     const SizedBox(height: 12),
                     ManagerOperationsCard(items: _operationItems()),
+                    const SizedBox(height: 12),
+                    ManagerRevenueChart(
+                      range: controller.chartRange.value,
+                      bars: controller.activeChartBars.toList(growable: false),
+                      selectedIndex: controller.selectedChartIndex.value,
+                      loading: controller.chartLoading.value,
+                      refreshing: refreshing,
+                      onRangeChanged: controller.selectChartRange,
+                      onSelectBar: controller.selectChartBar,
+                    ),
                   ],
                 ),
               ),
@@ -126,7 +108,7 @@ class ManagerHomeView extends GetView<DashboardController> {
         ),
         Padding(
           padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top + 68),
-          child: _buildConstrained(
+          child: BaseContent(
             child: _TodayRevenueCard(
               metrics: summary.metrics,
               refreshing: refreshing,
@@ -136,18 +118,6 @@ class ManagerHomeView extends GetView<DashboardController> {
           ),
         ),
       ],
-    );
-  }
-
-  Widget _buildConstrained({required Widget child}) {
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: BaseSize.contentMaxWidth),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: child,
-        ),
-      ),
     );
   }
 
@@ -179,7 +149,7 @@ class ManagerHomeView extends GetView<DashboardController> {
     ),
     (
       label: ManagerHomeStrings.opStocktake,
-      icon: StringIcon.icSliders,
+      icon: StringIcon.icPackageCheck,
       onTap: () => onOpenDestination(DashboardDestination.inventory),
     ),
     (
@@ -189,7 +159,7 @@ class ManagerHomeView extends GetView<DashboardController> {
     ),
     (
       label: ManagerHomeStrings.opMovements,
-      icon: StringIcon.icRotateCcw,
+      icon: StringIcon.icNotebookText,
       onTap: () => onOpenDestination(DashboardDestination.inventory),
     ),
   ];
@@ -379,8 +349,9 @@ class _ManagerHeroHeader extends StatelessWidget {
               width: 44,
               height: 44,
               decoration: BoxDecoration(
-                color: BaseColor.tetGlassOverlay,
+                color: BaseColor.tetHeroStart,
                 borderRadius: BorderRadius.circular(19),
+                border: Border.all(color: BaseColor.tetGlassBorder),
               ),
               alignment: Alignment.center,
               child: const ManagerSvgIcon(
@@ -507,19 +478,12 @@ class _TodayRevenueCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
+              const BaseFitText(
                 ManagerHomeStrings.todayRevenue,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
                 style: ManagerHomeTextStyles.revenueLabel,
               ),
               const SizedBox(height: 2),
-              Text(
-                revenue,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: ManagerHomeTextStyles.revenue,
-              ),
+              BaseFitText(revenue, style: ManagerHomeTextStyles.revenue),
             ],
           ),
         ),
@@ -585,12 +549,7 @@ class _MetricColumn extends StatelessWidget {
       children: [
         Text(label, style: ManagerHomeTextStyles.metricLabel),
         const SizedBox(height: 2),
-        Text(
-          value,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: ManagerHomeTextStyles.metricValue,
-        ),
+        BaseFitText(value, style: ManagerHomeTextStyles.metricValue),
       ],
     );
   }
@@ -838,14 +797,14 @@ class _UrgentItemRow extends StatelessWidget {
                 children: [
                   Text(
                     title,
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: titleStyle,
                   ),
                   const SizedBox(height: 2),
                   Text(
                     subtitle,
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: ManagerHomeTextStyles.urgentItemSubtitle,
                   ),

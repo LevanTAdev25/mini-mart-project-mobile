@@ -4,9 +4,9 @@ import '../controller/sales_report_controller.dart';
 import '../repository/sales_report_repository.dart';
 
 class SalesReportBinding extends Bindings {
+  static SalesReportController createController() =>
+      SalesReportController(SalesReportRepository(BaseApi().dio));
+
   @override
-  void dependencies() {
-    Get.lazyPut(() => SalesReportRepository(BaseApi().dio));
-    Get.lazyPut(() => SalesReportController(Get.find()));
-  }
+  void dependencies() => Get.lazyPut(createController);
 }

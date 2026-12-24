@@ -36,6 +36,17 @@ abstract final class ManagerHomeStrings {
   static const navReports = 'Báo cáo';
   static const navScanTooltip = 'Bán hàng / Quét mã';
 
+  static const chartTitle = 'Doanh thu';
+  static const chartUnitMillion = 'Triệu đồng';
+  static const chartUnitThousand = 'Nghìn đồng';
+  static const chartSevenDays = '7 ngày';
+  static const chartSixMonths = '6 tháng';
+  static const chartEmpty = 'Chưa có dữ liệu bán hàng';
+  static const chartEmptyHint =
+      'Doanh thu sẽ hiển thị khi phát sinh đơn hoàn tất';
+  static const chartTodayTag = 'Hôm nay';
+  static const chartMonthPrefix = 'Tháng';
+
   static String ordersCount(int count) => '$count đơn';
   static String urgentCount(int count) => '$count mục';
   static String money(String formatted) => '$formatted $currency';

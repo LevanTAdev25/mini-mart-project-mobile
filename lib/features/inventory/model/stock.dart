@@ -17,6 +17,15 @@ typedef StockRow = ({
   String unit,
   int? id,
   int qty,
+  int? initialQty,
+  int? threshold,
+  num? importPrice,
+  int? daysLeft,
+  String? manufactured,
+  String? actor,
+  String? time,
+  int? change,
+  String? note,
   String caption,
   String status,
   String? kind,
@@ -69,10 +78,24 @@ String? _time(Object? raw) {
   return '${local.toIso8601String().substring(11, 16)} ${ProductInput.displayDate(local)}';
 }
 
+int? _daysUntil(DateTime? expiry) {
+  if (expiry == null) return null;
+  final now = DateTime.now().toUtc().add(const Duration(hours: 7));
+  return DateTime.utc(
+    expiry.year,
+    expiry.month,
+    expiry.day,
+  ).difference(DateTime.utc(now.year, now.month, now.day)).inDays;
+}
+
 StockRow _batch(Map<String, dynamic> m) {
   final unit = m['baseUnit'] as String? ?? '';
   final n = m['remainingQty'] as int;
+  final initial = m['initialQty'] as int?;
   final expiry = DateTime.tryParse(m['expiryDate'] as String? ?? '');
+  final rawPrice = m['importPrice']?.toString().trim();
+  final parsedPrice = rawPrice == null ? null : num.tryParse(rawPrice);
+  final manufactured = _date(m['manufacturingDate']);
   return (
     title: m['productName'] as String,
     caption: _text(m['batchCode']),
@@ -81,18 +104,28 @@ StockRow _batch(Map<String, dynamic> m) {
     status: _status(m['status'], expiry),
     id: m['id'] as int,
     qty: n,
+    initialQty: initial,
+    threshold: null,
+    importPrice: parsedPrice,
+    daysLeft: _daysUntil(expiry),
+    manufactured: manufactured,
+    actor: null,
+    time: null,
+    change: null,
+    note: null,
     unit: unit,
     fields: [
-      _field(StockStrings.initial, _quantity(m['initialQty'], unit)),
+      _field(StockStrings.initial, _quantity(initial, unit)),
       _field(StockStrings.remaining, _quantity(n, unit)),
       _field(StockStrings.price, _price(m['importPrice'])),
-      _field(StockStrings.manufactured, _date(m['manufacturingDate'])),
+      _field(StockStrings.manufactured, manufactured),
     ],
   );
 }
 
 StockRow _low(Map<String, dynamic> m) {
   final n = m['available_base_qty'] as int;
+  final limit = m['min_stock_threshold'] as int?;
   final unit = m['base_unit'] as String? ?? '';
   return (
     title: m['name'] as String,
@@ -102,10 +135,19 @@ StockRow _low(Map<String, dynamic> m) {
     status: n == 0 ? StockStrings.none : StockStrings.lowStatus,
     id: null,
     qty: n,
+    initialQty: null,
+    threshold: limit,
+    importPrice: null,
+    daysLeft: null,
+    manufactured: null,
+    actor: null,
+    time: null,
+    change: null,
+    note: null,
     unit: unit,
     fields: [
       _field(StockStrings.current, _quantity(n, unit)),
-      _field(StockStrings.limit, _quantity(m['min_stock_threshold'], unit)),
+      _field(StockStrings.limit, _quantity(limit, unit)),
     ],
   );
 }
@@ -113,6 +155,11 @@ StockRow _low(Map<String, dynamic> m) {
 StockRow _movement(Map<String, dynamic> m) {
   final kind = m['type'] as String;
   final delta = m['qtyChange'] as int?;
+  final time = _time(m['createdAt']);
+  final actor = ProductInput.optionalText(
+    m['createdByUsername']?.toString() ?? '',
+  );
+  final note = ProductInput.optionalText(m['note']?.toString() ?? '');
   return (
     title: m['productName'] as String,
     caption: _text(m['batchCode']),
@@ -121,6 +168,15 @@ StockRow _movement(Map<String, dynamic> m) {
     status: StockStrings.types[kind] ?? kind,
     id: null,
     qty: m['afterQty'] as int,
+    initialQty: null,
+    threshold: null,
+    importPrice: null,
+    daysLeft: null,
+    manufactured: null,
+    actor: actor,
+    time: time,
+    change: delta,
+    note: note,
     unit: '',
     fields: [
       _field(StockStrings.before, m['beforeQty']),
@@ -130,9 +186,9 @@ StockRow _movement(Map<String, dynamic> m) {
         change: delta ?? 0,
       ),
       _field(StockStrings.after, m['afterQty']),
-      _field(StockStrings.actor, m['createdByUsername']),
-      _field(StockStrings.time, _time(m['createdAt'])),
-      _field(StockStrings.note, m['note']),
+      _field(StockStrings.actor, actor),
+      _field(StockStrings.time, time),
+      _field(StockStrings.note, note),
     ],
   );
 }
@@ -140,12 +196,7 @@ StockRow _movement(Map<String, dynamic> m) {
 String _status(Object? state, DateTime? expiry) {
   if (state == 'EXPIRED') return StockStrings.expired;
   if (expiry == null) return StockStrings.noExpiry;
-  final now = DateTime.now().toUtc().add(const Duration(hours: 7));
-  final days = DateTime.utc(
-    expiry.year,
-    expiry.month,
-    expiry.day,
-  ).difference(DateTime.utc(now.year, now.month, now.day)).inDays;
+  final days = _daysUntil(expiry)!;
   if (days < 0) return StockStrings.expired;
   return days <= 30 ? StockStrings.due : StockStrings.available;
 }

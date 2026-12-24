@@ -5,6 +5,7 @@ import 'package:mini_mart_flutter/features/employee_account/view/account_dialog.
 import 'package:mini_mart_flutter/base/api/base_api.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:mini_mart_flutter/base/widget/base_snack_bar.dart';
 import 'package:mini_mart_flutter/const/string_value.dart';
 import 'package:mini_mart_flutter/core/routes/app_pages.dart';
 import 'package:mini_mart_flutter/core/service/auth_service.dart';
@@ -148,16 +149,12 @@ class _BaseAccountMenuState extends State<BaseAccountMenu> {
         all: all,
       );
       if (!revoked && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text(StringValue.logoutOffline)),
-        );
+        BaseSnackBar.info(context, StringValue.logoutOffline);
       }
     } catch (_) {
       if (!mounted) return;
       setState(() => _isLoggingOut = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text(StringValue.accountLogoutError)),
-      );
+      BaseSnackBar.error(context, StringValue.accountLogoutError);
       return;
     }
     Get.offAllNamed(AppPages.login);

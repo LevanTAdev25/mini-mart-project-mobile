@@ -1,7 +1,7 @@
 part of 'sales_report_page.dart';
 
 class _ReportFilterPage extends _ReportPage {
-  const _ReportFilterPage();
+  const _ReportFilterPage({super.tabController});
 
   @override
   Widget buildWidgets() => layout(
@@ -33,11 +33,13 @@ class _ReportFilterPage extends _ReportPage {
         _help(),
       ],
     ),
-    BasePrimaryButton(
-      label: ReportStrings.apply,
-      onPressed: () {
-        if (controller.apply()) Get.back<void>();
-      },
+    Builder(
+      builder: (context) => BasePrimaryButton(
+        label: ReportStrings.apply,
+        onPressed: () {
+          if (controller.apply()) Navigator.of(context).pop();
+        },
+      ),
     ),
   );
 

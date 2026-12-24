@@ -82,6 +82,11 @@ class Product {
   final int? availableBaseQty;
   final int threshold;
 
+  bool get hasLowStock {
+    final quantity = availableBaseQty;
+    return quantity != null && quantity <= threshold;
+  }
+
   Product withUpdatedUnit(ProductUnit updated) => Product(
     id: id,
     name: name,

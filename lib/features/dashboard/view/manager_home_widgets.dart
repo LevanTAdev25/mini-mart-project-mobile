@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:mini_mart_flutter/base/navigation/base_bottom_navigation.dart';
+import 'package:mini_mart_flutter/base/responsive/base_adaptive_grid.dart';
+import 'package:mini_mart_flutter/base/responsive/base_fit_text.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
 import 'package:mini_mart_flutter/const/manager_home_strings.dart';
 import 'package:mini_mart_flutter/const/manager_home_text_styles.dart';
@@ -58,25 +60,20 @@ class ManagerOperationsCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 10),
-          _buildRow(items.take(4).toList()),
-          const SizedBox(height: 10),
-          _buildRow(items.skip(4).take(4).toList()),
+          _buildGrid(),
         ],
       ),
     );
   }
 
-  Widget _buildRow(List<ManagerOpItem> rowItems) {
-    return Row(
+  Widget _buildGrid() {
+    return BaseAdaptiveGrid(
+      maxColumns: 4,
+      minTileWidth: 56,
+      runSpacing: 10,
       children: [
-        for (final item in rowItems)
-          Expanded(
-            child: _OperationTile(
-              label: item.label,
-              icon: item.icon,
-              onTap: item.onTap,
-            ),
-          ),
+        for (final item in items)
+          _OperationTile(label: item.label, icon: item.icon, onTap: item.onTap),
       ],
     );
   }
@@ -138,10 +135,12 @@ class ManagerBottomNav extends StatelessWidget {
     super.key,
     required this.onSelect,
     required this.onScan,
+    this.selected = DashboardDestination.overview,
   });
 
   final ValueChanged<DashboardDestination> onSelect;
   final VoidCallback onScan;
+  final DashboardDestination selected;
 
   @override
   Widget build(BuildContext context) {
@@ -173,23 +172,26 @@ class ManagerBottomNav extends StatelessWidget {
         _NavTab(
           label: ManagerHomeStrings.navHome,
           icon: StringIcon.icHome,
-          active: true,
+          active: selected == DashboardDestination.overview,
           onTap: () => onSelect(DashboardDestination.overview),
         ),
         _NavTab(
           label: ManagerHomeStrings.navInventory,
           icon: StringIcon.icPackage,
+          active: selected == DashboardDestination.inventory,
           onTap: () => onSelect(DashboardDestination.inventory),
         ),
         _ScanFab(onTap: onScan),
         _NavTab(
           label: ManagerHomeStrings.navShiftsAndOrders,
           icon: StringIcon.icClipboardCheck,
+          active: selected == DashboardDestination.shifts,
           onTap: () => onSelect(DashboardDestination.shifts),
         ),
         _NavTab(
           label: ManagerHomeStrings.navReports,
           icon: StringIcon.icBarChart,
+          active: selected == DashboardDestination.reports,
           onTap: () => onSelect(DashboardDestination.reports),
         ),
       ],
@@ -222,10 +224,9 @@ class _NavTab extends StatelessWidget {
           children: [
             ManagerSvgIcon(icon, size: 20, color: color),
             const SizedBox(height: 3),
-            Text(
+            BaseFitText(
               label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+              alignment: Alignment.center,
               style: active
                   ? ManagerHomeTextStyles.selectedTab
                   : ManagerHomeTextStyles.unselectedTab,

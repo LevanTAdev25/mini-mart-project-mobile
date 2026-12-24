@@ -1,5 +1,19 @@
 import 'package:mini_mart_flutter/features/shift/model/shift.dart';
 
+enum ManagerChartRange { sevenDays, sixMonths }
+
+final class RevenueBarPoint {
+  const RevenueBarPoint({
+    required this.label,
+    required this.detailLabel,
+    required this.revenue,
+  });
+
+  final String label;
+  final String detailLabel;
+  final int revenue;
+}
+
 final class ManagerTodayMetrics {
   const ManagerTodayMetrics({
     this.revenue = 0,

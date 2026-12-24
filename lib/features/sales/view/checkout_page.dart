@@ -1,6 +1,7 @@
 import 'package:mini_mart_flutter/base/widget/base_details.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:mini_mart_flutter/base/form/base_money_input_formatter.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
 import 'package:mini_mart_flutter/const/base_spacing.dart';
 import 'package:mini_mart_flutter/const/sales_strings.dart';
@@ -124,6 +125,9 @@ class _CheckoutPageState extends State<CheckoutPage> {
               Icons.local_offer_outlined,
               color: BaseColor.primary,
             ),
+            inputFormatters: const [
+              BaseMoneyInputFormatter(allowDecimal: false),
+            ],
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
           )
         else

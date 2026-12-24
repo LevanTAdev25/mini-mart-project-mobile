@@ -1,9 +1,15 @@
 import 'package:dio/dio.dart';
+import 'package:mini_mart_flutter/const/manager_home_strings.dart';
 import 'package:mini_mart_flutter/const/string_value.dart';
 import 'package:mini_mart_flutter/features/dashboard/model/manager_home_summary.dart';
 import 'package:mini_mart_flutter/features/inventory/model/stock.dart';
 import 'package:mini_mart_flutter/features/sales_report/model/sales_report.dart';
 import 'package:mini_mart_flutter/features/shift/model/shift.dart';
+
+typedef SevenDaysSalesResult = ({
+  ManagerTodayMetrics today,
+  List<RevenueBarPoint> bars,
+});
 
 class DashboardRepository {
   DashboardRepository(this._dio);
@@ -20,11 +26,12 @@ class DashboardRepository {
     throw const FormatException();
   }
 
-  Future<ManagerTodayMetrics> fetchTodayMetrics(DateTime now) async {
+  Future<SevenDaysSalesResult> fetchSevenDaysSales(DateTime now) async {
     final vn = now.toUtc().add(const Duration(hours: 7));
     final today = DateTime(vn.year, vn.month, vn.day);
+    final start = today.subtract(const Duration(days: 6));
     final filter = (
-      from: today,
+      from: start,
       to: today,
       group: ReportGroup.day,
       shiftId: StringValue.empty,
@@ -34,15 +41,80 @@ class DashboardRepository {
       queryParameters: filter.query,
     );
     final report = parseReport(response.data, ReportGroup.day);
-    final hasMissing = report.rows.any((row) => row.profit == null);
-    final profit = hasMissing
-        ? null
-        : report.rows.fold<int>(0, (sum, row) => sum + (row.profit ?? 0));
-    return ManagerTodayMetrics(
-      revenue: report.revenue,
-      orders: report.orders,
-      grossProfit: profit,
+    final byBucket = {for (final row in report.rows) row.bucket: row};
+    final bars = _buildDayBars(start, today, byBucket);
+    final todayRow = byBucket[reportDate(today)];
+    final metrics = todayRow == null
+        ? const ManagerTodayMetrics()
+        : ManagerTodayMetrics(
+            revenue: todayRow.revenue,
+            orders: todayRow.orders,
+            grossProfit: todayRow.profit,
+          );
+    return (today: metrics, bars: bars);
+  }
+
+  Future<List<RevenueBarPoint>> fetchSixMonthsSales(DateTime now) async {
+    final vn = now.toUtc().add(const Duration(hours: 7));
+    final start = DateTime(vn.year, vn.month - 5, 1);
+    final end = DateTime(vn.year, vn.month + 1, 0);
+    final filter = (
+      from: start,
+      to: end,
+      group: ReportGroup.month,
+      shiftId: StringValue.empty,
     );
+    final response = await _dio.get<Object?>(
+      StringValue.apiSalesReportPath,
+      queryParameters: filter.query,
+    );
+    final report = parseReport(response.data, ReportGroup.month);
+    final byBucket = {for (final row in report.rows) row.bucket: row};
+    return _buildMonthBars(vn, byBucket);
+  }
+
+  List<RevenueBarPoint> _buildDayBars(
+    DateTime start,
+    DateTime today,
+    Map<String, ReportRow> byBucket,
+  ) {
+    final points = <RevenueBarPoint>[];
+    for (var i = 0; i < 7; i++) {
+      final date = start.add(Duration(days: i));
+      final bucket = reportDate(date);
+      final short = bucket.substring(0, 5);
+      final isToday = date == today;
+      points.add(
+        RevenueBarPoint(
+          label: short,
+          detailLabel: isToday
+              ? '$short · ${ManagerHomeStrings.chartTodayTag}'
+              : short,
+          revenue: byBucket[bucket]?.revenue ?? 0,
+        ),
+      );
+    }
+    return points;
+  }
+
+  List<RevenueBarPoint> _buildMonthBars(
+    DateTime vn,
+    Map<String, ReportRow> byBucket,
+  ) {
+    final points = <RevenueBarPoint>[];
+    for (var i = 5; i >= 0; i--) {
+      final date = DateTime(vn.year, vn.month - i, 1);
+      final mm = date.month.toString().padLeft(2, '0');
+      final bucket = '$mm/${date.year}';
+      points.add(
+        RevenueBarPoint(
+          label: 'T${date.month}',
+          detailLabel: '${ManagerHomeStrings.chartMonthPrefix} $bucket',
+          revenue: byBucket[bucket]?.revenue ?? 0,
+        ),
+      );
+    }
+    return points;
   }
 
   Future<List<PendingShift>> fetchPendingShifts() async {

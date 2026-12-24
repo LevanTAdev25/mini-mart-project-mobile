@@ -28,12 +28,18 @@ const _badge = TextStyle(
 const _gap = SizedBox(height: BaseSpacing.space12);
 
 abstract class _ReportPage extends BaseGetWidget<SalesReportController> {
-  const _ReportPage({super.key});
+  const _ReportPage({super.key, this.tabController, this.onBack});
+
+  final SalesReportController? tabController;
+  final VoidCallback? onBack;
+
+  @override
+  SalesReportController get controller => tabController ?? super.controller;
 
   Widget layout(String title, Widget body, Widget button) {
     return BaseWidget(
       backgroundColor: BaseColor.canvas,
-      appBar: BaseAppBar.section(title: title),
+      appBar: BaseAppBar.section(title: title, onBack: onBack),
       body: _constrain(body),
       footer: ColoredBox(
         color: BaseColor.surface,
@@ -75,33 +81,45 @@ abstract class _ReportPage extends BaseGetWidget<SalesReportController> {
 }
 
 class SalesReportPage extends _ReportPage {
-  const SalesReportPage({super.key});
+  const SalesReportPage({super.key, super.tabController, super.onBack});
 
   @override
-  Widget buildWidgets() => layout(
-    StringValue.dashboardReportCard,
-    Obx(_body),
-    Obx(
-      () => BasePrimaryButton(
-        label: ReportStrings.change,
-        onPressed: controller.isShowLoading.value ? null : _openFilters,
+  Widget buildWidgets() => Builder(
+    builder: (context) => layout(
+      StringValue.dashboardReportCard,
+      Obx(() => _body(context)),
+      Obx(
+        () => BasePrimaryButton(
+          label: ReportStrings.change,
+          onPressed: controller.isShowLoading.value
+              ? null
+              : () => _openFilters(context),
+        ),
       ),
     ),
   );
 
-  void _openFilters() {
+  void _openFilters(BuildContext context) {
     controller.edit();
-    Get.to<void>(() => const _ReportFilterPage());
+    _openPage(context, _ReportFilterPage(tabController: tabController));
   }
 
-  Widget _body() {
+  void _openPage(BuildContext context, Widget page) {
+    if (tabController == null) {
+      Get.to<void>(() => page);
+      return;
+    }
+    Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => page));
+  }
+
+  Widget _body(BuildContext context) {
     final report = controller.report.value;
     final count = report?.rows.length ?? 0;
     return ListView.builder(
       padding: BaseSpacing.dashboardBody,
       itemCount: count + 1,
       itemBuilder: (context, index) {
-        if (index == 0) return Obx(() => _overview(report));
+        if (index == 0) return Obx(() => _overview(context, report));
         return Padding(
           padding: const EdgeInsets.only(top: BaseSpacing.space8),
           child: _row(report!.rows[index - 1]),
@@ -110,7 +128,7 @@ class SalesReportPage extends _ReportPage {
     );
   }
 
-  Widget _overview(SalesReport? report) => Column(
+  Widget _overview(BuildContext context, SalesReport? report) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       header(
@@ -119,8 +137,8 @@ class SalesReportPage extends _ReportPage {
         ReportStrings.description,
       ),
       _gap,
-      _filter(),
-      if (report != null) _tools(),
+      _filter(context),
+      if (report != null) _tools(context),
       _gap,
       if (controller.isShowLoading.value)
         Center(child: BaseWidget.buildLoading())
@@ -145,7 +163,7 @@ class SalesReportPage extends _ReportPage {
     ],
   );
 
-  Widget _tools() => Padding(
+  Widget _tools(BuildContext context) => Padding(
     padding: const EdgeInsets.only(top: BaseSpacing.space8),
     child: Wrap(
       spacing: BaseSpacing.space8,
@@ -160,7 +178,10 @@ class SalesReportPage extends _ReportPage {
               ? null
               : () {
                   controller.statistics();
-                  Get.to<void>(() => const _ProductStatsPage());
+                  _openPage(
+                    context,
+                    _ProductStatsPage(tabController: tabController),
+                  );
                 },
           icon: const Icon(Icons.bar_chart),
           label: const Text(ReportStrings.details),
@@ -188,7 +209,7 @@ class SalesReportPage extends _ReportPage {
     }
   }
 
-  Widget _filter() => Material(
+  Widget _filter(BuildContext context) => Material(
     color: BaseColor.surface,
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(BaseSize.radius12),
@@ -196,7 +217,9 @@ class SalesReportPage extends _ReportPage {
     ),
     clipBehavior: Clip.antiAlias,
     child: InkWell(
-      onTap: controller.isShowLoading.value ? null : _openFilters,
+      onTap: controller.isShowLoading.value
+          ? null
+          : () => _openFilters(context),
       child: Padding(
         padding: const EdgeInsets.all(BaseSpacing.space12),
         child: Row(

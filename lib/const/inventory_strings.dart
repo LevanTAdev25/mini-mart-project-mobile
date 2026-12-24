@@ -40,13 +40,56 @@ abstract final class StockStrings {
   static const verify =
           'Chưa xác nhận được kết quả. Kiểm tra lịch sử kho trước khi thử lại.',
       done = 'Đã điều chỉnh tồn kho.';
+  static const warehouseTitle = 'Kho hàng',
+      lowStockTitle = 'Tồn kho thấp',
+      movementsTitle = 'Nhật ký kho',
+      batchDetailTitle = 'Chi tiết lô hàng',
+      stocktakeTitle = 'Kiểm kê theo lô',
+      damagedTitle = 'Báo hỏng',
+      importBatchShort = 'Nhập lô',
+      tabBatches = 'Lô hàng',
+      tabProducts = 'Sản phẩm',
+      tabMovements = 'Nhật ký',
+      viewLowStockButton = 'Xem sản phẩm tồn thấp',
+      lowStockBannerTitle = 'Sản phẩm đang bán dưới hoặc bằng ngưỡng',
+      lowStockBannerHint = 'Tính theo tổng tồn khả dụng của từng mã hàng',
+      importMoreShort = 'Nhập thêm hàng',
+      stockValue = 'Giá trị tồn',
+      stocktakeAction = 'Kiểm kê lô này',
+      damagedAction = 'Báo hỏng',
+      expiredWriteoffAction = 'Hủy lô hết hạn',
+      systemStock = 'Tồn hệ thống',
+      countedQty = 'Số lượng thực đếm',
+      countedQtyHint = 'VD: 11',
+      damagedQty = 'Số lượng hỏng / hủy',
+      damagedQtyHint = 'VD: 2',
+      differenceLabel = 'Chênh lệch',
+      requiredReason = 'Lý do bắt buộc',
+      reasonHint = 'VD: Kiểm đếm lại, thiếu 1 hộp',
+      reasonRequiredError = 'Nhập lý do tối thiểu 3 ký tự.',
+      confirmStocktake = 'Xác nhận kiểm kê',
+      confirmDamaged = 'Xác nhận báo hỏng',
+      confirmWriteoff = 'Xác nhận hủy hết hạn',
+      expiredNoAddHint = 'Lô đã hết hạn không thể cộng thêm tồn kho.',
+      loadMore = 'Xem thêm';
   static const types = {
     'STOCKTAKE_ADJUST': 'Kiểm kê',
     'DAMAGED': 'Hàng hỏng',
     'EXPIRED_WRITEOFF': 'Hủy hết hạn',
-    'IMPORT': 'Nhập hàng',
+    'IMPORT': 'Nhập lô',
     'RETURN': 'Hoàn hàng',
-    'SALE': 'Bán hàng',
+    'SALE': 'Xuất bán',
   };
-  static String balance(int n, String unit) => 'Còn $n $unit';
+  static String balance(int n, String unit) => 'Còn $n $unit'.trim();
+  static String lowStockCount(int count) => '$count sản phẩm';
+  static String daysLeftLabel(int days) {
+    if (days < 0) return 'Đã quá hạn ${-days} ngày';
+    if (days == 0) return 'Hết hạn hôm nay';
+    return 'Còn $days ngày';
+  }
+
+  static String batchRatio(int qty, int? initial, String unit) {
+    final total = initial == null ? '$qty' : '$qty / $initial';
+    return '$total $unit'.trim();
+  }
 }

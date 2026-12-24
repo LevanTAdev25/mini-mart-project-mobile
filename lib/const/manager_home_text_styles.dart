@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
+import 'package:mini_mart_flutter/const/base_font.dart';
 
 abstract final class ManagerHomeTextStyles {
-  static const _fontFamily = 'Be Vietnam Pro';
+  static const _fontFamily = BaseFont.family;
 
   static const avatar = TextStyle(
     fontFamily: _fontFamily,

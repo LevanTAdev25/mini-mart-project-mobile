@@ -2,11 +2,21 @@ import 'package:mini_mart_flutter/const/product_strings.dart';
 
 abstract final class ProductInput {
   static const maxMoney = 9999999999999.99;
+  static final _digitsOnly = RegExp(r'^\d+$');
   static final _moneyPattern = RegExp(r'^\d+(?:[.,]\d{1,2})?$');
   static final _groupedMoney = RegExp(r'^\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?$');
 
   static String? requiredText(String? value) =>
       value == null || value.trim().isEmpty ? ProductStrings.required : null;
+
+  static String? unitName(String? value) {
+    final error = requiredText(value);
+    if (error != null) return error;
+    if (_digitsOnly.hasMatch(value!.trim())) {
+      return ProductStrings.unitNameNumericError;
+    }
+    return null;
+  }
 
   static String? threshold(String? text) {
     final value = int.tryParse(text?.trim() ?? '');

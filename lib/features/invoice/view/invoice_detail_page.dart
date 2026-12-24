@@ -1,6 +1,7 @@
 import 'package:mini_mart_flutter/base/widget/base_details.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:mini_mart_flutter/base/widget/base_snack_bar.dart';
 import 'package:mini_mart_flutter/base/widget/base_widget.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
 import 'package:mini_mart_flutter/const/base_spacing.dart';
@@ -52,7 +53,7 @@ class InvoiceDetailPage extends BaseGetWidget<InvoiceController> {
     if (accepted != true || !context.mounted) return;
     final message = await controller.refund(order);
     if (message != null && messenger.mounted) {
-      messenger.showSnackBar(SnackBar(content: Text(message)));
+      BaseSnackBar.showWith(messenger, message);
     }
   }
 

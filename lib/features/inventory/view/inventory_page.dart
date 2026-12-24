@@ -1,23 +1,68 @@
-import 'package:mini_mart_flutter/const/product_strings.dart';
-import 'package:mini_mart_flutter/const/string_value.dart';
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+import 'package:mini_mart_flutter/base/widget/base_snack_bar.dart';
 import 'package:mini_mart_flutter/base/widget/base_widget.dart';
 import 'package:mini_mart_flutter/const/base_spacing.dart';
 import 'package:mini_mart_flutter/const/inventory_strings.dart';
 import 'package:mini_mart_flutter/const/invoice_strings.dart';
+import 'package:mini_mart_flutter/const/product_strings.dart';
+import 'package:mini_mart_flutter/const/string_value.dart';
 import 'package:mini_mart_flutter/base/widget/base_details.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
+import 'package:mini_mart_flutter/core/routes/app_pages.dart';
+import 'package:mini_mart_flutter/core/service/auth_service.dart';
+import 'package:mini_mart_flutter/features/inventory/view/manager_inventory_view.dart';
 import 'package:mini_mart_flutter/features/product/view/product_widgets.dart';
 import '../controller/inventory_controller.dart';
 import '../model/stock.dart';
 
 class InventoryPage extends BaseGetWidget<InventoryController> {
-  const InventoryPage({super.key});
+  const InventoryPage({
+    super.key,
+    this.tabController,
+    this.onBack,
+    this.onOpenProducts,
+    this.onImport,
+  });
+
+  final InventoryController? tabController;
+  final VoidCallback? onBack;
+  final VoidCallback? onOpenProducts;
+  final VoidCallback? onImport;
+
   @override
-  Widget buildWidgets() => ProductLayout(
-    title: StockStrings.title,
-    body: buildLoadingOverlay(_list),
-  );
+  InventoryController get controller => tabController ?? super.controller;
+
+  bool get _isManager {
+    if (tabController != null) return true;
+    if (!Get.isRegistered<AuthService>()) return false;
+    return Get.find<AuthService>().getToken()?.user?.role == 'MANAGER';
+  }
+
+  @override
+  Widget buildWidgets() {
+    if (_isManager) {
+      return ManagerInventoryView(
+        controller: controller,
+        embedded: tabController != null,
+        onBack: onBack ?? () => Get.back<void>(),
+        onOpenProducts: onOpenProducts,
+        onImport: onImport ?? _openImport,
+      );
+    }
+    return ProductLayout(
+      title: StockStrings.title,
+      onBack: onBack,
+      body: buildLoadingOverlay(_list),
+    );
+  }
+
+  Future<void> _openImport() async {
+    final batchId = await Get.toNamed<Object?>(AppPages.inventoryImport);
+    if (batchId is int && !controller.isClosed) {
+      await controller.load(section: StockTab.batches);
+    }
+  }
 
   Widget _header() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -181,9 +226,13 @@ class InventoryPage extends BaseGetWidget<InventoryController> {
       builder: (_) => _AdjustDialog(row),
     );
     if (input == null || !context.mounted) return;
-    final message = await controller.adjust(row, input.$1, input.$2, input.$3);
-    if (message != null && messenger.mounted) {
-      messenger.showSnackBar(SnackBar(content: Text(message)));
+    final result = await controller.adjust(row, input.$1, input.$2, input.$3);
+    if (result != null && messenger.mounted) {
+      BaseSnackBar.showWith(
+        messenger,
+        result.message,
+        type: result.ok ? BaseSnackBarType.success : BaseSnackBarType.error,
+      );
     }
   }
 }

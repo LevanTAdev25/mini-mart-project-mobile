@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:mini_mart_flutter/base/responsive/base_responsive.dart';
 import 'package:mini_mart_flutter/core/routes/app_pages.dart';
 import 'package:mini_mart_flutter/core/routes/app_routes.dart';
 import 'package:mini_mart_flutter/core/service/auth_service.dart';
@@ -35,15 +36,17 @@ class MyApp extends StatelessWidget {
       getPages: AppRoutes.pages,
       builder: (context, child) {
         final guard = Get.find<SessionGuard>();
-        return Obx(
-          () => Stack(
-            children: [
-              ?child,
-              if (guard.checking.value) ...[
-                const ModalBarrier(dismissible: false),
-                const Center(child: CircularProgressIndicator()),
+        return BaseResponsive.clampTextScale(
+          Obx(
+            () => Stack(
+              children: [
+                ?child,
+                if (guard.checking.value) ...[
+                  const ModalBarrier(dismissible: false),
+                  const Center(child: CircularProgressIndicator()),
+                ],
               ],
-            ],
+            ),
           ),
         );
       },

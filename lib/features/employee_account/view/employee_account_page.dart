@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:mini_mart_flutter/base/widget/base_snack_bar.dart';
 import 'package:mini_mart_flutter/base/appbar/base_app_bar.dart';
 import 'package:mini_mart_flutter/base/button/base_primary_button.dart';
 import 'package:mini_mart_flutter/base/form/base_text_form_field.dart';
@@ -297,11 +298,7 @@ class EmployeeAccountPage extends BaseGetWidget<EmployeeAccountController> {
     FocusManager.instance.primaryFocus?.unfocus();
     final created = await controller.createAccount();
     if (!context.mounted || !created) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(content: Text(StringValue.employeeAccountSuccess)),
-      );
+    BaseSnackBar.success(context, StringValue.employeeAccountSuccess);
     Get.back<bool>(result: true);
   }
 

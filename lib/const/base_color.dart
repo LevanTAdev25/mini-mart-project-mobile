@@ -56,4 +56,24 @@ abstract final class BaseColor {
   static const tetGlassOverlay = Color(0x38FFFFFF);
   static const tetGlassBorder = Color(0xBFFFFFFF);
   static const tetWarmWhite = Color(0xFFFFFDF7);
+
+  // Manager V2 Revenue Chart palette
+  static const chartBorder = Color(0xFFECD6B6);
+  static const chartTitle = Color(0xFF142035);
+  static const chartMuted = Color(0xFF526178);
+  static const chartSwitchBg = Color(0xFFF7F1EB);
+  static const chartSwitchInactiveText = Color(0xFF543F3B);
+  static const chartActiveBar = Color(0xFF911429);
+  static const chartActiveText = Color(0xFF821123);
+  static const chartBar = Color(0xFFE5ACB4);
+  static const chartGridLine = Color(0xFFF0EDF0);
+  static const chartBaseLine = Color(0xFFDEDDE1);
+  static const chartDetailBg = Color(0xFFFFF5F1);
+  static const chartDetailLabel = Color(0xFF65464A);
+
+  static const snackSuccessBg = Color(0xFFECFDF5);
+  static const snackSuccessBorder = Color(0xFFA7F3D0);
+  static const snackSuccessIcon = Color(0xFF15803D);
+  static const snackErrorBorder = Color(0xFFFECACA);
+  static const snackShadow = Color(0x1F2C1014);
 }

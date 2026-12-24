@@ -1,8 +1,10 @@
+import 'package:mini_mart_flutter/base/responsive/base_fit_text.dart';
 import 'package:mini_mart_flutter/const/inventory_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:mini_mart_flutter/base/appbar/base_app_bar.dart';
 import 'package:mini_mart_flutter/base/navigation/base_bottom_navigation.dart';
+import 'package:mini_mart_flutter/base/widget/base_snack_bar.dart';
 import 'package:mini_mart_flutter/base/widget/base_widget.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
 import 'package:mini_mart_flutter/const/base_size.dart';
@@ -14,8 +16,7 @@ import 'package:mini_mart_flutter/core/routes/app_pages.dart';
 import 'package:mini_mart_flutter/core/service/session_guard.dart';
 import 'package:mini_mart_flutter/features/dashboard/controller/dashboard_controller.dart';
 import 'package:mini_mart_flutter/features/dashboard/model/dashboard_access.dart';
-import 'package:mini_mart_flutter/features/dashboard/view/manager_home_view.dart';
-import 'package:mini_mart_flutter/features/product/view/product_widgets.dart';
+import 'package:mini_mart_flutter/features/dashboard/view/manager_shell.dart';
 import 'package:mini_mart_flutter/src/string_icon.dart';
 
 class DashboardPage extends GetView<DashboardController> {
@@ -25,7 +26,7 @@ class DashboardPage extends GetView<DashboardController> {
   Widget build(BuildContext context) {
     final access = controller.access;
     if (access == DashboardAccess.manager) {
-      return ManagerHomeView(
+      return ManagerShell(
         onOpenDestination: (destination) => _open(context, destination),
         onOpenApproval: _openApproval,
       );
@@ -249,12 +250,7 @@ class DashboardPage extends GetView<DashboardController> {
   }
 
   void _unavailable(BuildContext context) {
-    final messenger = ScaffoldMessenger.of(context);
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(content: Text(StringValue.dashboardUnavailable)),
-      );
+    BaseSnackBar.info(context, StringValue.dashboardUnavailable);
   }
 
   Future<void> _openShifts() async {
@@ -275,7 +271,7 @@ class DashboardPage extends GetView<DashboardController> {
   Future<void> _openImport(BuildContext context) async {
     final batchId = await Get.toNamed(AppPages.inventoryImport);
     if (!context.mounted || batchId is! int) return;
-    showProductMessage(context, '${ProductStrings.imported} #$batchId');
+    BaseSnackBar.success(context, '${ProductStrings.imported} #$batchId');
   }
 
   Future<void> _openSales() async {
@@ -543,10 +539,9 @@ class _DashboardTab extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: BaseSpacing.space2),
-              Text(
+              BaseFitText(
                 label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+                alignment: Alignment.center,
                 style: Theme.of(
                   context,
                 ).textTheme.labelSmall?.copyWith(color: color),
