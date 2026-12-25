@@ -1,4 +1,5 @@
 import 'package:mini_mart_flutter/const/manager_shift_strings.dart';
+import 'package:mini_mart_flutter/features/shift/view/manager/manager_shift_hub_view.dart';
 import 'package:mini_mart_flutter/const/confirm_strings.dart';
 import 'package:mini_mart_flutter/features/product/view/manager_product_ui.dart';
 import 'package:mini_mart_flutter/features/inventory/view/manager_inventory_view.dart';
@@ -71,6 +72,58 @@ import 'package:mini_mart_flutter/src/string_icon.dart';
 part 'responsive_cases.dart';
 
 void main() {
+  for (final size in _screenSizes) {
+    for (final scale in _textScales) {
+      for (final (label, status) in [
+        (ManagerShiftStrings.pending, null),
+        (ManagerShiftStrings.open, 'OPEN'),
+        (ManagerShiftStrings.closed, 'CLOSED'),
+      ]) {
+        testWidgets('Shift refresh $status at $size x$scale', (tester) async {
+          final api = await _openDashboard(tester, 'MANAGER');
+          tester.view.physicalSize = size;
+          tester.platformDispatcher.textScaleFactorTestValue = scale;
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          await tester.pumpAndSettle();
+          await _tapManagerTab(tester, ManagerHomeStrings.navShiftsAndOrders);
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(label));
+          await tester.pumpAndSettle();
+          await _testShiftRefresh(tester, api, status);
+        });
+      }
+    }
+  }
+  for (final size in _screenSizes) {
+    for (final scale in _textScales) {
+      testWidgets('Manager invoice tab keeps navigation at $size x$scale', (
+        tester,
+      ) async {
+        await _openDashboard(tester, 'MANAGER');
+        tester.view.physicalSize = size;
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await tester.pumpAndSettle();
+        await _testManagerInvoiceTab(tester);
+      });
+    }
+  }
+  testWidgets(
+    'Manager home invoices return to home without bottom navigation',
+    (tester) async {
+      await _openDashboard(tester, 'MANAGER');
+      final link = find.text(InvoiceStrings.title);
+      await tester.ensureVisible(link);
+      await tester.tap(link);
+      await tester.pumpAndSettle();
+      expect(find.byType(ManagerBottomNav).hitTestable(), findsNothing);
+      expect(find.text('ORD42'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(ManagerBottomNav).hitTestable(), findsOneWidget);
+      expect(find.byType(ManagerHomeView), findsOneWidget);
+    },
+  );
   testWidgets(
     'Duplicate barcode offers restore without overwriting saved fields',
     _testDuplicateRestore,
@@ -1481,6 +1534,124 @@ Future<void> _testManagerCatalogTabLifecycle(WidgetTester tester) async {
   expect(products.isClosed, isTrue);
 }
 
+Future<void> _testShiftRefresh(
+  WidgetTester tester,
+  _LoginAdapter api,
+  String? status,
+) async {
+  final nav = find.byType(ManagerBottomNav);
+  final element = tester.element(nav);
+  for (final code in [500, 200]) {
+    final response = await _beginShiftRefresh(tester, api);
+    final request = api.shiftListRequests.last;
+    expect(request.uri.queryParameters['status'], status);
+    expect(
+      request.uri.path,
+      status == null
+          ? StringValue.apiPendingShiftsPath
+          : StringValue.apiShiftHistoryPath,
+    );
+    response.complete(
+      api._jsonResponse(
+        code,
+        code != 200
+            ? '{}'
+            : status == null
+            ? '[]'
+            : _emptyShiftPage,
+      ),
+    );
+    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(find.byType(BaseSkeleton), findsNothing);
+    expect(tester.element(nav), same(element));
+    expect(nav.hitTestable(), findsOneWidget);
+    _expectShiftRefreshResult(status, code);
+  }
+  expect(tester.takeException(), isNull);
+}
+
+void _expectShiftRefreshResult(String? status, int code) {
+  final retry = status == null
+      ? StringValue.shiftReloadPending
+      : StringValue.dashboardRetry;
+  final empty = status == null
+      ? StringValue.shiftPendingEmpty
+      : StringValue.shiftHistoryEmpty;
+  expect(find.text(code == 500 ? retry : empty), findsOneWidget);
+}
+
+Future<Completer<ResponseBody>> _beginShiftRefresh(
+  WidgetTester tester,
+  _LoginAdapter api,
+) async {
+  final response = Completer<ResponseBody>();
+  api.shiftListResponse = response.future;
+  final calls = api.shiftListRequests.length;
+  final scroll = find.descendant(
+    of: find.byType(ManagerShiftHubView),
+    matching: find.byType(SingleChildScrollView),
+  );
+  final scrollable = find.descendant(
+    of: scroll,
+    matching: find.byType(Scrollable),
+  );
+  tester.state<ScrollableState>(scrollable).position.jumpTo(0);
+  await tester.pumpAndSettle();
+  final gesture = await tester.startGesture(
+    tester.getTopLeft(scroll) + const Offset(20, 30),
+  );
+  await gesture.moveBy(const Offset(0, 200));
+  await tester.pump();
+  await gesture.moveBy(const Offset(0, 200));
+  await tester.pump();
+  await gesture.up();
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 300));
+  await tester.pump(const Duration(milliseconds: 300));
+  await tester.pump();
+  expect(api.shiftListRequests, hasLength(calls + 1));
+  expect(find.byType(BaseSkeleton), findsWidgets);
+  return response;
+}
+
+const _emptyShiftPage = '{"rows":[],"page":1,"pageSize":20,"hasMore":false}';
+
+Future<void> _testManagerInvoiceTab(WidgetTester tester) async {
+  await _tapManagerTab(tester, ManagerHomeStrings.navShiftsAndOrders);
+  await tester.pumpAndSettle();
+  final nav = find.byType(ManagerBottomNav);
+  final element = tester.element(nav);
+  await tester.tap(find.text(ManagerShiftStrings.invoicesTab));
+  await tester.pumpAndSettle();
+  expect(nav.hitTestable(), findsOneWidget);
+  expect(tester.element(nav), same(element));
+  expect(
+    tester.widget<ManagerBottomNav>(nav).selected,
+    DashboardDestination.shifts,
+  );
+  expect(find.text('ORD42'), findsOneWidget);
+  await _tapManagerTab(tester, ManagerHomeStrings.navReports);
+  await tester.pumpAndSettle();
+  await _tapManagerTab(tester, ManagerHomeStrings.navShiftsAndOrders);
+  await tester.pumpAndSettle();
+  expect(find.text('ORD42'), findsOneWidget);
+  await tester.tap(find.text(ManagerShiftStrings.shiftsTab));
+  await tester.pumpAndSettle();
+  expect(find.text(ManagerShiftStrings.invoicesTab), findsOneWidget);
+  expect(find.text('ORD42'), findsNothing);
+  await tester.tap(find.text(ManagerShiftStrings.invoicesTab));
+  await tester.pumpAndSettle();
+  await tester.binding.handlePopRoute();
+  await tester.pumpAndSettle();
+  expect(find.text('ORD42'), findsNothing);
+  expect(
+    tester.widget<ManagerBottomNav>(nav).selected,
+    DashboardDestination.shifts,
+  );
+  expect(tester.takeException(), isNull);
+}
+
 Future<void> _testManagerTabs(WidgetTester tester) async {
   final adapter = await _openDashboard(
     tester,
@@ -2711,6 +2882,8 @@ class _LoginAdapter implements HttpClientAdapter {
   int stock = 5;
   bool includeImportPack = false;
   Future<ResponseBody>? lowStockResponse;
+  Future<ResponseBody>? shiftListResponse;
+  final shiftListRequests = <RequestOptions>[];
 
   @override
   Future<ResponseBody> fetch(
@@ -2820,11 +2993,16 @@ class _LoginAdapter implements HttpClientAdapter {
         {"bucket":"${iso(yesterday)}","orderCount":1,"revenue":"25000","cogs":null,"grossProfit":null,"ordersWithoutCost":1}
       ]}''');
     }
-    if (options.uri.path == StringValue.apiShiftHistoryPath) {
-      return _jsonResponse(
-        200,
-        '{"rows":[],"page":1,"pageSize":20,"hasMore":false}',
-      );
+    if (options.uri.path == StringValue.apiShiftHistoryPath ||
+        options.uri.path == StringValue.apiPendingShiftsPath) {
+      shiftListRequests.add(options);
+      return shiftListResponse ??
+          _jsonResponse(
+            200,
+            options.uri.path == StringValue.apiPendingShiftsPath
+                ? '[]'
+                : _emptyShiftPage,
+          );
     }
     if (productResponse != null) return productResponse;
     if (options.uri.path == StringValue.apiCurrentShiftPath) {

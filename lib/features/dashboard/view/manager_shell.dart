@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:mini_mart_flutter/features/invoice/binding/invoice_binding.dart';
+import 'package:mini_mart_flutter/features/invoice/controller/invoice_controller.dart';
+import 'package:mini_mart_flutter/features/invoice/view/manager_invoice_history.dart';
 import 'package:mini_mart_flutter/features/shift/view/manager/manager_shift_hub_view.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -62,6 +65,7 @@ class _ManagerShellState extends State<ManagerShell> {
   ShiftController? _shift;
   ShiftController? _approvals;
   SalesReportController? _report;
+  InvoiceController? _invoices;
 
   @override
   void dispose() {
@@ -72,6 +76,7 @@ class _ManagerShellState extends State<ManagerShell> {
     _shift?.onDelete();
     _approvals?.onDelete();
     _report?.onDelete();
+    _invoices?.onDelete();
     super.dispose();
   }
 
@@ -205,6 +210,18 @@ class _ManagerShellState extends State<ManagerShell> {
       controller: approvals,
       onBack: _back,
       onOpenMine: _openMyShift,
+      onOpenInvoices: _openInvoices,
+    );
+  }
+
+  void _openInvoices() {
+    if (!Get.find<SessionGuard>().allowAction()) return;
+    final invoices = _invoices ??= InvoiceBinding.createController()..onStart();
+    _shiftKey.currentState?.push<void>(
+      MaterialPageRoute(
+        settings: const RouteSettings(name: AppPages.invoices),
+        builder: (_) => ManagerInvoiceHistory(controller: invoices),
+      ),
     );
   }
 

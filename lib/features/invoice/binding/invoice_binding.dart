@@ -16,20 +16,24 @@ class InvoiceBinding extends Bindings {
   @override
   void dependencies() {
     final id = detail ? Get.arguments as String? ?? '' : null;
+    Get.lazyPut(
+      () => createController(orderId: id),
+      tag: detail ? AppPages.invoiceDetail : null,
+    );
+  }
+
+  static InvoiceController createController({String? orderId}) {
     final access = DashboardAccess.fromRole(
       Get.find<AuthService>().getToken()?.user?.role,
     );
-    Get.lazyPut(
-      () => InvoiceController(
-        InvoiceRepository(BaseApi().dio),
-        orderId: id,
-        canRefund: access.canSupervise,
-        canRefundCash: access == DashboardAccess.manager,
-        cashierShifts: !detail && access == DashboardAccess.cashier
-            ? ShiftRepository(BaseApi().dio)
-            : null,
-      ),
-      tag: detail ? AppPages.invoiceDetail : null,
+    return InvoiceController(
+      InvoiceRepository(BaseApi().dio),
+      orderId: orderId,
+      canRefund: access.canSupervise,
+      canRefundCash: access == DashboardAccess.manager,
+      cashierShifts: orderId == null && access == DashboardAccess.cashier
+          ? ShiftRepository(BaseApi().dio)
+          : null,
     );
   }
 }

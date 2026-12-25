@@ -39,11 +39,13 @@ class ManagerShiftHubView extends StatefulWidget {
     required this.controller,
     required this.onBack,
     this.onOpenMine,
+    this.onOpenInvoices,
   });
 
   final ShiftController controller;
   final VoidCallback onBack;
   final VoidCallback? onOpenMine;
+  final VoidCallback? onOpenInvoices;
 
   @override
   State<ManagerShiftHubView> createState() => _ManagerShiftHubViewState();
@@ -85,10 +87,21 @@ class _ManagerShiftHubViewState extends State<ManagerShiftHubView> {
     return ManagerProductScaffold(
       title: ManagerShiftStrings.hubTitle,
       onBack: widget.onBack,
+      onRefresh: _refresh,
       trailing: _staffButton(context),
       children: [_sections(), _filters(), ..._content(), _mine()],
     );
   });
+
+  Future<void> _refresh() async {
+    if (_filter == _Filter.pending) {
+      await _shifts.showPending();
+      return;
+    }
+    final history = _history;
+    if (history == null || history.loading) return;
+    await history.reload();
+  }
 
   // Narrow phones keep only the icon so the title is not cut off.
   Widget _staffButton(BuildContext context) => ManagerCatalogButton(
@@ -106,7 +119,10 @@ class _ManagerShiftHubViewState extends State<ManagerShiftHubView> {
         ? ManagerShiftStrings.shiftsTab
         : ManagerShiftStrings.invoicesTab,
     onSelected: (shifts) {
-      if (!shifts) Get.toNamed<void>(AppPages.invoices);
+      if (shifts) return;
+      final open = widget.onOpenInvoices;
+      if (open != null) return open();
+      Get.toNamed<void>(AppPages.invoices);
     },
   );
 
@@ -136,6 +152,8 @@ class _ManagerShiftHubViewState extends State<ManagerShiftHubView> {
   List<Widget> _pending() {
     final rows = _shifts.pending;
     final error = _shifts.error.value;
+    final loading = _shifts.isLoadingOverlay.value;
+    if (loading) return const [ManagerShiftSkeleton()];
     if (error != null) {
       return [
         ManagerShiftMessage(error),

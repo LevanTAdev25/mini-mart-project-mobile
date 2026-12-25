@@ -175,6 +175,7 @@ class ManagerProductScaffold extends StatelessWidget {
     this.trailing,
     this.onBack,
     this.stockStyle = false,
+    this.onRefresh,
   });
 
   final String title;
@@ -182,6 +183,7 @@ class ManagerProductScaffold extends StatelessWidget {
   final Widget? trailing;
   final VoidCallback? onBack;
   final bool stockStyle;
+  final RefreshCallback? onRefresh;
 
   @override
   Widget build(BuildContext context) {
@@ -255,7 +257,8 @@ class ManagerProductScaffold extends StatelessWidget {
 
   Widget _buildBody(BuildContext context) {
     final bottomPad = MediaQuery.paddingOf(context).bottom;
-    return SingleChildScrollView(
+    final scroll = SingleChildScrollView(
+      physics: onRefresh == null ? null : const AlwaysScrollableScrollPhysics(),
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       padding: EdgeInsets.fromLTRB(16, 6, 16, 24 + bottomPad),
       child: Center(
@@ -269,6 +272,9 @@ class ManagerProductScaffold extends StatelessWidget {
         ),
       ),
     );
+    final refresh = onRefresh;
+    if (refresh == null) return scroll;
+    return RefreshIndicator(onRefresh: refresh, child: scroll);
   }
 }
 
