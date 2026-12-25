@@ -11,7 +11,7 @@ abstract final class StringIcon {
   static const lock = 'assets/images/icon_lock.png';
   static const eye = 'assets/images/icon_eye.png';
   static const shield = 'assets/images/icon_shield_check.png';
-  static const appLogo = 'assets/images/app_logo.png';
+  static const appLogo = splashLogo;
   static const dashboardMascot = 'assets/images/login_mascot.png';
 
   static const managerBgTet = 'assets/images/manager/bg_tet.png';
