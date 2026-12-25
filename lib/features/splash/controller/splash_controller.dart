@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:get/get.dart';
 import 'package:mini_mart_flutter/base/controller/base_getx_controller.dart';
 import 'package:mini_mart_flutter/core/service/auth_service.dart';
@@ -41,7 +42,7 @@ class SplashController extends BaseGetxController
       duration: progressDuration,
       animationBehavior: AnimationBehavior.preserve,
     );
-    precacheImage(const AssetImage(StringIcon.splashTet), Get.context!);
+    const SvgAssetLoader(StringIcon.splashTet).loadBytes(null);
     precacheImage(const AssetImage(StringIcon.splashLogo), Get.context!);
     precacheImage(AssetImage(StringIcon.appLogo), Get.context!);
   }

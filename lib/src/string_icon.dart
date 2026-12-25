@@ -1,6 +1,6 @@
 abstract final class StringIcon {
   static const splashBackground = 'assets/images/splash_background.png';
-  static const splashTet = 'assets/images/splash_tet.png';
+  static const splashTet = 'assets/images/splash-tet-pro-bg.svg';
   static const splashLogo = 'assets/images/splash_logo.png';
   static const brand = 'assets/images/official_logo_art.png';
   static const hero = 'assets/images/tet_hero_art.png';

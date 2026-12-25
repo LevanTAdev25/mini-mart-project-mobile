@@ -23,6 +23,7 @@ import 'package:mini_mart_flutter/base/widget/base_hero_page.dart';
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart' hide Response;
 import 'package:hive_flutter/hive_flutter.dart';
@@ -3276,9 +3277,9 @@ Finder get _waves => find.byWidgetPredicate(
 
 void _expectSplashBackground(WidgetTester tester) {
   final wave = _waves.last;
-  final image = find.descendant(of: wave, matching: find.byType(Image));
-  final background = tester.widget<Image>(image);
-  expect(background.image, const AssetImage(StringIcon.splashTet));
+  final image = find.descendant(of: wave, matching: find.byType(SvgPicture));
+  final background = tester.widget<SvgPicture>(image);
+  expect(background.bytesLoader, const SvgAssetLoader(StringIcon.splashTet));
   expect(background.fit, BoxFit.cover);
   expect(tester.getRect(image), tester.getRect(wave));
 }

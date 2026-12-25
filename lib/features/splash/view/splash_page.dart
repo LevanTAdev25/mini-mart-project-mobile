@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:mini_mart_flutter/base/responsive/base_content.dart';
 import 'package:mini_mart_flutter/base/widget/base_liquid_fill.dart';
 import 'package:mini_mart_flutter/base/widget/base_liquid_glass.dart';
@@ -13,8 +14,8 @@ import 'package:mini_mart_flutter/src/string_icon.dart';
 class SplashPage extends BaseGetWidget<SplashController> {
   const SplashPage({super.key});
 
-  static const background = Image(
-    image: AssetImage(StringIcon.splashTet),
+  static final background = SvgPicture.asset(
+    StringIcon.splashTet,
     fit: BoxFit.cover,
     excludeFromSemantics: true,
   );
