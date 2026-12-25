@@ -1,10 +1,11 @@
+import 'package:mini_mart_flutter/const/base_text_styles.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:mini_mart_flutter/base/dialog/base_dialog.dart';
 import 'package:mini_mart_flutter/base/button/base_button.dart';
-import 'package:mini_mart_flutter/base/widget/base_widget.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
 import 'package:mini_mart_flutter/const/sales_strings.dart';
 import 'package:mini_mart_flutter/features/product/model/product.dart';
@@ -72,7 +73,7 @@ class _SaleLookupPageState extends State<SaleLookupPage> {
       saleChip('${SalesStrings.shift}${widget.sales.shiftId.value}', true);
 
   Widget _body() {
-    if (_loading) return Center(child: BaseWidget.buildLoading());
+    if (_loading) return Center(child: salePanel(saleSkeleton(rows: 2)));
     if (_match case final product?) {
       return Align(
         alignment: Alignment.bottomCenter,
@@ -87,7 +88,10 @@ class _SaleLookupPageState extends State<SaleLookupPage> {
           children: [
             _manual(),
             if (_error case final error?)
-              Text(error, style: posText(13, color: BaseColor.pos)),
+              Text(
+                error,
+                style: BaseTextStyles.body.copyWith(color: BaseColor.pos),
+              ),
             _manualSearch(),
           ],
         ),
@@ -95,10 +99,10 @@ class _SaleLookupPageState extends State<SaleLookupPage> {
     );
   }
 
-  TextStyle _overlayText(double size) => posBold(
-    size,
-    Colors.white,
-  ).copyWith(shadows: const [Shadow(blurRadius: 5), Shadow(blurRadius: 2)]);
+  TextStyle _overlayText(TextStyle style) => style.copyWith(
+    color: Colors.white,
+    shadows: const [Shadow(blurRadius: 5), Shadow(blurRadius: 2)],
+  );
 
   Rect _window(Size size) {
     final width = math.min(260.0, size.width * 0.8);
@@ -126,7 +130,7 @@ class _SaleLookupPageState extends State<SaleLookupPage> {
                 child: Text(
                   SalesStrings.cameraUnavailable,
                   textAlign: TextAlign.center,
-                  style: _overlayText(13),
+                  style: _overlayText(BaseTextStyles.button),
                 ),
               ),
             ),
@@ -155,7 +159,7 @@ class _SaleLookupPageState extends State<SaleLookupPage> {
         _cameraHeader(),
         Expanded(
           child: _loading
-              ? Center(child: BaseWidget.buildLoading(colorIcon: Colors.white))
+              ? Center(child: salePanel(saleSkeleton(rows: 2)))
               : Align(
                   alignment: Alignment.bottomCenter,
                   child: SingleChildScrollView(child: _actions(_match)),
@@ -173,7 +177,7 @@ class _SaleLookupPageState extends State<SaleLookupPage> {
         Expanded(
           child: Text(
             SalesStrings.scanTitle,
-            style: _overlayText(16),
+            style: _overlayText(BaseTextStyles.sectionTitle),
             textAlign: TextAlign.center,
           ),
         ),
@@ -210,7 +214,7 @@ class _SaleLookupPageState extends State<SaleLookupPage> {
             onPressed: () => _reset(false),
             child: Text(
               SalesStrings.barcodeHint,
-              style: _overlayText(13),
+              style: _overlayText(BaseTextStyles.button),
               textAlign: TextAlign.center,
             ),
           ),
@@ -220,7 +224,7 @@ class _SaleLookupPageState extends State<SaleLookupPage> {
             onPressed: () => _reset(widget.scanOnOpen),
             child: Text(
               SalesStrings.anotherBarcode,
-              style: _camera ? _overlayText(13) : null,
+              style: _camera ? _overlayText(BaseTextStyles.button) : null,
             ),
           ),
         _manualSearch(),
@@ -253,7 +257,9 @@ class _SaleLookupPageState extends State<SaleLookupPage> {
           filled: false,
           labelText: SalesStrings.barcode,
           suffixIcon: BaseButton.action(
-            role: BaseButtonRole.icon,
+            role: widget.sales.isCashier
+                ? BaseButtonRole.managerScanIcon
+                : BaseButtonRole.icon,
             tooltip: SalesStrings.scan,
             onPressed: () => _reset(true),
             icon: const Icon(Icons.qr_code_scanner),
@@ -266,28 +272,38 @@ class _SaleLookupPageState extends State<SaleLookupPage> {
 
   Widget _result(Product p) {
     final u = p.units.single;
+    final caption = _camera
+        ? _overlayText(BaseTextStyles.caption)
+        : BaseTextStyles.caption;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 12,
       children: [
         Text(
           SalesStrings.found,
-          style: _camera ? _overlayText(12) : posBold(11, BaseColor.posGreen),
+          style: _camera
+              ? _overlayText(BaseTextStyles.caption)
+              : BaseTextStyles.caption.copyWith(color: BaseColor.posGreen),
         ),
         Text(
           '${_input.text} · ${SalesStrings.stock}: ${p.availableBaseQty ?? SalesStrings.stockUnavailable} ${p.baseUnit}',
-          style: _camera ? _overlayText(12) : posText(12),
+          style: caption,
         ),
-        Text(p.name, style: _camera ? _overlayText(16) : posBold(16)),
+        Text(
+          p.name,
+          style: _camera
+              ? _overlayText(BaseTextStyles.sectionTitle)
+              : BaseTextStyles.sectionTitle,
+        ),
         Text(
           '${SalesStrings.unit}: ${u.name} (${SalesStrings.convert} ${u.rate} ${p.baseUnit}) · ${p.sku}',
-          style: _camera
-              ? _overlayText(12)
-              : posText(12, color: BaseColor.posMuted),
+          style: caption,
         ),
         Text(
           salePrice(u.price),
-          style: _camera ? _overlayText(22) : posBold(22, BaseColor.pos),
+          style: _camera
+              ? _overlayText(BaseTextStyles.metric)
+              : BaseTextStyles.metric.copyWith(color: BaseColor.pos),
         ),
         saleAction(
           '${SalesStrings.addOne} ${u.name} ${SalesStrings.intoCart}',
@@ -362,17 +378,15 @@ class _SaleLookupPageState extends State<SaleLookupPage> {
   Widget _guide() => Text(
     SalesStrings.guide,
     textAlign: TextAlign.center,
-    style: _overlayText(12),
+    style: _overlayText(BaseTextStyles.caption),
   );
 
   Widget _manualSearch() {
     if (_camera) {
-      return BaseButton.decorated(
+      return BaseButton.decoratedLabel(
         appearance: BaseButtonAppearance.bell,
-        width: double.infinity,
-        height: BaseButtonSize.primary,
         onPressed: () => Navigator.pop(context),
-        child: Text(SalesStrings.searchByName, style: _overlayText(14)),
+        label: SalesStrings.searchByName,
       );
     }
     return saleAction(
@@ -382,12 +396,22 @@ class _SaleLookupPageState extends State<SaleLookupPage> {
     );
   }
 
-  Widget _warning(BuildContext dialog, String code, bool camera) => Dialog(
-    insetPadding: const EdgeInsets.all(16),
-    backgroundColor: Colors.white,
-    child: SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
-      child: Column(
+  Widget _warning(BuildContext dialog, String code, bool camera) {
+    final content = _warningContent(dialog, code, camera);
+    if (widget.sales.isCashier) return BaseDialog.panel(child: content);
+    return Dialog(
+      elevation: 0,
+      insetPadding: const EdgeInsets.all(16),
+      backgroundColor: Colors.white,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: content,
+      ),
+    );
+  }
+
+  Widget _warningContent(BuildContext dialog, String code, bool camera) =>
+      Column(
         spacing: 16,
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -396,12 +420,18 @@ class _SaleLookupPageState extends State<SaleLookupPage> {
             backgroundColor: BaseColor.notice,
             child: posIcon('alert', 24),
           ),
-          Text(SalesStrings.notFound, style: posBold(18)),
+          Text(
+            SalesStrings.notFound,
+            textAlign: TextAlign.center,
+            style: widget.sales.isCashier
+                ? BaseTextStyles.sectionTitle
+                : BaseTextStyles.screenTitle,
+          ),
           saleChip('${SalesStrings.scanned}: $code', false),
           Text(
             SalesStrings.notFoundHint,
             textAlign: TextAlign.center,
-            style: posText(12),
+            style: BaseTextStyles.caption,
           ),
           saleAction(
             camera ? SalesStrings.rescan : SalesStrings.tryAnother,
@@ -413,7 +443,5 @@ class _SaleLookupPageState extends State<SaleLookupPage> {
             secondary: true,
           ),
         ],
-      ),
-    ),
-  );
+      );
 }

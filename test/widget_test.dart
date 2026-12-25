@@ -13,6 +13,8 @@ import 'dart:ui' as ui show ImageByteFormat;
 import 'package:flutter/foundation.dart' show listEquals;
 
 import 'package:dio/dio.dart';
+import 'package:flutter/cupertino.dart'
+    show CupertinoActivityIndicator, CupertinoSliverRefreshControl;
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/rendering.dart';
@@ -24,10 +26,14 @@ import 'package:mini_mart_flutter/base/api/base_api.dart';
 import 'package:mini_mart_flutter/base/button/base_button.dart';
 import 'package:mini_mart_flutter/base/appbar/base_app_bar.dart';
 import 'package:mini_mart_flutter/base/dialog/base_dialog.dart';
+import 'package:mini_mart_flutter/base/appbar/base_account_menu.dart';
 import 'package:mini_mart_flutter/base/navigation/base_bottom_navigation.dart';
 import 'package:mini_mart_flutter/base/responsive/base_adaptive_grid.dart';
 import 'package:mini_mart_flutter/base/responsive/base_fit_text.dart';
 import 'package:mini_mart_flutter/base/responsive/base_responsive.dart';
+import 'package:mini_mart_flutter/base/widget/base_liquid_fill.dart';
+import 'package:mini_mart_flutter/base/widget/base_date_section.dart';
+import 'package:mini_mart_flutter/base/widget/base_liquid_glass.dart';
 import 'package:mini_mart_flutter/base/widget/base_skeleton.dart';
 import 'package:mini_mart_flutter/base/widget/base_widget.dart';
 import 'package:mini_mart_flutter/base/widget/base_details.dart';
@@ -95,6 +101,10 @@ void main() {
   testWidgets(
     'BaseButton accepts a size and uses the same Material color',
     _testBaseButtonSize,
+  );
+  testWidgets(
+    'Cashier actions stay centered and flat across screen sizes',
+    _cashierButtons,
   );
   testWidgets(
     'Decorated buttons support mouse and keyboard without press overlays',
@@ -182,6 +192,7 @@ void main() {
     'Product form preserves input after a duplicate SKU',
     _testCreateProduct,
   );
+  testWidgets('Liquid fill adapts to phone sizes', _testLiquidFill);
   testWidgets('Login route, validation and password visibility', _testLogin);
   testWidgets(
     'Base app bar keeps a long title within a narrow layout',
@@ -211,6 +222,52 @@ void main() {
     _testExpiredRequests,
   );
   testWidgets('Expired session blocks protected routes', _testExpiredRoute);
+  testWidgets('Cashier account info uses the shared dialog', (tester) async {
+    await _openDashboard(tester, 'CASHIER');
+    Get.to<void>(() => const Scaffold(body: Center(child: BaseAccountMenu())));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip(StringValue.accountMenu));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(StringValue.accountInfo));
+    await tester.pumpAndSettle();
+    _expectCashierDialog(tester, StringValue.accountInfo);
+    expect(find.text('${StringValue.accountRole}: CASHIER'), findsOneWidget);
+    await tester.tap(find.text(StringValue.accountClose));
+    await tester.pumpAndSettle();
+    expect(find.byType(BaseDialog), findsNothing);
+  });
+  testWidgets(
+    'Cashier session expiry uses the flat dialog and cannot be dismissed',
+    (tester) async {
+      await _openDashboard(tester, 'CASHIER');
+      final auth = Get.find<AuthService>();
+      Get.find<SessionGuard>().requestSignIn(auth.accessToken!);
+      await tester.pumpAndSettle();
+      _expectCashierDialog(tester, StringValue.sessionExpiredTitle);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(BaseDialog), findsOneWidget);
+      await _confirmSessionExpiry(tester);
+    },
+  );
+  testWidgets('Cashier password dialog fits different screens and text sizes', (
+    tester,
+  ) async {
+    await _openPasswordDialog(tester);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    for (final size in _screenSizes) {
+      for (final scale in _textScales) {
+        tester.view.physicalSize = size;
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        await tester.pumpAndSettle();
+        final cancel = find.text(InvoiceStrings.cancel);
+        await tester.ensureVisible(cancel);
+        await tester.pumpAndSettle();
+        expect(cancel.hitTestable(), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      }
+    }
+  });
   testWidgets(
     'Concurrent protected 401 responses show one dialog',
     _testUnauthorizedRequests,
@@ -378,6 +435,18 @@ void main() {
   testWidgets('Account menu shows the user and signs out', _testAccountMenu);
   testWidgets('Cashier sees sales and shifts, with no import', _testCashier);
   testWidgets(
+    'Cashier refresh needs a deliberate pull and stays visible',
+    _shortPull,
+  );
+  testWidgets(
+    'Cashier refresh recovers after connection loss',
+    _cashierRecovery,
+  );
+  testWidgets(
+    'Cashier refresh works at all screen sizes',
+    _cashierRefreshSizes,
+  );
+  testWidgets(
     'Orders scan goes through POS with an active shift',
     (tester) async {
       await _prepareSalesStorage(tester);
@@ -445,7 +514,45 @@ void main() {
     expect(api.shiftCalls, 4);
     await selectTab(SalesStrings.title);
     expect(find.text(SalesStrings.checkout), findsOneWidget);
-    expect(api.orderQueries, hasLength(1));
+    expect(api.orderQueries, hasLength(3));
+    expect(api.orderQueries.every((query) => query['shiftId'] == '1'), isTrue);
+  });
+  testWidgets('View all opens current shift even after switching filters', (
+    tester,
+  ) async {
+    final api = await _openDashboard(
+      tester,
+      'CASHIER',
+      responses: List.filled(3, (200, _openSalesShift)),
+    );
+    for (var visit = 0; visit < 2; visit++) {
+      final button = find.text(CashierStrings.viewAll);
+      await tester.ensureVisible(button);
+      await tester.pump();
+      expect(button.hitTestable(), findsOneWidget);
+      expect(
+        DefaultTextStyle.of(tester.element(button)).style.color,
+        BaseColor.tetBurgundy,
+      );
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      _expectSelectedChip('${CashierStrings.currentShift} (#1)');
+      expect(api.orderQueries.last['shiftId'], '1');
+      if (visit == 1) {
+        Get.find<InvoiceController>().rows.clear();
+        await tester.pumpAndSettle();
+        expect(find.text(CashierStrings.noMatchingOrders), findsOneWidget);
+        expect(find.text(CashierStrings.noMatchingOrdersHint), findsOneWidget);
+        expect(
+          tester.widget<Icon>(find.byIcon(Icons.receipt_long_outlined)).color,
+          BaseColor.tetBurgundy,
+        );
+        break;
+      }
+      await _tapInvoiceChip(tester, InvoiceStrings.done);
+      await tester.tap(find.text(SalesStrings.home));
+      await tester.pumpAndSettle();
+    }
   });
   testWidgets('Cashier can leave POS without opening a shift', (tester) async {
     await _prepareSalesStorage(tester);
@@ -466,6 +573,23 @@ void main() {
     expect(find.byType(SalesPage), findsNothing);
     expect(find.byType(CashierHomeView), findsOneWidget);
   });
+  test('Cashier history merges pages by Vietnam day across midnight', () {
+    final times = [
+      DateTime.utc(2026, 12, 18, 17),
+      DateTime.utc(2026, 12, 18, 16, 59),
+      DateTime.utc(2026, 12, 19, 3),
+    ];
+    final rows = groupByVietnamDay(times, (time) => time);
+    expect(rows.map((row) => row.count), [2, null, 1]);
+    expect(
+      InvoiceStrings.dayLabel(rows.first.day, times.last),
+      InvoiceStrings.today,
+    );
+    expect(
+      InvoiceStrings.dayLabel(rows.last.day, times.last),
+      InvoiceStrings.yesterday,
+    );
+  });
   testWidgets('Cashier chips select exactly one order filter', (tester) async {
     final api = await _openDashboard(
       tester,
@@ -477,6 +601,7 @@ void main() {
     const shift = '${CashierStrings.currentShift} (#1)';
     void check(String label, String? status) {
       _expectSelectedChip(label);
+      expect(find.text(CashierStrings.ordersCount(1)), findsOneWidget);
       final query = api.orderQueries.last;
       expect(query['shiftId'], label == shift ? '1' : null);
       expect(query['status'], status);
@@ -1079,6 +1204,66 @@ Size _expectWarehouseTabs(WidgetTester tester, String selected) {
   return sizes.first;
 }
 
+void _expectShiftBadgeAtTopRight(
+  WidgetTester tester,
+  String title,
+  String label,
+) {
+  final row = find
+      .ancestor(of: find.text(title), matching: find.byType(Row))
+      .first;
+  final badge = find
+      .ancestor(of: find.text(label), matching: find.byType(DecoratedBox))
+      .first;
+  expect(tester.getTopRight(badge), tester.getTopRight(row));
+}
+
+Future<void> _cashierButtons(WidgetTester tester) async {
+  await _openDashboard(
+    tester,
+    'CASHIER',
+    responses: [
+      (200, '{"shiftId":12,"openingCash":500000,"expectedCash":2587000}'),
+    ],
+  );
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+  for (final size in _screenSizes) {
+    for (final scale in _textScales) {
+      tester.view.physicalSize = size;
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      await tester.pumpAndSettle();
+      _expectShiftBadgeAtTopRight(
+        tester,
+        CashierStrings.drawer,
+        CashierStrings.activeShift(12),
+      );
+      expect(find.text('2.587.000 ₫'), findsOneWidget);
+      expect(
+        tester.getCenter(find.text(CashierStrings.viewAll)).dy,
+        closeTo(tester.getCenter(find.text(CashierStrings.recentOrders)).dy, 1),
+      );
+      _expectCashierActions(tester);
+      expect(tester.takeException(), isNull);
+    }
+  }
+}
+
+void _expectCashierActions(WidgetTester tester) {
+  for (final label in [CashierStrings.sellNow, StringValue.shiftClosingTitle]) {
+    final text = find.text(label);
+    final button = find.widgetWithText(BaseButton, label);
+    final ink = find.descendant(of: button, matching: find.byType(Ink));
+    final face = tester.widget<Ink>(ink).decoration as BoxDecoration;
+    expect(face.boxShadow, isNull);
+    expect(tester.getCenter(text).dy, closeTo(tester.getCenter(ink).dy, 0.5));
+    expect(
+      tester.widget<Text>(text).style?.fontSize,
+      BaseTextStyles.button.fontSize,
+    );
+    expect(button.hitTestable(), findsOneWidget);
+  }
+}
+
 Future<void> _testBaseButtonSize(WidgetTester tester) async {
   var taps = 0;
   await tester.pumpWidget(_buttonSamples(() => taps++));
@@ -1597,13 +1782,13 @@ Future<void> _testProductReadOnly(WidgetTester tester) async {
   expect(find.text(ProductStrings.saveDetails), findsNothing);
   expect(find.text(ProductStrings.deactivate), findsNothing);
   _checkReadOnlyDetail();
+  expect(find.byType(BaseBottomNavigation), findsNothing);
   expect(tester.element(bar), same(original));
   await tester.binding.handlePopRoute();
   await tester.pumpAndSettle();
   expect(find.byType(CatalogPage), findsOneWidget);
   expect(find.text('8931234567890'), findsWidgets);
-  await tester.tap(find.text('Nước suối 500 ml'));
-  await tester.pumpAndSettle();
+  expect(tester.element(find.byType(BaseBottomNavigation)), same(original));
   await tester.tap(find.text(SalesStrings.home));
   await tester.pumpAndSettle();
   expect(find.byType(CashierHomeView), findsOneWidget);
@@ -1972,12 +2157,160 @@ Future<void> _testAccountMenu(WidgetTester tester) async {
   expect(tester.takeException(), isNull);
 }
 
+Future<void> _shortPull(WidgetTester tester) async {
+  final api = await _openDashboard(
+    tester,
+    'CASHIER',
+    responses: List.filled(2, (200, 'null')),
+  );
+  tester.view.padding = const FakeViewPadding(top: 44);
+  addTearDown(tester.view.resetPadding);
+  await tester.pumpAndSettle();
+  final scroll = find.descendant(
+    of: find.byType(CashierHomeView),
+    matching: find.byType(CustomScrollView),
+  );
+  await tester.drag(scroll, const Offset(0, 40));
+  await tester.pumpAndSettle();
+  expect(api.shiftCalls, 1);
+  final gesture = await tester.startGesture(tester.getCenter(scroll));
+  await gesture.moveBy(const Offset(0, 25));
+  await gesture.moveBy(const Offset(0, 60));
+  await tester.pump();
+  await gesture.up();
+  await tester.pump();
+  for (var frame = 0; frame < 11; frame++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+  final spinner = find.byType(CupertinoActivityIndicator);
+  expect(api.shiftCalls, 2);
+  expect(tester.getTopLeft(spinner).dy, greaterThanOrEqualTo(44));
+  await tester.pumpAndSettle();
+  expect(spinner, findsNothing);
+}
+
+Future<void> _pullCashierHome(WidgetTester tester) async {
+  final home = find.byType(CashierHomeView);
+  final scroll = find.descendant(
+    of: home,
+    matching: find.byType(CustomScrollView),
+  );
+  final backdrop = find.descendant(
+    of: home,
+    matching: find.byWidgetPredicate((widget) {
+      if (widget is! Container) return false;
+      final decoration = widget.decoration;
+      if (decoration is! BoxDecoration) return false;
+      return decoration.gradient?.colors.first == BaseColor.tetHeroStart;
+    }),
+  );
+  final initial = tester.getRect(backdrop);
+  final body = find.descendant(
+    of: scroll,
+    matching: find.byType(SliverToBoxAdapter),
+  );
+  expect(
+    find.byType(CupertinoSliverRefreshControl, skipOffstage: false),
+    findsOneWidget,
+  );
+  final gesture = await tester.startGesture(tester.getCenter(scroll));
+  await gesture.moveBy(const Offset(0, 60));
+  await gesture.moveBy(const Offset(0, 290));
+  await tester.pump();
+  expect(tester.getRect(backdrop), initial);
+  final content = tester.widget<SliverToBoxAdapter>(body).child!;
+  final pull =
+      tester.getTopLeft(find.byWidget(content)).dy -
+      tester.getTopLeft(scroll).dy;
+  expect(pull, inInclusiveRange(48.0, 64.01));
+  await gesture.up();
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 500));
+  expect(tester.getRect(backdrop), initial);
+  _expectCashierSpinner(tester, initial);
+}
+
+void _expectCashierSpinner(WidgetTester tester, Rect background) {
+  final spinner = find.byType(CupertinoActivityIndicator);
+  final indicator = tester.widget<CupertinoActivityIndicator>(spinner);
+  expect(indicator.animating, isTrue);
+  expect(indicator.color, BaseColor.white);
+  expect(indicator.radius, 14);
+  expect(tester.getCenter(spinner).dx, closeTo(background.center.dx, 0.5));
+  expect(background.contains(tester.getCenter(spinner)), isTrue);
+}
+
+Future<void> _cashierRecovery(WidgetTester tester) async {
+  final api = await _openDashboard(
+    tester,
+    'CASHIER',
+    responses: [(200, 'null'), (200, '{"shiftId":7}')],
+    profileResponse: (500, '{}'),
+  );
+  tester.view.physicalSize = const Size(430, 932);
+  await tester.pumpAndSettle();
+  api.offline = true;
+  await _pullCashierHome(tester);
+  await tester.pumpAndSettle();
+  expect(find.text(StringValue.dashboardRetry), findsOneWidget);
+  api.offline = false;
+  api.profileResponse = (200, '{"fullName":"Mai Anh"}');
+  final orders = Completer<void>();
+  api.ordersReady = orders.future;
+  await _pullCashierHome(tester);
+  await tester.pump(const Duration(seconds: 1));
+  expect(find.byType(BaseSkeleton), findsWidgets);
+  expect(find.byType(CupertinoActivityIndicator), findsOneWidget);
+  await _pullCashierHome(tester);
+  orders.complete();
+  await tester.pumpAndSettle();
+  expect(api.orderQueries, hasLength(1));
+  expect(api.profileCalls, 3);
+  expect(api.shiftCalls, 2);
+  expect(find.text('Mai Anh'), findsOneWidget);
+  expect(find.text('ORD42'), findsOneWidget);
+  expect(find.text(StringValue.dashboardRetry), findsNothing);
+  expect(find.byType(CupertinoActivityIndicator), findsNothing);
+}
+
+Future<void> _cashierRefreshSizes(WidgetTester tester) async {
+  final count = _screenSizes.length * _textScales.length + 1;
+  final api = await _openDashboard(
+    tester,
+    'CASHIER',
+    responses: List.filled(count, (200, 'null')),
+  );
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+  for (final size in _screenSizes) {
+    for (final scale in _textScales) {
+      tester.view.physicalSize = size;
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      await tester.pumpAndSettle();
+      await _pullCashierHome(tester);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text(StringValue.dashboardShiftClosed), findsOneWidget);
+      _expectShiftBadgeAtTopRight(
+        tester,
+        StringValue.dashboardShiftCard,
+        StringValue.dashboardShiftClosed,
+      );
+    }
+  }
+  expect(api.shiftCalls, count);
+  expect(api.profileCalls, count);
+}
+
 Future<void> _testCashier(WidgetTester tester) async {
   await _prepareSalesStorage(tester);
   final adapter = await _openDashboard(
     tester,
     'CASHIER',
-    responses: [(500, '{}'), (200, '{"shiftId":1}'), (200, _openSalesShift)],
+    responses: [
+      (500, '{}'),
+      (200, '{"shiftId":1,"openingCash":500000,"expectedCash":"2587000.00"}'),
+      (200, _openSalesShift),
+    ],
   );
   expect(find.text(StringValue.dashboardSales), findsNWidgets(2));
   expect(find.text(StringValue.dashboardCatalog), findsOneWidget);
@@ -1992,10 +2325,10 @@ Future<void> _testCashier(WidgetTester tester) async {
   await tester.tap(find.widgetWithText(BaseButton, StringValue.dashboardRetry));
   await tester.pumpAndSettle();
   expect(adapter.shiftCalls, 2);
-  expect(find.text(StringValue.dashboardShiftOpen), findsOneWidget);
-  await tester.tap(
-    find.widgetWithText(BaseButton, StringValue.dashboardResumeSales),
-  );
+  expect(find.text(CashierStrings.activeShift(1)), findsOneWidget);
+  expect(find.text('2.587.000 ₫'), findsOneWidget);
+  expect(find.text(CashierStrings.cashChange('+2.087.000 ₫')), findsOneWidget);
+  await tester.tap(find.widgetWithText(BaseButton, CashierStrings.sellNow));
   await tester.pumpAndSettle();
   expect(find.byType(SalesPage), findsOneWidget);
   expect(find.text('Nước suối 500 ml'), findsOneWidget);
@@ -2470,6 +2803,16 @@ Future<void> _submitPasswordChange(
   await _agree(tester);
 }
 
+void _expectCashierDialog(WidgetTester tester, String title) {
+  expect(find.widgetWithText(BaseDialog, title), findsOneWidget);
+  final dialog = tester.widget<Dialog>(find.byType(Dialog));
+  expect(dialog.elevation, 0);
+  expect(
+    (dialog.shape as RoundedRectangleBorder).side.color,
+    BaseColor.tetGoldBorder,
+  );
+}
+
 Future<_LoginAdapter> _openPasswordDialog(WidgetTester tester) async {
   final api = await _openDashboard(tester, 'CASHIER');
   tester.view.physicalSize = const Size(390, 844);
@@ -2478,6 +2821,7 @@ Future<_LoginAdapter> _openPasswordDialog(WidgetTester tester) async {
   await tester.pumpAndSettle();
   await _tapPasswordAction(tester, StringValue.changePassword);
   expect(find.text(CashierStrings.passwordTitle), findsOneWidget);
+  _expectCashierDialog(tester, CashierStrings.passwordTitle);
   final dialog = tester.widget<Dialog>(find.byType(Dialog));
   expect(tester.getSize(find.byWidget(dialog.child!)).width, 358);
   expect(tester.getSize(find.byType(TextField).first).width, 318);
@@ -2637,29 +2981,109 @@ Future<void> _submitLogin(
   expect(tester.takeException(), isNull);
 }
 
+Future<void> _testLiquidFill(WidgetTester tester) async {
+  _registerAuth(_TestAuthService());
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetDevicePixelRatio);
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+  await tester.pumpWidget(const MyApp());
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 850));
+  final splash = Get.find<SplashController>();
+  final glass = tester.widget<BaseLiquidGlass>(find.byType(BaseLiquidGlass));
+  expect(glass.shine.value, 0);
+  expect(splash.logoFill.value, closeTo(0.5, 0.01));
+  expect(splash.screenFill.value, 0);
+  await tester.pump(const Duration(milliseconds: 825));
+  expect(glass.shine.value, closeTo(0.5, 0.01));
+  expect(splash.logoOpacity.value, 1);
+  await tester.pump(const Duration(milliseconds: 525));
+  expect(glass.shine.value, 1);
+  expect(splash.screenFill.value, closeTo(0.5, 0.01));
+  await _checkSplashSizes(tester);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _checkSplashSizes(WidgetTester tester) async {
+  for (final size in _screenSizes) {
+    for (final scale in _textScales) {
+      tester.view.physicalSize = size;
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      await tester.pump();
+      expect(tester.getSize(_waves.last), size);
+      _expectSplashBackground(tester);
+      final clip = tester.widget<ClipPath>(_waves.last).clipper!.getClip(size);
+      expect(clip.contains(size.center(Offset.zero).translate(0, 60)), isTrue);
+      expect(
+        clip.contains(size.center(Offset.zero).translate(0, -60)),
+        isFalse,
+      );
+      expect(tester.takeException(), isNull);
+    }
+  }
+}
+
+Finder get _waves => find.byWidgetPredicate(
+  (widget) => widget is ClipPath && widget.clipper is BaseLiquidFill,
+);
+
+void _expectSplashBackground(WidgetTester tester) {
+  final wave = _waves.last;
+  final image = find.descendant(of: wave, matching: find.byType(Image));
+  final background = tester.widget<Image>(image);
+  expect(background.image, const AssetImage(StringIcon.splashTet));
+  expect(background.fit, BoxFit.cover);
+  expect(tester.getRect(image), tester.getRect(wave));
+}
+
 Future<void> _finishSplash(
   WidgetTester tester, {
   bool leavesSplash = true,
 }) async {
   await tester.pumpWidget(const MyApp());
-  final progress = find.byType(LinearProgressIndicator);
-  expect(find.text(StringValue.splashBrand), findsOneWidget);
-  expect(find.text(StringValue.splashChecking), findsOneWidget);
-  expect(tester.widget<LinearProgressIndicator>(progress).value, 0);
-
+  final splash = Get.find<SplashController>();
+  expect(_waves, findsNWidgets(2));
+  expect(splash.logoFill.value, 0);
   final halfDuration = SplashController.progressDuration ~/ 2;
   await tester.pump();
   await tester.pump(halfDuration);
-  expect(
-    tester.widget<LinearProgressIndicator>(progress).value,
-    closeTo(0.5, 0.01),
-  );
+  expect(splash.logoFill.value, 1);
+  expect(splash.screenFill.value, 0);
   expect(find.byType(LoginPage), findsNothing);
 
   await tester.pump(halfDuration);
   await tester.pump(const Duration(milliseconds: 16));
+  if (leavesSplash) await _checkSplashDrain(tester);
   await _finishTransition(tester);
-  expect(progress, leavesSplash ? findsNothing : findsOneWidget);
+  expect(_waves, leavesSplash ? findsNothing : findsNWidgets(2));
+}
+
+Future<void> _checkSplashDrain(WidgetTester tester) async {
+  await tester.pump(const Duration(milliseconds: 150));
+  final wave = tester.widget<ClipPath>(_waves.last).clipper! as BaseLiquidFill;
+  expect(wave.draining, isTrue);
+  _expectSplashBackground(tester);
+  await tester.pump(const Duration(milliseconds: 200));
+  expect(wave.level.value, closeTo(1, 0.001));
+  for (var ms = 20; ms <= 1200; ms += 20) {
+    final before = wave.level.value;
+    await tester.pump(const Duration(milliseconds: 20));
+    expect(
+      before - wave.level.value,
+      inInclusiveRange(0.008, 0.023),
+      reason: 'Drain step at ${ms}ms',
+    );
+    if (ms != 600) continue;
+    expect(tester.widget<ClipPath>(_waves.last).clipper, same(wave));
+    expect(wave.level.value, closeTo(0.5, 0.01));
+    _expectSplashBackground(tester);
+    final size = tester.getSize(_waves.last);
+    final water = wave.getClip(size);
+    expect(water.contains(Offset(size.width / 2, size.height * 0.25)), isFalse);
+    expect(water.contains(Offset(size.width / 2, size.height * 0.75)), isTrue);
+  }
+  expect(wave.level.value, 0);
 }
 
 class _TestAuthService extends AuthService {
@@ -2689,7 +3113,9 @@ class _LoginAdapter implements HttpClientAdapter {
     this.profileResponse,
   });
 
-  final (int, String)? profileResponse;
+  (int, String)? profileResponse;
+  bool offline = false;
+  Future<void>? ordersReady;
   int profileCalls = 0;
 
   final List<(int, String)> shiftResponses;
@@ -2802,6 +3228,7 @@ class _LoginAdapter implements HttpClientAdapter {
       );
     }
     if (options.uri.path.startsWith(StringValue.apiOrdersPath)) {
+      if (ordersReady != null) await ordersReady;
       return _invoices(options);
     }
     if (options.uri.path == StringValue.apiSalesReportPath) {
@@ -2828,6 +3255,12 @@ class _LoginAdapter implements HttpClientAdapter {
     }
     if (productResponse != null) return productResponse;
     if (options.uri.path == StringValue.apiCurrentShiftPath) {
+      if (offline) {
+        throw DioException.connectionError(
+          requestOptions: options,
+          reason: 'Offline',
+        );
+      }
       expectSync(options.method, 'GET');
       expectSync(options.headers['Authorization'], 'Bearer $_testAccessToken');
       final (code, body) = shiftResponses[shiftCalls++];

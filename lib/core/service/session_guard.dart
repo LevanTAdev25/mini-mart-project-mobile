@@ -6,6 +6,7 @@ import 'package:mini_mart_flutter/base/dialog/base_dialog.dart';
 import 'package:mini_mart_flutter/const/string_value.dart';
 import 'package:mini_mart_flutter/core/routes/app_pages.dart';
 import 'package:mini_mart_flutter/core/service/auth_service.dart';
+import 'package:mini_mart_flutter/features/dashboard/model/dashboard_access.dart';
 
 class SessionGuard extends GetxService with WidgetsBindingObserver {
   SessionGuard(this._authService);
@@ -109,12 +110,17 @@ class SessionGuard extends GetxService with WidgetsBindingObserver {
     return false;
   }
 
+  bool get _isCashier =>
+      DashboardAccess.fromRole(_authService.getToken()?.user?.role) ==
+      DashboardAccess.cashier;
+
   Future<bool> _retry(Object error) async {
     final status = error is DioException ? error.response?.statusCode : null;
     return await Get.dialog<bool>(
           PopScope(
             canPop: false,
             child: BaseDialog(
+              cashier: _isCashier,
               title: StringValue.apiClientError,
               message: switch (status) {
                 429 => StringValue.apiRateLimit,
@@ -166,12 +172,14 @@ class SessionGuard extends GetxService with WidgetsBindingObserver {
   }
 
   Widget _buildDialog(String token) {
+    final cashier = _isCashier;
     var signingIn = false;
     var message = StringValue.sessionExpiredMessage;
     return StatefulBuilder(
       builder: (context, setState) => PopScope(
         canPop: false,
         child: BaseDialog(
+          cashier: cashier,
           title: StringValue.sessionExpiredTitle,
           message: message,
           icon: Icons.lock_clock_outlined,

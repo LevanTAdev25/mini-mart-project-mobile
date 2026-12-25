@@ -1,4 +1,5 @@
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'dart:async';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
@@ -9,6 +10,8 @@ import 'package:get/get.dart' hide Response;
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:mini_mart_flutter/base/api/base_error_response.dart';
 import 'package:mini_mart_flutter/base/button/base_button.dart';
+import 'package:mini_mart_flutter/base/dialog/base_dialog.dart';
+import 'package:mini_mart_flutter/const/base_color.dart';
 import 'package:mini_mart_flutter/const/sales_strings.dart';
 import 'package:mini_mart_flutter/const/invoice_strings.dart';
 import 'package:mini_mart_flutter/base/api/base_api.dart';
@@ -36,12 +39,80 @@ void main() {
   });
 
   _entryTests();
+  testWidgets('Cart summary keeps checkout aligned at all sizes', _cartLayout);
   _discountTest();
   _zeroTest();
   _pendingTests();
   _priceTests();
   _checkoutTests();
+  testWidgets(
+    'Cashier validates split cash inline before submitting',
+    _splitValidation,
+  );
+  testWidgets(
+    'Cashier checkout waits on the form and sends once',
+    _waitingCheckout,
+  );
+  testWidgets(
+    'Cashier checkout explains API rejection and keeps items',
+    _rejectedCheckout,
+  );
   _bankTests();
+}
+
+Future<void> _cartLayout(WidgetTester tester) async {
+  final api = _SalesApi();
+  await tester.runAsync(() => api.repository.pending(1));
+  final sales = Get.put(api.controller());
+  addTearDown(() => Get.reset());
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetDevicePixelRatio);
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+  await tester.pumpWidget(const MaterialApp(home: SalesPage()));
+  await tester.pumpAndSettle();
+  await tester.runAsync(() => _addScannedUnits(sales));
+  for (final size in _salesSizes) {
+    tester.view.physicalSize = size;
+    for (final scale in [1.0, 1.3]) {
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      await tester.pumpAndSettle();
+      _expectCartLayout(tester, scale);
+      expect(tester.takeException(), isNull);
+    }
+  }
+  await tester.tap(find.text(SalesStrings.checkout));
+  await tester.pumpAndSettle();
+  expect(find.text(SalesStrings.checkTitle), findsOneWidget);
+}
+
+void _expectCartLayout(WidgetTester tester, double scale) {
+  final label = find.text(SalesStrings.checkout);
+  final button = find.widgetWithText(BaseButton, SalesStrings.checkout);
+  final face = find.descendant(of: button, matching: find.byType(Ink));
+  final bar = tester.getRect(face);
+  final ink = tester.widget<Ink>(face);
+  expect(
+    ink.padding!.add(ink.decoration!.padding).resolve(TextDirection.ltr),
+    const EdgeInsets.fromLTRB(16, 12, 14, 12),
+  );
+  final badge = tester.getRect(
+    find.ancestor(of: label, matching: find.byType(Container)).first,
+  );
+  final total = tester.getRect(
+    find.descendant(of: button, matching: find.byType(Column)),
+  );
+  expect(total.left - bar.left, closeTo(16, 0.5));
+  expect(total.top - bar.top, greaterThanOrEqualTo(12));
+  expect(total.center.dy, closeTo(bar.center.dy, 0.5));
+  expect(bar.right - badge.right, closeTo(14, 0.5));
+  final text = tester.getRect(
+    find.ancestor(of: label, matching: find.byType(FittedBox)).first,
+  );
+  expect(text.left - badge.left, closeTo(12, 0.5));
+  expect(badge.right - text.right, closeTo(4 + 13 + 10, 0.5));
+  expect(badge.center.dy, closeTo(bar.center.dy, 0.5));
+  if (scale == 1) expect(bar.height, closeTo(60, 0.5));
 }
 
 void _entryTests() {
@@ -131,6 +202,36 @@ void _zeroTest() {
 }
 
 void _pendingTests() {
+  testWidgets('Cashier keeps payment after dismissing VietQR cancellation', (
+    tester,
+  ) async {
+    final api = _SalesApi();
+    final sales = api.controller();
+    await tester.runAsync(() async {
+      await sales.load();
+      await _addScannedUnits(sales);
+      await sales.submit(SalePayment.vietQr);
+      await sales.submit(SalePayment.vietQr);
+    });
+    expect(sales.pending.value?.qr, isNotNull);
+    await tester.pumpWidget(MaterialApp(home: CheckoutPage(sales: sales)));
+    await tester.pumpAndSettle();
+    expect(find.text(sales.pending.value!.qr!.data.code), findsNothing);
+    final cancel = find.text(SalesStrings.cancel);
+    await tester.ensureVisible(cancel);
+    await tester.tap(cancel);
+    await tester.pumpAndSettle();
+    expect(
+      find.widgetWithText(BaseDialog, SalesStrings.qrCancelAsk),
+      findsOneWidget,
+    );
+    await tester.tap(find.text(SalesStrings.qrKeep));
+    await tester.pumpAndSettle();
+    expect(find.byType(BaseDialog), findsNothing);
+    expect(sales.pending.value?.qr, isNotNull);
+    expect(api.paths.any((path) => path.endsWith('/cancel')), isFalse);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
   test(
     'Cancelling pending QR releases the saved attempt and keeps the cart',
     () async {
@@ -273,6 +374,7 @@ void _mockInvoice() {
 }
 
 Future<void> _checkSuccessDialog(WidgetTester tester) async {
+  expect(find.widgetWithText(BaseDialog, SalesStrings.success), findsOneWidget);
   final dialog = find.widgetWithText(Dialog, SalesStrings.success);
   expect(dialog, findsOneWidget);
   expect(find.text(SalesStrings.checkTitle), findsOneWidget);
@@ -456,9 +558,14 @@ Future<void> _testLookup(WidgetTester tester) async {
   await tester.enterText(find.byType(TextField), '000');
   await tester.pump();
   final lookup = find.widgetWithText(BaseButton, SalesStrings.barcodeTitle);
+  _expectLookupStyle(tester, lookup);
   await tester.tap(lookup);
   await tester.pumpAndSettle();
   expect(find.text(SalesStrings.notFound), findsOneWidget);
+  expect(
+    find.widgetWithText(BaseDialog, SalesStrings.notFound),
+    findsOneWidget,
+  );
   await tester.tap(find.text(SalesStrings.tryAnother));
   await tester.pumpAndSettle();
   await tester.enterText(find.byType(TextField), '8931234567890');
@@ -476,6 +583,19 @@ Future<void> _testLookup(WidgetTester tester) async {
   await tester.tap(find.text(SalesStrings.checkout));
   await tester.pumpAndSettle();
   expect(find.text(SalesStrings.payment), findsOneWidget);
+}
+
+void _expectLookupStyle(WidgetTester tester, Finder lookup) {
+  final face = find.descendant(of: lookup, matching: find.byType(Ink));
+  final label = find.descendant(
+    of: lookup,
+    matching: find.text(SalesStrings.barcodeTitle),
+  );
+  expect(
+    (tester.widget<Ink>(face).decoration as BoxDecoration).boxShadow,
+    isNull,
+  );
+  expect(tester.getCenter(label).dy, closeTo(tester.getCenter(face).dy, 0.5));
 }
 
 Future<void> _testScanToCart(WidgetTester tester) async {
@@ -568,6 +688,7 @@ class _SalesApi {
   final dio = Dio(BaseOptions(baseUrl: 'https://sales.example.test'));
   final paths = <String>[];
   final attempts = <RequestOptions>[];
+  Completer<VoidCallback>? holdCheckout;
 
   Map<String, Object> get product => {
     ..._testProduct,
@@ -631,6 +752,12 @@ class _SalesApi {
 
   void _checkout(RequestOptions request, RequestInterceptorHandler handler) {
     attempts.add(request);
+    if (holdCheckout case final hold?) {
+      hold.complete(
+        () => _reply(request, handler, _receipt(request), status: 201),
+      );
+      return;
+    }
     if (forbidden) {
       handler.reject(
         DioException.badResponse(
@@ -752,9 +879,214 @@ const _testProduct = {
 };
 const _stockConflictMessage = 'Số lượng vượt tồn kho có thể bán.';
 
+const _salesSizes = [
+  Size(320, 568),
+  Size(360, 740),
+  Size(393, 851),
+  Size(430, 932),
+];
+
+Future<SalesController> _openPayment(WidgetTester tester, _SalesApi api) async {
+  final sales = api.controller();
+  await tester.runAsync(() async {
+    await sales.load();
+    await _addScannedUnits(sales);
+  });
+  await tester.pumpWidget(MaterialApp(home: CheckoutPage(sales: sales)));
+  await tester.pumpAndSettle();
+  expect(find.text(SalesStrings.vietQr), findsNothing);
+  expect(find.text(SalesStrings.manualTransfer), findsNothing);
+  await _tapMethod(tester, SalesStrings.bank);
+  expect(find.text(SalesStrings.transferQrHint), findsOneWidget);
+  return sales;
+}
+
+Future<void> _tapMethod(WidgetTester tester, String name) async {
+  final button = find.widgetWithText(BaseButton, name);
+  await tester.ensureVisible(button);
+  await tester.pumpAndSettle();
+  await tester.tap(button);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _splitValidation(WidgetTester tester) async {
+  final api = _SalesApi();
+  await _openPayment(tester, api);
+  await _tapMethod(tester, SalesStrings.split);
+  final field = find.byType(TextFormField);
+  final pay = find.textContaining(SalesStrings.pay);
+  for (final input in ['', '0', '20000', 'abc']) {
+    await tester.enterText(field, input);
+    await tester.pumpAndSettle();
+    expect(find.text(SalesStrings.splitHint), findsNothing);
+    await tester.ensureVisible(pay);
+    await tester.pumpAndSettle();
+    await tester.tap(pay);
+    await tester.pumpAndSettle();
+    expect(
+      find.widgetWithText(TextFormField, SalesStrings.splitHint),
+      findsOneWidget,
+    );
+    expect(find.byType(Dialog), findsNothing);
+    expect(api.attempts, isEmpty);
+  }
+  await tester.enterText(field, '10000');
+  await tester.pumpAndSettle();
+  expect(find.text(SalesStrings.splitHint), findsNothing);
+  expect(find.textContaining(SalesStrings.matched), findsOneWidget);
+}
+
+Future<Finder> _cashAction(WidgetTester tester) async {
+  await _tapMethod(tester, SalesStrings.cash);
+  final pay = find.textContaining(SalesStrings.pay);
+  await tester.ensureVisible(pay);
+  await tester.pumpAndSettle();
+  return pay;
+}
+
+Future<void> _waitingCheckout(WidgetTester tester) async {
+  final api = _SalesApi();
+  final sales = await _openPayment(tester, api);
+  final pay = await _cashAction(tester);
+  late VoidCallback confirm;
+  await tester.runAsync(() async {
+    final hold = Completer<VoidCallback>();
+    api.holdCheckout = hold;
+    await tester.tap(pay);
+    confirm = await hold.future.timeout(const Duration(seconds: 3));
+  });
+  await tester.pump();
+  expect(find.text(SalesStrings.processing), findsOneWidget);
+  await _checkPaymentLoading(tester);
+  expect(find.text(SalesStrings.payment), findsOneWidget);
+  expect(find.text(SalesStrings.pendingTitle), findsNothing);
+  expect(find.text(SalesStrings.success), findsNothing);
+  await tester.tapAt(tester.getCenter(pay));
+  expect(api.attempts, hasLength(1));
+  await tester.runAsync(() async {
+    final done = sales.isLoadingOverlay.stream.firstWhere((busy) => !busy);
+    confirm();
+    await done.timeout(const Duration(seconds: 3));
+  });
+  await tester.pumpAndSettle();
+  expect(find.text(SalesStrings.processing), findsNothing);
+  expect(find.text(SalesStrings.processingHint), findsNothing);
+  expect(find.widgetWithText(BaseDialog, SalesStrings.success), findsOneWidget);
+  expect(find.text(SalesStrings.pendingTitle), findsNothing);
+  expect(api.attempts, hasLength(1));
+}
+
+Future<void> _checkPaymentLoading(WidgetTester tester) async {
+  final panel = find.widgetWithText(BaseDialog, SalesStrings.processing);
+  final spinner = find.descendant(
+    of: panel,
+    matching: find.byType(CircularProgressIndicator),
+  );
+  expect(
+    tester.widget<CircularProgressIndicator>(spinner).color,
+    BaseColor.tetBurgundy,
+  );
+  expect(find.text(SalesStrings.processingHint), findsOneWidget);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetDevicePixelRatio);
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+  for (final size in _salesSizes) {
+    tester.view.physicalSize = size;
+    for (final scale in [1.0, 1.3]) {
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      await tester.pump();
+      expect(tester.getTopLeft(spinner).dy, greaterThan(0));
+      expect(
+        tester.getBottomLeft(find.text(SalesStrings.processingHint)).dy,
+        lessThan(size.height),
+      );
+      expect(tester.takeException(), isNull);
+    }
+  }
+}
+
+Future<void> _rejectedCheckout(WidgetTester tester) async {
+  final api = _SalesApi()..forbidden = true;
+  final sales = await _openPayment(tester, api);
+  final pay = await _cashAction(tester);
+  await tester.runAsync(() async {
+    final done = sales.isLoadingOverlay.stream.firstWhere((busy) => !busy);
+    await tester.tap(pay);
+    await done.timeout(const Duration(seconds: 3));
+  });
+  await tester.pumpAndSettle();
+  expect(find.widgetWithText(BaseDialog, 'Forbidden'), findsOneWidget);
+  expect(find.text(SalesStrings.success), findsNothing);
+  expect(sales.cart, isNotEmpty);
+  expect(sales.pending.value, isNull);
+}
+
+Future<void> _transferRequest(WidgetTester tester, bool manual) async {
+  final api = _SalesApi();
+  final sales = await _openPayment(tester, api);
+  if (manual) await _tapMethod(tester, SalesStrings.manualTransfer);
+  final label = manual ? SalesStrings.manualReceived : SalesStrings.createQr;
+  final action = find.textContaining(label);
+  await tester.ensureVisible(action);
+  await tester.pumpAndSettle();
+  await tester.runAsync(() async {
+    final completed = sales.isLoadingOverlay.stream.firstWhere(
+      (loading) => !loading && sales.pending.value != null,
+    );
+    await tester.tap(action);
+    await completed.timeout(const Duration(seconds: 3));
+  });
+  await tester.pumpAndSettle();
+  final request = api.attempts.single;
+  expect(
+    request.uri.path,
+    manual ? StringValue.apiCheckoutPath : StringValue.apiVietQrPath,
+  );
+  expect(request.data['payments'], [
+    {'method': 'BANK', 'amount': 20000},
+  ]);
+  expect(sales.pending.value?.useQr, !manual);
+  expect(find.text(SalesStrings.unconfirmed), findsOneWidget);
+  expect(find.text(SalesStrings.manualTransfer), findsNothing);
+}
+
+Future<void> _transferSizes(WidgetTester tester) async {
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetDevicePixelRatio);
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+  await _openPayment(tester, _SalesApi());
+  for (final size in _salesSizes) {
+    tester.view.physicalSize = size;
+    for (final scale in [1.0, 1.3]) {
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      await tester.pumpAndSettle();
+      await _tapMethod(tester, SalesStrings.manualTransfer);
+      expect(find.text(SalesStrings.manualHint), findsOneWidget);
+      await _tapMethod(tester, SalesStrings.split);
+      expect(find.text(SalesStrings.transferMode), findsNothing);
+      expect(find.text(SalesStrings.cashAmount), findsOneWidget);
+      await _tapMethod(tester, SalesStrings.cash);
+      await _tapMethod(tester, SalesStrings.bank);
+      expect(find.text(SalesStrings.transferQrHint), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    }
+  }
+}
+
 void _bankTests() {
+  testWidgets(
+    'Transfer defaults to VietQR',
+    (tester) => _transferRequest(tester, false),
+  );
+  testWidgets(
+    'Manual transfer uses POS checkout',
+    (tester) => _transferRequest(tester, true),
+  );
+  testWidgets('Transfer options fit and reset at all sizes', _transferSizes);
   test(
-    'Bank payments require whole VND and never use direct checkout',
+    'VietQR payments require whole VND and never use direct checkout',
     () async {
       final api = _SalesApi();
       final sales = api.controller(manager: true);

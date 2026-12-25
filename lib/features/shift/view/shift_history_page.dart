@@ -1,4 +1,6 @@
 import 'package:mini_mart_flutter/base/widget/base_details.dart';
+import 'package:mini_mart_flutter/base/widget/base_empty_state.dart';
+import 'package:mini_mart_flutter/base/widget/base_date_section.dart';
 import 'package:mini_mart_flutter/features/sales/view/sales_widgets.dart';
 import 'package:mini_mart_flutter/const/cashier_strings.dart';
 import 'package:flutter/material.dart';
@@ -11,6 +13,7 @@ import 'package:mini_mart_flutter/base/button/base_button.dart';
 import 'package:mini_mart_flutter/base/widget/base_widget.dart';
 import 'package:mini_mart_flutter/base/widget/base_skeleton.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
+import 'package:mini_mart_flutter/const/base_text_styles.dart';
 import 'package:mini_mart_flutter/const/base_spacing.dart';
 import 'package:mini_mart_flutter/const/string_value.dart';
 import 'package:mini_mart_flutter/features/shift/controller/shift_history_controller.dart';
@@ -42,8 +45,11 @@ class ShiftHistoryPage extends BaseGetWidget<ShiftHistoryController> {
 
   Widget _list() {
     final entries = controller.rows.toList(growable: false);
-    final filters = _filters(controller.selectedStatus.value);
-    final hero = _current();
+    final grouped = controller.isCashier
+        ? groupByVietnamDay(entries, (entry) => entry.openedAt)
+        : null;
+    final more = controller.hasMore.value;
+    final header = _listHeader();
     final footer = _listFooter(entries.isEmpty);
     return RefreshIndicator(
       onRefresh: controller.reload,
@@ -53,19 +59,32 @@ class ShiftHistoryPage extends BaseGetWidget<ShiftHistoryController> {
         itemCount: entries.length + 2,
         separatorBuilder: (_, _) => const SizedBox(height: BaseSpacing.space12),
         itemBuilder: (context, index) {
-          if (index == 0) {
-            return hero == null
-                ? filters
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: 14,
-                    children: [hero, filters],
-                  );
-          }
+          if (index == 0) return header;
           if (index > entries.length) return footer;
-          return _entryCard(context, entries[index - 1]);
+          if (grouped == null) return _entryCard(context, entries[index - 1]);
+          final row = grouped[index - 1];
+          final card = _entryCard(context, row.item);
+          final count = row.count;
+          if (count == null) return card;
+          return BaseDateSection(
+            day: row.day,
+            count: CashierStrings.shiftsCount(count),
+            partial: more && row.day == grouped.last.day,
+            child: card,
+          );
         },
       ),
+    );
+  }
+
+  Widget _listHeader() {
+    final filters = _filters(controller.selectedStatus.value);
+    final hero = _current();
+    if (hero == null) return filters;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 14,
+      children: [hero, filters],
     );
   }
 
@@ -79,6 +98,7 @@ class ShiftHistoryPage extends BaseGetWidget<ShiftHistoryController> {
   Widget _currentError() => BaseNotice(
     StringValue.dashboardShiftError,
     retry: controller.loadCurrent,
+    cashier: controller.isCashier,
   );
 
   Widget _filters(ShiftHistoryStatus? selected) => Column(
@@ -86,12 +106,26 @@ class ShiftHistoryPage extends BaseGetWidget<ShiftHistoryController> {
     spacing: BaseSpacing.space4,
     children: [
       if (controller.employees != null) _employees(),
-      BaseButton.segmented<ShiftHistoryStatus?>(
-        values: [null, ...ShiftHistoryStatus.values],
-        selected: selected,
-        labelOf: _statusLabel,
-        onSelected: controller.filterBy,
-      ),
+      if (controller.isCashier)
+        Wrap(
+          spacing: BaseSpacing.space8,
+          runSpacing: BaseSpacing.space4,
+          children: [
+            for (final status in [null, ...ShiftHistoryStatus.values])
+              saleChip(
+                _statusLabel(status),
+                selected == status,
+                onTap: () => controller.filterBy(status),
+              ),
+          ],
+        )
+      else
+        BaseButton.segmented<ShiftHistoryStatus?>(
+          values: [null, ...ShiftHistoryStatus.values],
+          selected: selected,
+          labelOf: _statusLabel,
+          onSelected: controller.filterBy,
+        ),
     ],
   );
 
@@ -188,13 +222,21 @@ class ShiftHistoryPage extends BaseGetWidget<ShiftHistoryController> {
 
   Widget _listFooter(bool empty) {
     if (controller.loading) {
+      if (controller.isCashier) return saleSkeleton(rows: empty ? 4 : 1);
       return BaseSkeleton.rows(height: 76, count: empty ? 3 : 1);
     }
     if (controller.error.value case final message?) {
       return Column(
         spacing: BaseSpacing.space12,
         children: [
-          shiftInfo(message, color: BaseColor.pink, icon: Icons.error_outline),
+          shiftInfo(
+            message,
+            color: controller.isCashier ? BaseColor.returnFill : BaseColor.pink,
+            icon: Icons.error_outline,
+            iconColor: controller.isCashier
+                ? BaseColor.returnText
+                : BaseColor.primary,
+          ),
           BaseButton(
             width: double.infinity,
             label: StringValue.dashboardRetry,
@@ -205,8 +247,19 @@ class ShiftHistoryPage extends BaseGetWidget<ShiftHistoryController> {
         ],
       );
     }
+    return _listEnd(empty);
+  }
+
+  Widget _listEnd(bool empty) {
     if (empty && !controller.hasMore.value) {
-      return shiftInfo(StringValue.shiftHistoryEmpty);
+      if (!controller.isCashier) {
+        return shiftInfo(StringValue.shiftHistoryEmpty);
+      }
+      return const BaseEmptyState(
+        icon: Icons.event_busy_outlined,
+        title: CashierStrings.noMatchingShifts,
+        description: CashierStrings.noMatchingShiftsHint,
+      );
     }
     if (controller.hasMore.value) {
       return BaseButton(
@@ -239,7 +292,7 @@ class ShiftHistoryPage extends BaseGetWidget<ShiftHistoryController> {
           runSpacing: 4,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            Text(shiftCode(entry.id), style: posBold(15)),
+            Text(shiftCode(entry.id), style: BaseTextStyles.itemTitle),
             BaseBadge(_statusLabel(entry.status), color: color),
           ],
         ),
@@ -254,19 +307,18 @@ class ShiftHistoryPage extends BaseGetWidget<ShiftHistoryController> {
   Widget _summary(ShiftHistoryEntry entry) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Text(
-        shiftTime(entry.openedAt),
-        style: posText(12, color: BaseColor.posMuted),
-      ),
+      Text(shiftTime(entry.openedAt), style: BaseTextStyles.caption),
       if (entry.closedAt case final end?)
         Text(
           '${StringValue.shiftClosedAt} ${shiftTime(end)}',
-          style: posText(12, color: BaseColor.posMuted),
+          style: BaseTextStyles.caption,
         ),
       if (entry.variance case final delta?)
         Text(
           '${CashierStrings.variance}: ${shiftMoney(delta)}',
-          style: posBold(12, delta == 0 ? BaseColor.posGreen : BaseColor.pos),
+          style: BaseTextStyles.itemTitle.copyWith(
+            color: delta == 0 ? BaseColor.posGreen : BaseColor.pos,
+          ),
         ),
     ],
   );

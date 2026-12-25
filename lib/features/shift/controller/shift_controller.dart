@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import 'package:mini_mart_flutter/base/api/base_error_response.dart';
 import 'package:mini_mart_flutter/base/controller/base_getx_controller.dart';
 import 'package:mini_mart_flutter/const/string_value.dart';
+import 'package:mini_mart_flutter/const/cashier_strings.dart';
 import 'package:mini_mart_flutter/features/shift/model/shift.dart';
 import 'package:mini_mart_flutter/features/shift/model/shift_cash.dart';
 import 'package:mini_mart_flutter/features/shift/repository/shift_repository.dart';
@@ -47,6 +48,19 @@ class ShiftController extends BaseGetxController {
   final actualCash = TextEditingController();
   final note = TextEditingController();
   final openingSelection = RxnInt(ShiftCash.defaultOpening);
+  final cashierForm = GlobalKey<FormState>();
+
+  String? validateCash(String? value) {
+    final input = value?.trim() ?? '';
+    if (input.isEmpty) {
+      return screen.value == ShiftScreen.closing
+          ? CashierStrings.closingRequired
+          : CashierStrings.openingRequired;
+    }
+    if (ShiftCash.parseInput(input) != null) return null;
+    if (input.endsWith(',')) return CashierStrings.invalidAmount;
+    return CashierStrings.amountLimit;
+  }
 
   OpenShift? current;
   int? closingExpectedCash;

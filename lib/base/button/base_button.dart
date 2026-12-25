@@ -129,6 +129,45 @@ class BaseButton extends StatelessWidget {
        label = semanticLabel,
        trailingIcon = null;
 
+  factory BaseButton.decoratedLabel({
+    required String label,
+    required VoidCallback? onPressed,
+    BaseButtonAppearance appearance = BaseButtonAppearance.flatPrimary,
+    double height = BaseButtonSize.primary,
+    bool? selected,
+    bool loading = false,
+  }) {
+    final chip = appearance == BaseButtonAppearance.chip;
+    final text = chip
+        ? BaseTextStyles.tabLabel(selected == true)
+        : BaseTextStyles.button;
+    final style = text.copyWith(color: appearance.foreground(selected == true));
+    final inset = switch (appearance) {
+      BaseButtonAppearance.chip => 10.0,
+      BaseButtonAppearance.batch => 4.0,
+      _ => 8.0,
+    };
+    return BaseButton.decorated(
+      appearance: appearance,
+      height: height,
+      width: chip ? null : double.infinity,
+      selected: selected,
+      padding: EdgeInsets.symmetric(horizontal: inset),
+      onPressed: onPressed,
+      child: loading
+          ? SizedBox.square(
+              dimension: 18,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: style.color,
+              ),
+            )
+          : height < BaseButtonSize.primary
+          ? BaseFitText(label, alignment: Alignment.center, style: style)
+          : Text(label, textAlign: TextAlign.center, style: style),
+    );
+  }
+
   const BaseButton._material(Widget content)
     : child = content,
       _kind = _ButtonKind.material,
@@ -405,7 +444,7 @@ class BaseButton extends StatelessWidget {
       padding: padding,
       child: IconTheme.merge(
         data: IconThemeData(color: appearance.foreground(selected == true)),
-        child: child!,
+        child: Center(widthFactor: 1, heightFactor: 1, child: child!),
       ),
     ),
   );

@@ -36,10 +36,15 @@ class ShiftSheetController extends ShiftController {
     return actual - expected;
   }
 
+  String? validateNote(String? value) {
+    if ((variance ?? 0) == 0 || (value ?? '').trim().isNotEmpty) return null;
+    return StringValue.shiftNoteRequired;
+  }
+
   @override
   Future<void> close() async {
-    if ((variance ?? 0) != 0 && note.text.trim().isEmpty) {
-      error.value = StringValue.shiftNoteRequired;
+    if (validateNote(note.text) case final message?) {
+      error.value = message;
       return;
     }
     await super.close();

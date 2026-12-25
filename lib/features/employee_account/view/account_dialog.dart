@@ -1,7 +1,9 @@
 import 'package:mini_mart_flutter/base/form/base_dropdown.dart';
 import 'package:mini_mart_flutter/base/dialog/base_confirm_dialog.dart';
 import 'package:mini_mart_flutter/const/confirm_strings.dart';
+import 'package:mini_mart_flutter/const/base_text_styles.dart';
 import 'package:mini_mart_flutter/base/button/base_button.dart';
+import 'package:mini_mart_flutter/base/dialog/base_dialog.dart';
 import 'package:mini_mart_flutter/base/widget/base_details.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
 import 'package:mini_mart_flutter/const/base_spacing.dart';
@@ -23,9 +25,11 @@ class AccountDialog extends StatefulWidget {
     this.employee,
     this.reset = false,
     this.change,
+    this.cashier = false,
   });
   final Employee? employee;
   final bool reset;
+  final bool cashier;
   final Future<void> Function(String, String)? change;
   @override
   State<AccountDialog> createState() => _AccountDialogState();
@@ -89,32 +93,29 @@ class _AccountDialogState extends State<AccountDialog> {
     ],
   );
 
-  Widget _personalDialog(BuildContext context) => Dialog(
-    insetPadding: const EdgeInsets.all(16),
-    constraints: const BoxConstraints(maxWidth: 358),
-    backgroundColor: Colors.transparent,
-    elevation: 0,
-    child: Container(
-      decoration: BoxDecoration(
-        color: BaseColor.white,
-        borderRadius: BorderRadius.circular(22),
-        boxShadow: const [
-          BoxShadow(
-            color: Colors.black26,
-            offset: Offset(0, 12),
-            blurRadius: 32,
-          ),
-        ],
-      ),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
-        child: Theme(
-          data: _personalTheme(Theme.of(context)),
-          child: _form(context),
+  Widget _personalDialog(BuildContext context) {
+    final form = Theme(
+      data: _personalTheme(Theme.of(context)),
+      child: _form(context),
+    );
+    if (widget.cashier) return BaseDialog.panel(child: form);
+    return Dialog(
+      insetPadding: const EdgeInsets.all(16),
+      constraints: const BoxConstraints(maxWidth: 358),
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      child: Container(
+        decoration: BoxDecoration(
+          color: BaseColor.white,
+          borderRadius: BorderRadius.circular(22),
+        ),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
+          child: form,
         ),
       ),
-    ),
-  );
+    );
+  }
 
   ThemeData _personalTheme(ThemeData theme) {
     final border = OutlineInputBorder(
@@ -156,11 +157,11 @@ class _AccountDialogState extends State<AccountDialog> {
             : CrossAxisAlignment.center,
         children: [
           if (personal) ...[
-            Text(CashierStrings.passwordTitle, style: posBold(17)),
             Text(
-              CashierStrings.passwordRules,
-              style: posText(11, color: BaseColor.orderMuted),
+              CashierStrings.passwordTitle,
+              style: BaseTextStyles.sectionTitle,
             ),
+            Text(CashierStrings.passwordRules, style: BaseTextStyles.caption),
             _personalField(isCurrent: true),
             _personalField(isCurrent: false),
             _warning(),
@@ -201,7 +202,7 @@ class _AccountDialogState extends State<AccountDialog> {
           : EmployeeAccountController.validatePassword,
       obscureText: hidden,
       isSensitive: true,
-      inputStyle: posText(13),
+      inputStyle: BaseTextStyles.body,
       textInputAction: isCurrent ? TextInputAction.next : TextInputAction.done,
       onFieldSubmitted: isCurrent ? null : (_) => _save(),
       prefixIcon: Center(
@@ -211,7 +212,8 @@ class _AccountDialogState extends State<AccountDialog> {
     );
   }
 
-  Widget _visibilityButton(bool isCurrent, bool hidden) => IconButton(
+  Widget _visibilityButton(bool isCurrent, bool hidden) => BaseButton.action(
+    role: BaseButtonRole.mutedIcon,
     tooltip: hidden
         ? StringValue.loginShowPassword
         : StringValue.loginHidePassword,
@@ -245,68 +247,25 @@ class _AccountDialogState extends State<AccountDialog> {
         Expanded(
           child: Text(
             CashierStrings.passwordWarning,
-            style: posText(
-              11,
-              weight: FontWeight.w500,
-              color: const Color(0xFF92400E),
-            ),
+            style: BaseTextStyles.caption.copyWith(color: BaseColor.loginRed),
           ),
         ),
       ],
     ),
   );
 
-  Widget _action({required bool update}) {
-    final radius = BorderRadius.circular(12);
-    return DecoratedBox(
-      decoration: _actionDecoration(radius, update),
-      child: TextButton(
-        style: TextButton.styleFrom(
-          minimumSize: Size(0, update ? 46 : 42),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          shape: RoundedRectangleBorder(borderRadius: radius),
-          side: update ? const BorderSide(color: Color(0x73F5D08A)) : null,
-        ),
-        onPressed: busy
-            ? null
-            : update
-            ? _save
-            : () => Navigator.pop(context),
-        child: update && busy
-            ? const SizedBox.square(
-                dimension: 18,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: BaseColor.white,
-                ),
-              )
-            : Text(
-                update ? CashierStrings.updatePassword : InvoiceStrings.cancel,
-                style: posText(
-                  13,
-                  weight: FontWeight.w600,
-                  color: update ? BaseColor.white : const Color(0xFF475569),
-                ),
-              ),
-      ),
-    );
-  }
-
-  BoxDecoration _actionDecoration(BorderRadius radius, bool update) =>
-      BoxDecoration(
-        borderRadius: radius,
-        gradient: update ? BaseColor.posGradient : null,
-        color: update ? null : BaseColor.posChip,
-        boxShadow: update
-            ? const [
-                BoxShadow(
-                  color: Color(0x426E0F1F),
-                  offset: Offset(0, 5),
-                  blurRadius: 14,
-                ),
-              ]
-            : null,
-      );
+  Widget _action({required bool update}) => BaseButton.decoratedLabel(
+    label: update ? CashierStrings.updatePassword : InvoiceStrings.cancel,
+    appearance: update
+        ? BaseButtonAppearance.flatPrimary
+        : BaseButtonAppearance.cream,
+    loading: update && busy,
+    onPressed: busy
+        ? null
+        : update
+        ? _save
+        : () => Navigator.pop(context),
+  );
 
   List<Widget> _passwords() => [
     const Text(

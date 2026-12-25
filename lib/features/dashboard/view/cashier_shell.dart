@@ -81,6 +81,8 @@ class _CashierShellState extends State<CashierShell> {
         _home,
         CashierHomeView(
           onOpen: _open,
+          onRefresh: () => _refreshShift(refreshHome: true),
+          onRecentOrders: () => _select(CashierTab.orders, currentShift: true),
           onScan: () => _select(CashierTab.scan),
           onHistory: _history,
         ),
@@ -133,7 +135,7 @@ class _CashierShellState extends State<CashierShell> {
     }
   }
 
-  void _select(CashierTab requested) {
+  void _select(CashierTab requested, {bool currentShift = false}) {
     if (!Get.find<SessionGuard>().allowAction()) return;
     FocusManager.instance.primaryFocus?.unfocus();
     if (_childOpen) _navigator?.popUntil((route) => route.isFirst);
@@ -144,7 +146,7 @@ class _CashierShellState extends State<CashierShell> {
       return;
     }
     final first = _visited.add(tab);
-    _prepare(tab, first);
+    _prepare(tab, first, currentShift: currentShift);
     setState(() {
       _selected = tab;
     });
@@ -155,7 +157,7 @@ class _CashierShellState extends State<CashierShell> {
     }
   }
 
-  void _prepare(CashierTab tab, bool first) {
+  void _prepare(CashierTab tab, bool first, {required bool currentShift}) {
     if (tab == CashierTab.sales) {
       if (first) SalesBinding().dependencies();
       if (!first && _salesDirty) Get.find<SalesController>().load();
@@ -164,7 +166,13 @@ class _CashierShellState extends State<CashierShell> {
     }
     if (tab == CashierTab.orders) {
       if (first) InvoiceBinding().dependencies();
-      if (!first && _ordersDirty) Get.find<InvoiceController>().reload();
+      if (!first && (currentShift || _ordersDirty)) {
+        final orders = Get.find<InvoiceController>();
+        if (currentShift) {
+          orders.selectedFilter.value = InvoiceFilter.currentShift;
+        }
+        orders.reload();
+      }
       _ordersDirty = false;
     }
     if (tab == CashierTab.home && _refreshHome) {
@@ -173,9 +181,11 @@ class _CashierShellState extends State<CashierShell> {
     }
   }
 
-  Future<void> _refreshShift() async {
+  Future<void> _refreshShift({bool refreshHome = false}) async {
     final previous = _dashboard.shiftStatus;
-    await _dashboard.loadShift();
+    await (refreshHome
+        ? _dashboard.refreshCashierHome()
+        : _dashboard.loadShift());
     if (!mounted || _dashboard.shiftStatus == previous) return;
     _ordersDirty = _selected != CashierTab.orders;
     _salesDirty = _selected != CashierTab.sales;

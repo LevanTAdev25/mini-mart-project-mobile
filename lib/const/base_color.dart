@@ -24,8 +24,7 @@ abstract final class BaseColor {
   );
   static const splashCream = Color(0xFFFFFBEB);
   static const splashGold = Color(0xFFFDE68A);
-  static const splashTrack = Color(0x38FEF3C7);
-  static const splashProgress = Color(0xFFFCD34D);
+  static const splashFill = loginRed;
   static const notice = Color(0xFFFEF3C7);
   static const loginCanvas = Color(0xFFFFF8F0);
   static const loginInk = Color(0xFF0F172A);
@@ -87,6 +86,10 @@ abstract final class BaseColor {
   static const tetFabShadow = Color(0x4D650A19);
   static const tetGlassOverlay = Color(0x38FFFFFF);
   static const tetGlassBorder = Color(0xBFFFFFFF);
+  static const glassShadow = Color(0x330F234B);
+  static const glassShade = Color(0x240F234B);
+  static const glassHighlight = Color(0x66FFFFFF);
+  static const glassClear = Color(0x00FFFFFF);
   static const tetTabSurface = Color(0xEBFFFDF8);
   static const tetTabBorder = Color(0xFFE8DBC5);
   static const tetTabInk = Color(0xFF634E42);

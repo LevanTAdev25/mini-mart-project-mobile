@@ -6,6 +6,7 @@ import 'package:mini_mart_flutter/core/service/auth_service.dart';
 import 'package:mini_mart_flutter/features/dashboard/model/dashboard_access.dart';
 import 'package:mini_mart_flutter/features/dashboard/model/manager_home_summary.dart';
 import 'package:mini_mart_flutter/features/dashboard/repository/dashboard_repository.dart';
+import 'package:mini_mart_flutter/features/invoice/model/invoice.dart';
 import 'package:mini_mart_flutter/features/shift/model/shift.dart';
 
 enum DashboardShiftStatus { loading, closed, open, error }
@@ -19,6 +20,20 @@ class DashboardController extends BaseGetxController {
   final DashboardAccess access;
   static const _minRefreshDuration = Duration(milliseconds: 1200);
   final _shiftStatus = DashboardShiftStatus.loading.obs;
+  DashboardShift? _currentShift;
+  int? get currentShiftId => _currentShift?.id;
+  int? get expectedCash => _currentShift?.expected;
+  int? get openingCash => _currentShift?.opening;
+  int? get cashChange {
+    final expected = expectedCash;
+    final opening = openingCash;
+    if (expected == null || opening == null) return null;
+    return expected - opening;
+  }
+
+  final recentOrders = Rxn<List<Invoice>>();
+  final recentFailed = false.obs;
+  int _recentRequest = 0;
   final _cashierName = StringValue.employeeCashier.obs;
   final _managerRefreshing = false.obs;
   final managerSummary = const ManagerHomeSummary().obs;
@@ -28,7 +43,11 @@ class DashboardController extends BaseGetxController {
   final chartLoading = false.obs;
   final sevenDayBars = <RevenueBarPoint>[].obs;
   final sixMonthBars = <RevenueBarPoint>[].obs;
-  bool _isLoadingShift = false;
+  Future<void>? _shiftLoad;
+  Future<void>? _recentLoad;
+  Future<void>? _cashierNameLoad;
+  bool _cashierRefreshing = false;
+  bool get cashierRefreshing => _cashierRefreshing;
   bool _loadedSixMonths = false;
   String shiftError = StringValue.dashboardShiftError;
 
@@ -69,23 +88,69 @@ class DashboardController extends BaseGetxController {
     if (access == DashboardAccess.manager) loadManagerHome();
   }
 
-  Future<void> loadShift() async {
-    if (isClosed || !access.canSell || _isLoadingShift) return;
-    _isLoadingShift = true;
-    _shiftStatus.value = DashboardShiftStatus.loading;
+  Future<void> refreshCashierHome() async {
+    if (isClosed || access != DashboardAccess.cashier || _cashierRefreshing) {
+      return;
+    }
+    _cashierRefreshing = true;
     try {
-      final hasOpenShift = await _repository.hasOpenShift();
+      await Future.wait([
+        loadShift(),
+        _loadCashierName(refresh: true),
+        Future<void>.delayed(_minRefreshDuration),
+      ]);
+      await _recentLoad;
+    } finally {
+      _cashierRefreshing = false;
+    }
+  }
+
+  Future<void> loadShift() {
+    if (isClosed || !access.canSell) return Future.value();
+    return _shiftLoad ??= _fetchShift().whenComplete(() => _shiftLoad = null);
+  }
+
+  Future<void> _fetchShift() async {
+    _shiftStatus.value = DashboardShiftStatus.loading;
+    _recentLoad = null;
+    final request = ++_recentRequest;
+    recentOrders.value = null;
+    recentFailed.value = false;
+    try {
+      final shift = await _repository.currentShift();
       if (isClosed) return;
-      _shiftStatus.value = hasOpenShift
+      _currentShift = shift;
+      final shiftId = shift?.id;
+      _shiftStatus.value = shiftId != null
           ? DashboardShiftStatus.open
           : DashboardShiftStatus.closed;
+      if (access == DashboardAccess.cashier && shiftId != null) {
+        _recentLoad = _loadRecentOrders(shiftId, request);
+      }
     } on BaseErrorResponse catch (error) {
       _showShiftError(error.message ?? StringValue.dashboardShiftError);
     } catch (_) {
       _showShiftError(StringValue.dashboardShiftError);
-    } finally {
-      _isLoadingShift = false;
     }
+  }
+
+  Future<void> _loadRecentOrders(int shiftId, int request) async {
+    final orders = await _safe(() => _repository.recentOrders(shiftId));
+    if (isClosed || request != _recentRequest) return;
+    if (orders == null) {
+      recentFailed.value = true;
+      return;
+    }
+    recentOrders.value = orders;
+    await Future.wait(
+      orders.asMap().entries.map((entry) async {
+        final order = entry.value;
+        final detail = await _safe(() => _repository.invoiceDetail(order.id));
+        if (isClosed || request != _recentRequest || detail == null) return;
+        if (detail.shiftId != shiftId) return;
+        recentOrders.value = [...recentOrders.value!]..[entry.key] = detail;
+      }),
+    );
   }
 
   Future<void> loadManagerHome() async {
@@ -159,8 +224,11 @@ class DashboardController extends BaseGetxController {
     chartLoading.value = false;
   }
 
-  Future<void> _loadCashierName() async {
-    final name = await _safe(_fetchDisplayName);
+  Future<void> _loadCashierName({bool refresh = false}) => _cashierNameLoad ??=
+      _updateCashierName(refresh).whenComplete(() => _cashierNameLoad = null);
+
+  Future<void> _updateCashierName(bool refresh) async {
+    final name = await _safe(refresh ? _profileName : _fetchDisplayName);
     if (isClosed || name == null || name.isEmpty) return;
     _cashierName.value = name;
   }
@@ -171,6 +239,10 @@ class DashboardController extends BaseGetxController {
     if (name.isNotEmpty) return name;
     final username = user?.username?.trim() ?? '';
     if (username.isNotEmpty) return username;
+    return _profileName();
+  }
+
+  Future<String> _profileName() async {
     final profile = await _authService.profile();
     final fullName = (profile['fullName'] as String?)?.trim() ?? '';
     if (fullName.isNotEmpty) return fullName;

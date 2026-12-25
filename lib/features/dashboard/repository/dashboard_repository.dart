@@ -3,8 +3,13 @@ import 'package:mini_mart_flutter/const/manager_home_strings.dart';
 import 'package:mini_mart_flutter/const/string_value.dart';
 import 'package:mini_mart_flutter/features/dashboard/model/manager_home_summary.dart';
 import 'package:mini_mart_flutter/features/inventory/model/stock.dart';
+import 'package:mini_mart_flutter/features/invoice/model/invoice.dart';
+import 'package:mini_mart_flutter/features/invoice/repository/invoice_repository.dart';
 import 'package:mini_mart_flutter/features/sales_report/model/sales_report.dart';
 import 'package:mini_mart_flutter/features/shift/model/shift.dart';
+import 'package:mini_mart_flutter/features/shift/model/shift_cash.dart';
+
+typedef DashboardShift = ({int id, int? opening, int? expected});
 
 typedef SevenDaysSalesResult = ({
   ManagerTodayMetrics today,
@@ -16,15 +21,34 @@ class DashboardRepository {
 
   final Dio _dio;
 
-  Future<bool> hasOpenShift() async {
+  Future<DashboardShift?> currentShift() async {
     final uri = _uri(StringValue.apiCurrentShiftPath);
     final response = await _dio.getUri<Object?>(uri);
     if (response.statusCode != 200) throw const FormatException();
     final data = response.data;
-    if (data == null || data == StringValue.empty) return false;
-    if (data case {'shiftId': int()}) return true;
-    throw const FormatException();
+    if (data == null || data == StringValue.empty) return null;
+    if (data is! Map || data['shiftId'] is! int) throw const FormatException();
+    int? amount(Object? value) =>
+        value == null ? null : ShiftCash.fromJson(value);
+    return (
+      id: data['shiftId'] as int,
+      opening: amount(data['openingCash']),
+      expected: amount(data['expectedCash']),
+    );
   }
+
+  static const _recentLimit = 3;
+  late final _invoices = InvoiceRepository(_dio);
+
+  Future<List<Invoice>> recentOrders(int shiftId) async {
+    final page = await _invoices.history(1, shiftId: shiftId);
+    return page.rows
+        .where((order) => order.shiftId == shiftId)
+        .take(_recentLimit)
+        .toList(growable: false);
+  }
+
+  Future<Invoice> invoiceDetail(String id) => _invoices.detail(id);
 
   Future<SevenDaysSalesResult> fetchSevenDaysSales(DateTime now) async {
     final vn = now.toUtc().add(const Duration(hours: 7));

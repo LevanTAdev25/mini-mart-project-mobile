@@ -1,5 +1,6 @@
 import 'package:mini_mart_flutter/base/dialog/base_confirm_dialog.dart';
 import 'package:mini_mart_flutter/const/confirm_strings.dart';
+import 'package:mini_mart_flutter/const/base_text_styles.dart';
 import 'package:flutter/material.dart';
 import 'package:mini_mart_flutter/base/button/base_button.dart';
 import 'package:mini_mart_flutter/base/form/base_money_input_formatter.dart';
@@ -66,7 +67,7 @@ Future<void> showShiftSheet(BuildContext context, {int? closingId}) =>
 Widget _content(BuildContext context, ShiftController c) {
   final busy = c.busy;
   final screen = c.screen.value;
-  return PopScope(
+  final content = PopScope(
     canPop: !busy,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -75,9 +76,12 @@ Widget _content(BuildContext context, ShiftController c) {
       children: [
         ..._fields(context, c, screen),
         if (c.error.value case final message?)
-          Text(message, style: posBold(13, BaseColor.pos)),
+          Text(
+            message,
+            style: BaseTextStyles.itemTitle.copyWith(color: BaseColor.pos),
+          ),
         // The native drag handle sits outside the form's hit-test area.
-        if (busy)
+        if (busy && screen != ShiftScreen.loading)
           OverlayPortal(
             controller: OverlayPortalController()..show(),
             overlayChildBuilder: (_) => const ModalBarrier(dismissible: false),
@@ -90,6 +94,8 @@ Widget _content(BuildContext context, ShiftController c) {
       ],
     ),
   );
+  if (shiftAccess != DashboardAccess.cashier) return content;
+  return Form(key: c.cashierForm, child: content);
 }
 
 Widget _historyButton(bool busy) => BaseButton.action(
@@ -107,12 +113,12 @@ List<Widget> _fields(
   switch (screen) {
     case ShiftScreen.opening:
       return [
-        Text(CashierStrings.open, style: posBold(20)),
+        Text(CashierStrings.open, style: BaseTextStyles.screenTitle),
         Text(
           CashierStrings.openingHint,
-          style: posText(13, color: BaseColor.posMuted),
+          style: BaseTextStyles.body.copyWith(color: BaseColor.posMuted),
         ),
-        _cash(CashierStrings.openingLabel, c.openingCash),
+        _cash(c, CashierStrings.openingLabel, c.openingCash),
         _amounts(c),
         _notice(CashierStrings.openingNotice),
       ];
@@ -124,26 +130,34 @@ List<Widget> _fields(
         c.current!.id,
         c.result!,
         c.submittedNote,
+        cashier: shiftAccess == DashboardAccess.cashier,
       );
     case ShiftScreen.loading:
-      return [const LinearProgressIndicator(color: BaseColor.pos)];
+      return [saleSkeleton(rows: 3, icon: false)];
     default:
       return [];
   }
 }
 
-Widget _cash(String label, TextEditingController field) => BaseTextFormField(
-  label: label,
-  hintText: StringValue.shiftOpeningHint,
-  controller: field,
-  inputStyle: posBold(20, BaseColor.pos),
-  inputFormatters: const [BaseMoneyInputFormatter()],
-  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-  suffixIcon: Center(
-    widthFactor: 1,
-    child: Text(StringValue.shiftCurrency, style: posBold(16)),
-  ),
-);
+Widget _cash(ShiftController c, String label, TextEditingController field) =>
+    BaseTextFormField(
+      label: label,
+      hintText: shiftAccess == DashboardAccess.cashier && field == c.actualCash
+          ? CashierStrings.closingHint
+          : StringValue.shiftOpeningHint,
+      validator: shiftAccess == DashboardAccess.cashier ? c.validateCash : null,
+      controller: field,
+      inputStyle: BaseTextStyles.screenTitle.copyWith(color: BaseColor.pos),
+      inputFormatters: const [BaseMoneyInputFormatter()],
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      suffixIcon: Center(
+        widthFactor: 1,
+        child: Text(
+          StringValue.shiftCurrency,
+          style: BaseTextStyles.sectionTitle,
+        ),
+      ),
+    );
 
 Widget _amounts(ShiftController c) => IntrinsicHeight(
   child: Row(
@@ -161,20 +175,15 @@ Widget _amounts(ShiftController c) => IntrinsicHeight(
 
 Widget _option(ShiftController c, int amount) {
   final selected = c.openingSelection.value == amount;
-  return BaseButton.decorated(
+  return BaseButton.decoratedLabel(
     appearance: BaseButtonAppearance.batch,
     selected: selected,
     height: 42,
-    padding: const EdgeInsets.symmetric(horizontal: 4),
-    onPressed: () => c.selectOpening(amount),
-    child: Text(
-      shiftMoney(amount),
-      textAlign: TextAlign.center,
-      style: posBold(
-        12,
-        selected ? BaseColor.tetWarmWhite : BaseColor.loginLabel,
-      ),
-    ),
+    onPressed: () {
+      c.selectOpening(amount);
+      c.cashierForm.currentState?.validate();
+    },
+    label: shiftMoney(amount),
   );
 }
 
@@ -184,7 +193,7 @@ List<Widget> _closing(ShiftSheetController c) {
   return [
     Text(
       '${StringValue.shiftClosingTitle} #${shift.id} ${CashierStrings.reconcile}',
-      style: posBold(19),
+      style: BaseTextStyles.screenTitle,
     ),
     salePanel(
       Column(
@@ -206,7 +215,7 @@ List<Widget> _closing(ShiftSheetController c) {
         ],
       ),
     ),
-    _cash(CashierStrings.actual, c.actualCash),
+    _cash(c, CashierStrings.actual, c.actualCash),
     ValueListenableBuilder(
       valueListenable: c.actualCash,
       builder: (_, _, _) => _explanation(c),
@@ -229,6 +238,9 @@ Widget _explanation(ShiftSheetController c) {
         label: mismatch ? CashierStrings.note : StringValue.shiftNote,
         hintText: StringValue.shiftNoteHint,
         controller: c.note,
+        validator: shiftAccess == DashboardAccess.cashier
+            ? c.validateNote
+            : null,
         maxLines: 2,
         keyboardType: TextInputType.multiline,
       ),
@@ -247,15 +259,18 @@ Widget _notice(String label) => Container(
     children: [
       const Icon(Icons.info_outline, color: BaseColor.pos, size: 18),
       Expanded(
-        child: Text(label, style: posText(12, color: BaseColor.loginRed)),
+        child: Text(
+          label,
+          style: BaseTextStyles.caption.copyWith(color: BaseColor.loginRed),
+        ),
       ),
     ],
   ),
 );
 
 Future<void> _openShift(BuildContext context, ShiftController c) async {
+  if (c.cashierForm.currentState?.validate() == false) return;
   final amount = ShiftCash.parseInput(c.openingCash.text);
-  // Invalid input goes straight to the controller, which reports the error.
   if (amount != null) {
     final accepted = await showBaseConfirm(
       context,
@@ -272,8 +287,9 @@ Future<void> _openShift(BuildContext context, ShiftController c) async {
 }
 
 Future<void> _closeShift(BuildContext context, ShiftSheetController c) async {
+  if (c.cashierForm.currentState?.validate() == false) return;
   final amount = ShiftCash.parseInput(c.actualCash.text);
-  final needsNote = (c.variance ?? 0) != 0 && c.note.text.trim().isEmpty;
+  final needsNote = c.validateNote(c.note.text) != null;
   if (amount != null && !needsNote) {
     final accepted = await showBaseConfirm(
       context,

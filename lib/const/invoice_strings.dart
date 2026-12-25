@@ -51,18 +51,21 @@ abstract final class InvoiceStrings {
 
   static String orderTime(DateTime instant, DateTime now) {
     final d = vietnam(instant);
+    return '${dayLabel(d, now)}, ${_two(d.hour)}:${_two(d.minute)}';
+  }
+
+  static String dayLabel(DateTime d, DateTime now) {
     final local = vietnam(now);
     final days = DateTime.utc(
       local.year,
       local.month,
       local.day,
     ).difference(DateTime.utc(d.year, d.month, d.day)).inDays;
-    final day = switch (days) {
+    return switch (days) {
       0 => today,
       1 => yesterday,
       _ => date(d),
     };
-    return '$day, ${_two(d.hour)}:${_two(d.minute)}';
   }
 
   static const history = 'Lịch sử hóa đơn';

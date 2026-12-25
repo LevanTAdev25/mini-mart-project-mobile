@@ -1,3 +1,5 @@
+import 'package:flutter/material.dart';
+import 'package:mini_mart_flutter/base/widget/base_liquid_fill.dart';
 import 'package:mini_mart_flutter/features/inventory/inventory_binding.dart';
 import 'package:mini_mart_flutter/features/inventory/view/inventory_page.dart';
 import 'package:get/get.dart';
@@ -39,12 +41,13 @@ class AppRoutes {
       name: AppPages.login,
       page: () => const LoginPage(),
       binding: LoginBinding(),
+      middlewares: [_SplashMiddleware()],
     ),
     GetPage(
       name: AppPages.dashboard,
       page: () => const DashboardPage(),
       binding: DashboardBinding(),
-      middlewares: [SessionMiddleware()],
+      middlewares: [SessionMiddleware(), _SplashMiddleware()],
     ),
     GetPage(
       name: AppPages.roles,
@@ -119,4 +122,57 @@ class AppRoutes {
       middlewares: [ShiftMiddleware(approvalOnly: true)],
     ),
   ];
+}
+
+class _SplashMiddleware extends GetMiddleware {
+  @override
+  GetPage? onPageCalled(GetPage? page) {
+    if (Get.currentRoute != AppPages.initial) return page;
+    return page?.copy(
+      customTransition: _SplashReveal(),
+      transitionDuration: _SplashReveal.duration,
+    );
+  }
+}
+
+class _SplashReveal extends CustomTransition {
+  static const _holdMs = 200;
+  static const _drainMs = 1200;
+  static const duration = Duration(milliseconds: _holdMs + _drainMs);
+  static const _drain = Interval(
+    _holdMs / (_holdMs + _drainMs),
+    1,
+    curve: Cubic(0.28, 0.18, 0.72, 0.82),
+  );
+
+  Animation<double>? _routeAnimation;
+  late Widget _overlay;
+
+  Widget _wave(Animation<double> animation) {
+    if (identical(animation, _routeAnimation)) return _overlay;
+    _routeAnimation = animation;
+    final level = ReverseAnimation(animation.drive(CurveTween(curve: _drain)));
+    return _overlay = ClipPath(
+      clipper: BaseLiquidFill(level, draining: true),
+      child: const RepaintBoundary(child: SplashPage.background),
+    );
+  }
+
+  @override
+  Widget buildTransition(
+    BuildContext context,
+    Curve? curve,
+    Alignment? alignment,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        RepaintBoundary(child: child),
+        if (!animation.isCompleted) _wave(animation),
+      ],
+    );
+  }
 }

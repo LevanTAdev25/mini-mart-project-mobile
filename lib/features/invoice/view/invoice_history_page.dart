@@ -1,15 +1,18 @@
 import 'package:mini_mart_flutter/features/invoice/view/manager_invoice_history.dart';
+import 'package:mini_mart_flutter/const/base_text_styles.dart';
 import 'package:mini_mart_flutter/const/cashier_strings.dart';
 import 'package:mini_mart_flutter/features/invoice/view/invoice_bottom_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:mini_mart_flutter/base/button/base_button.dart';
 import 'package:get/get.dart';
 import 'package:mini_mart_flutter/base/widget/base_widget.dart';
-import 'package:mini_mart_flutter/base/widget/base_skeleton.dart';
+import 'package:mini_mart_flutter/base/widget/base_date_section.dart';
+import 'package:mini_mart_flutter/base/responsive/base_fit_text.dart';
 import 'package:mini_mart_flutter/const/base_spacing.dart';
 import 'package:mini_mart_flutter/const/invoice_strings.dart';
 import 'package:mini_mart_flutter/const/string_value.dart';
 import 'package:mini_mart_flutter/base/widget/base_details.dart';
+import 'package:mini_mart_flutter/base/widget/base_empty_state.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
 import 'package:mini_mart_flutter/features/invoice/controller/invoice_controller.dart';
 import 'package:mini_mart_flutter/features/invoice/model/invoice.dart';
@@ -58,10 +61,12 @@ class InvoiceHistoryPage extends BaseGetWidget<InvoiceController> {
 
   Widget _list() {
     final history = controller;
-    final rows = history.rows.toList();
-    final error = history.error.value;
-    final loading = history.isShowLoading.value;
+    final rows = groupByVietnamDay(
+      history.rows.toList(),
+      (order) => order.createdAt,
+    );
     final more = history.hasMore.value;
+    final footer = _footer(rows.isEmpty, more);
     return ListView.separated(
       key: ValueKey(_filterKey),
       physics: const AlwaysScrollableScrollPhysics(),
@@ -70,29 +75,46 @@ class InvoiceHistoryPage extends BaseGetWidget<InvoiceController> {
       separatorBuilder: (_, _) => const SizedBox(height: BaseSpacing.space10),
       itemBuilder: (_, index) {
         if (index < rows.length) {
-          return _row(rows[index]);
-        }
-        if (loading) {
-          return BaseSkeleton.rows(height: 68, count: rows.isEmpty ? 3 : 1);
-        }
-        if (error != null) {
-          return BaseNotice(error, retry: history.retry);
-        }
-        if (rows.isEmpty) {
-          return const BaseNotice(
-            InvoiceStrings.empty,
-            icon: Icons.receipt_long_outlined,
+          return _datedOrder(
+            rows[index],
+            more && rows[index].day == rows.last.day,
           );
         }
-        if (more) {
-          return BaseButton.action(
-            role: BaseButtonRole.text,
-            onPressed: history.more,
-            child: const Text(InvoiceStrings.more),
-          );
-        }
-        return const SizedBox.shrink();
+        return footer;
       },
+    );
+  }
+
+  Widget _footer(bool empty, bool more) {
+    if (controller.isShowLoading.value) {
+      return saleSkeleton(rows: empty ? 4 : 1);
+    }
+    if (controller.error.value case final error?) {
+      return BaseNotice(error, retry: controller.retry, cashier: true);
+    }
+    if (empty) {
+      return const BaseEmptyState(
+        title: CashierStrings.noMatchingOrders,
+        description: CashierStrings.noMatchingOrdersHint,
+        icon: Icons.receipt_long_outlined,
+      );
+    }
+    if (!more) return const SizedBox.shrink();
+    return BaseButton.action(
+      role: BaseButtonRole.text,
+      onPressed: controller.more,
+      child: const Text(InvoiceStrings.more),
+    );
+  }
+
+  Widget _datedOrder(DatedRow<Invoice> row, bool partial) {
+    final count = row.count;
+    if (count == null) return _row(row.item);
+    return BaseDateSection(
+      day: row.day,
+      count: CashierStrings.ordersCount(count),
+      partial: partial,
+      child: _row(row.item),
     );
   }
 
@@ -109,6 +131,7 @@ class InvoiceHistoryPage extends BaseGetWidget<InvoiceController> {
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             spacing: 12,
             children: [
               _receipt(order.status == 'REFUNDED'),
@@ -143,11 +166,8 @@ class InvoiceHistoryPage extends BaseGetWidget<InvoiceController> {
     crossAxisAlignment: CrossAxisAlignment.start,
     spacing: 3,
     children: [
-      Text(order.code, style: posBold(13)),
-      Text(
-        '${InvoiceStrings.orderTime(order.createdAt, DateTime.now())} · ${InvoiceStrings.shift} #${order.shiftId}',
-        style: posText(10, color: BaseColor.orderMuted),
-      ),
+      Text(order.code, style: BaseTextStyles.itemTitle),
+      Text(CashierStrings.orderInfo(order), style: BaseTextStyles.caption),
     ],
   );
 
@@ -179,12 +199,11 @@ class InvoiceHistoryPage extends BaseGetWidget<InvoiceController> {
       crossAxisAlignment: CrossAxisAlignment.end,
       spacing: 4,
       children: [
-        Text(
+        BaseFitText(
           shiftMoney(order.total),
-          textAlign: TextAlign.end,
-          style: posBold(
-            13,
-            returned ? BaseColor.orderInactive : BaseColor.loginInk,
+          alignment: Alignment.centerRight,
+          style: BaseTextStyles.itemTitle.copyWith(
+            color: returned ? BaseColor.orderInactive : BaseColor.loginInk,
           ),
         ),
         _pill(label, foreground, fill),
@@ -201,7 +220,7 @@ class InvoiceHistoryPage extends BaseGetWidget<InvoiceController> {
     child: Text(
       label,
       textAlign: TextAlign.center,
-      style: posText(10, weight: FontWeight.w600, color: foreground),
+      style: BaseTextStyles.caption.copyWith(color: foreground),
     ),
   );
 
@@ -241,17 +260,10 @@ class InvoiceHistoryPage extends BaseGetWidget<InvoiceController> {
       selected: active,
       inMutuallyExclusiveGroup: true,
       button: true,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(22),
+      child: saleChip(
+        label,
+        active,
         onTap: () => controller.selectFilter(filter),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          child: _pill(
-            label,
-            active ? BaseColor.white : BaseColor.loginLabel,
-            active ? BaseColor.orderRed : BaseColor.white,
-          ),
-        ),
       ),
     );
   }

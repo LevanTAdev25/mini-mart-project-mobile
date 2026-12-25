@@ -106,10 +106,27 @@ class BaseNotice extends StatelessWidget {
     this.message, {
     super.key,
     this.retry,
+    this.cashier = false,
     this.icon = Icons.inbox_outlined,
   });
   final String message;
   final VoidCallback? retry;
+  final bool cashier;
+
+  Color get _background {
+    if (cashier) {
+      return retry == null
+          ? BaseColor.tetCreamTileSurface
+          : BaseColor.returnFill;
+    }
+    return retry == null ? BaseColor.lavender : BaseColor.peach;
+  }
+
+  Color get _foreground {
+    if (!cashier) return BaseColor.deepPurple;
+    return retry == null ? BaseColor.tetBurgundy : BaseColor.returnText;
+  }
+
   final IconData icon;
   @override
   Widget build(BuildContext context) => Padding(
@@ -119,10 +136,10 @@ class BaseNotice extends StatelessWidget {
       spacing: BaseSpacing.space12,
       children: [
         CircleAvatar(
-          backgroundColor: retry == null ? BaseColor.lavender : BaseColor.peach,
+          backgroundColor: _background,
           child: Icon(
             retry == null ? icon : Icons.cloud_off_outlined,
-            color: BaseColor.deepPurple,
+            color: _foreground,
           ),
         ),
         Text(
@@ -134,7 +151,7 @@ class BaseNotice extends StatelessWidget {
         ),
         if (retry != null)
           BaseButton.action(
-            role: BaseButtonRole.outlined,
+            role: cashier ? BaseButtonRole.retry : BaseButtonRole.outlined,
             onPressed: retry,
             icon: const Icon(Icons.refresh),
             child: const Text(StringValue.dashboardRetry),

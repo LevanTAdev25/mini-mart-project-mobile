@@ -10,6 +10,8 @@ enum BaseButtonAppearance {
   danger,
   cream,
   primary,
+  flatPrimary,
+  chip,
   batch,
   scan,
   nav,
@@ -26,8 +28,10 @@ enum BaseButtonAppearance {
   caution;
 
   Color foreground(bool selected) => switch (this) {
+    chip => selected ? BaseColor.white : BaseColor.loginLabel,
     bell || scan => BaseColor.white,
     primary ||
+    flatPrimary ||
     catalogPrimary ||
     reconcile ||
     stockPrimary => BaseColor.tetWarmWhite,
@@ -93,6 +97,10 @@ enum BaseButtonAppearance {
     ),
   );
   BoxDecoration? decoration(bool selected, double height) => switch (this) {
+    chip => BoxDecoration(
+      color: selected ? BaseColor.pos : BaseColor.posChip,
+      borderRadius: BorderRadius.circular(20),
+    ),
     dashboardNav => null,
     back => _cream(),
     plain => null,
@@ -103,7 +111,7 @@ enum BaseButtonAppearance {
     catalogIcon => _decoration(false, false, true),
     danger => _danger(),
     cream => _cream(),
-    primary => _primary(height),
+    primary || flatPrimary => _primary(height),
     batch => _batch(selected),
     scan => _scan(),
     nav => _nav(),
@@ -197,13 +205,15 @@ enum BaseButtonAppearance {
     ),
     border: Border.all(color: BaseColor.tetGoldButtonBorder, width: 0.75),
     color: BaseColor.chartActiveBar,
-    boxShadow: const [
-      BoxShadow(
-        color: BaseColor.tetFabShadow,
-        blurRadius: 10,
-        offset: Offset(0, 4),
-      ),
-    ],
+    boxShadow: this == flatPrimary
+        ? null
+        : const [
+            BoxShadow(
+              color: BaseColor.tetFabShadow,
+              blurRadius: 10,
+              offset: Offset(0, 4),
+            ),
+          ],
   );
   BoxDecoration _batch(bool selected) => BoxDecoration(
     borderRadius: BorderRadius.circular(14),
@@ -240,6 +250,8 @@ enum BaseButtonRole {
   managerScanIcon(_ActionKind.icon),
   mutedIcon(_ActionKind.icon),
   text(_ActionKind.text),
+  link(_ActionKind.text),
+  retry(_ActionKind.outlined),
   outlined(_ActionKind.outlined),
   filled(_ActionKind.filled),
   icon(_ActionKind.icon),
@@ -258,6 +270,16 @@ enum BaseButtonRole {
   const BaseButtonRole(this._kind);
   final _ActionKind _kind;
   ButtonStyle? style(BuildContext context, bool selected) => switch (this) {
+    retry => OutlinedButton.styleFrom(
+      foregroundColor: BaseColor.tetBurgundy,
+      side: const BorderSide(color: BaseColor.tetGoldBorder),
+    ),
+    link => TextButton.styleFrom(
+      foregroundColor: BaseColor.tetBurgundy,
+      padding: EdgeInsets.zero,
+      alignment: Alignment.centerRight,
+      minimumSize: const Size.square(BaseButtonSize.icon),
+    ),
     shift => _shift(selected),
     period => _period(selected),
     exportReport => _exportReport(),
