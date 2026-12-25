@@ -68,7 +68,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
     final pending = _sales.checkoutPending;
     final qr = pending?.qr;
     if (qr != null) {
-      return VietQrPage(sales: _sales, qr: qr, onPaid: _showSuccess);
+      return VietQrPage(sales: _sales, qr: qr, onCheck: _checkQr);
     }
     final sending = _sales.isLoadingOverlay.value;
     final due = pending?.total ?? _sales.amountDue(_discount.text);
@@ -364,6 +364,11 @@ class _CheckoutPageState extends State<CheckoutPage> {
         onAction: () => Navigator.pop(dialog),
       ),
     );
+  }
+
+  Future<void> _checkQr({bool cancel = false}) async {
+    final receipt = await _sales.checkQr(cancel: cancel);
+    if (receipt != null) await _showSuccess(receipt);
   }
 
   Future<void> _showSuccess(SaleReceipt receipt) async {

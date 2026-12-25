@@ -58,15 +58,15 @@ class SalesRepository {
     final response = cancel
         ? await _dio.postUri<Object?>(uri, data: {})
         : await _dio.getUri<Object?>(uri);
-    if (response.data
-        case {'orderId': final String actual, 'status': final String status}
-        when actual == id &&
-            const {
-              'COMPLETED',
-              'PENDING_PAYMENT',
-              'CANCELLED',
-            }.contains(status)) {
-      return status;
+    if (response.data case {
+      'orderId': final String actual,
+      'status': final String status,
+    } when actual == id) {
+      return switch (status) {
+        'PAID' || 'COMPLETED' => 'COMPLETED',
+        'PENDING_PAYMENT' || 'CANCELLED' => status,
+        _ => throw const FormatException(),
+      };
     }
     throw const FormatException();
   }

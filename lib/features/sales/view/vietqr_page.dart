@@ -7,7 +7,6 @@ import 'package:get/get.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
 import 'package:mini_mart_flutter/const/sales_strings.dart';
 import 'package:mini_mart_flutter/features/sales/controller/sales_controller.dart';
-import 'package:mini_mart_flutter/features/sales/model/sale.dart';
 import 'package:mini_mart_flutter/features/sales/model/vietqr_payment.dart';
 import 'package:mini_mart_flutter/features/sales/view/sales_widgets.dart';
 
@@ -16,11 +15,11 @@ class VietQrPage extends StatefulWidget {
     super.key,
     required this.sales,
     required this.qr,
-    required this.onPaid,
+    required this.onCheck,
   });
   final SalesController sales;
   final VietQrPayment qr;
-  final ValueChanged<SaleReceipt> onPaid;
+  final Future<void> Function({bool cancel}) onCheck;
   @override
   State<VietQrPage> createState() => _VietQrPageState();
 }
@@ -34,12 +33,12 @@ class _VietQrPageState extends State<VietQrPage> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _check();
+      if (mounted) widget.onCheck();
     });
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (_confirming || ModalRoute.of(context)?.isCurrent != true) return;
       setState(() {});
-      if (timer.tick % 4 == 0) _check();
+      if (timer.tick % 4 == 0) widget.onCheck();
     });
   }
 
@@ -47,11 +46,6 @@ class _VietQrPageState extends State<VietQrPage> {
   void dispose() {
     _timer.cancel();
     super.dispose();
-  }
-
-  Future<void> _check({bool cancel = false}) async {
-    final receipt = await widget.sales.checkQr(cancel: cancel);
-    if (mounted && receipt != null) widget.onPaid(receipt);
   }
 
   Future<void> _cancel() async {
@@ -68,7 +62,7 @@ class _VietQrPageState extends State<VietQrPage> {
             danger: true,
           );
     _confirming = false;
-    if (mounted && yes) await _check(cancel: true);
+    if (mounted && yes) await widget.onCheck(cancel: true);
   }
 
   Widget _cashierCancel(BuildContext dialog) => BaseDialog.panel(
@@ -159,7 +153,7 @@ class _VietQrPageState extends State<VietQrPage> {
               ? null
               : () {
                   setState(() => _retry++);
-                  _check();
+                  widget.onCheck();
                 },
         ),
         saleAction(SalesStrings.cancel, busy ? null : _cancel, secondary: true),

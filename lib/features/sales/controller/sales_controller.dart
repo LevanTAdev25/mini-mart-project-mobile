@@ -380,7 +380,7 @@ class SalesController extends BaseGetxController {
     isLoadingOverlay.value = true;
     checkoutError.value = null;
     try {
-      final status = await _sales.qrStatus(qr.data.id, cancel: cancel);
+      final status = await _checkQrStatus(qr.data.id, attempt.key, cancel);
       if (!canAct || pending.value?.key != attempt.key) return null;
       if (status == 'COMPLETED') {
         return await _finish(
@@ -399,6 +399,18 @@ class SalesController extends BaseGetxController {
       isLoadingOverlay.value = false;
     }
     return null;
+  }
+
+  Future<String> _checkQrStatus(String id, String key, bool cancel) async {
+    if (!cancel) return _sales.qrStatus(id);
+    try {
+      return await _sales.qrStatus(id, cancel: true);
+    } catch (_) {
+      if (!canAct || pending.value?.key != key) rethrow;
+      final status = await _sales.qrStatus(id);
+      if (status == 'PENDING_PAYMENT') rethrow;
+      return status;
+    }
   }
 
   Future<void> _handleCheckoutFailure(Object failure) async {

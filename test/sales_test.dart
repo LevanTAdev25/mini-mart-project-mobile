@@ -43,6 +43,24 @@ void main() {
   _discountTest();
   _zeroTest();
   _pendingTests();
+  testWidgets(
+    'VietQR shows one success dialog for completed order 25',
+    _qrSuccess,
+  );
+  test('VietQR rechecks status after rejected cancellation', _qrRejectedCancel);
+  testWidgets('VietQR polling confirms payment without a tap', _qrPolling);
+  test(
+    'VietQR keeps the cart when cancellation is confirmed by status',
+    () async {
+      final api = _SalesApi()..qrOrderId = '25';
+      final sales = await _waitingQr(api);
+      api.qrStatus = 'CANCELLED';
+      expect(await sales.checkQr(cancel: true), isNull);
+      expect(sales.checkoutError.value, SalesStrings.qrCancelled);
+      expect(sales.pending.value, isNull);
+      expect(sales.cart, isNotEmpty);
+    },
+  );
   _priceTests();
   _checkoutTests();
   testWidgets(
@@ -201,7 +219,83 @@ void _zeroTest() {
   );
 }
 
+Future<SalesController> _waitingQr(_SalesApi api) async {
+  final sales = api.controller();
+  await sales.load();
+  await _addScannedUnits(sales);
+  await sales.submit(SalePayment.vietQr);
+  await sales.submit(SalePayment.vietQr);
+  expect(sales.pending.value?.qr?.data.id, api.qrOrderId);
+  return sales;
+}
+
+Future<void> _qrSuccess(WidgetTester tester) async {
+  final api = _SalesApi()..qrOrderId = '25';
+  final sales = (await tester.runAsync(() => _waitingQr(api)))!;
+  await tester.pumpWidget(MaterialApp(home: CheckoutPage(sales: sales)));
+  await tester.pumpAndSettle();
+  api.qrStatus = 'COMPLETED';
+  final reload = find.text(SalesStrings.qrReload);
+  await tester.ensureVisible(reload);
+  await tester.runAsync(() async {
+    final cleared = sales.pending.stream.firstWhere((value) => value == null);
+    await tester.tap(reload);
+    await cleared.timeout(const Duration(seconds: 3));
+  });
+  await tester.pumpAndSettle();
+  await tester.pump(const Duration(seconds: 4));
+  expect(find.text(SalesStrings.success, skipOffstage: false), findsOneWidget);
+  expect(sales.cart, isEmpty);
+  expect(api.paths.where((p) => p.endsWith('/25/status')), hasLength(2));
+}
+
+Future<void> _qrPolling(WidgetTester tester) async {
+  final api = _PollingApi()..qrOrderId = '25';
+  final sales = (await tester.runAsync(() => _waitingQr(api)))!;
+  await tester.pumpWidget(MaterialApp(home: CheckoutPage(sales: sales)));
+  await tester.pumpAndSettle();
+  api.qrStatus = 'COMPLETED';
+  await tester.pump(const Duration(seconds: 4));
+  await tester.pumpAndSettle();
+  expect(find.text(SalesStrings.success, skipOffstage: false), findsOneWidget);
+  expect(api.paths.where((p) => p.endsWith('/25/status')), hasLength(2));
+}
+
+Future<void> _qrRejectedCancel() async {
+  final api = _SalesApi()..qrOrderId = '25';
+  final sales = await _waitingQr(api);
+  expect(await sales.checkQr(cancel: true), isNull);
+  expect(api.paths.last, endsWith('/25/status'));
+  expect(sales.checkoutError.value, 'Cannot cancel');
+  expect(sales.cart, isNotEmpty);
+  api.qrStatus = 'COMPLETED';
+  expect((await sales.checkQr(cancel: true))?.id, '25');
+  expect(sales.pending.value, isNull);
+  expect(sales.cart, isEmpty);
+  expect(sales.checkoutError.value, isNull);
+}
+
 void _pendingTests() {
+  test('VietQR accepts PAID only for the pending order', () async {
+    final api = _SalesApi();
+    final sales = api.controller();
+    await sales.load();
+    await _addScannedUnits(sales);
+    await sales.submit(SalePayment.vietQr);
+    await sales.submit(SalePayment.vietQr);
+
+    api.qrStatus = 'PAID';
+    api.qrOrderId = '8';
+    expect(await sales.checkQr(), isNull);
+    expect(sales.pending.value?.qr?.data.id, '7');
+    expect(sales.cart, isNotEmpty);
+
+    api.qrOrderId = '7';
+    expect((await sales.checkQr())?.id, '7');
+    expect(sales.pending.value, isNull);
+    expect(sales.cart, isEmpty);
+    expect(await api.repository.pending(1), isNull);
+  });
   testWidgets('Cashier keeps payment after dismissing VietQR cancellation', (
     tester,
   ) async {
@@ -669,6 +763,19 @@ void _checkInitialRequest(RequestOptions request) {
   });
 }
 
+class _PollingApi extends _SalesApi {
+  @override
+  SalesRepository get repository => _PollingRepository(dio);
+}
+
+class _PollingRepository extends SalesRepository {
+  _PollingRepository(super.dio);
+
+  // The widget clock cannot advance Hive file I/O during a timer callback.
+  @override
+  Future<void> clear(int accountId) async {}
+}
+
 class _SalesApi {
   _SalesApi({this.openShift = true, this.stockConflict = false}) {
     dio.interceptors.add(
@@ -682,6 +789,7 @@ class _SalesApi {
   final bool openShift;
   final bool stockConflict;
   String qrStatus = 'PENDING_PAYMENT';
+  String qrOrderId = '7';
   bool forbidden = false;
   int availableBaseQty = 10;
   String price = '10000.00';
@@ -739,15 +847,44 @@ class _SalesApi {
         _checkout(request, handler);
       case '${StringValue.apiVietQrPath}/7/status':
       case '${StringValue.apiVietQrPath}/7/cancel':
-        _reply(request, handler, {
-          'orderId': '7',
-          'status': path.endsWith('/cancel') ? 'CANCELLED' : qrStatus,
-        });
+      case '${StringValue.apiVietQrPath}/25/status':
+        _reply(request, handler, _qrResponse(path));
+      case '${StringValue.apiVietQrPath}/25/cancel':
+        _rejectCancel(request, handler);
       case StringValue.apiCheckoutPath:
         _checkout(request, handler);
       default:
         throw StateError(path);
     }
+  }
+
+  Map<String, Object> _qrResponse(String path) => {
+    'orderId': qrOrderId,
+    'status': path.endsWith('/cancel') ? 'CANCELLED' : qrStatus,
+    if (qrStatus == 'COMPLETED') ...{
+      'success': true,
+      'orderCode': 'ORD-$qrOrderId',
+      'paidAt': '2026-12-25T15:10:11.681Z',
+      'providerTxId': 'sepay:test',
+    },
+  };
+
+  void _rejectCancel(
+    RequestOptions request,
+    RequestInterceptorHandler handler,
+  ) {
+    handler.reject(
+      DioException.badResponse(
+        statusCode: 409,
+        requestOptions: request,
+        response: Response(
+          requestOptions: request,
+          statusCode: 409,
+          data: {'message': 'Cannot cancel'},
+        ),
+      ),
+      true,
+    );
   }
 
   void _checkout(RequestOptions request, RequestInterceptorHandler handler) {
@@ -809,8 +946,8 @@ class _SalesApi {
   }
 
   Map<String, Object> _receipt(RequestOptions request) => {
-    'orderId': '7',
-    'orderCode': 'ORD-7',
+    'orderId': qrOrderId,
+    'orderCode': 'ORD-$qrOrderId',
     if (request.uri.path == StringValue.apiVietQrPath) ...{
       'paymentCode': 'MM123',
       'status': 'PENDING_PAYMENT',
