@@ -1,3 +1,6 @@
+import 'package:mini_mart_flutter/const/base_text_styles.dart';
+import 'package:mini_mart_flutter/base/widget/base_skeleton.dart';
+import 'package:mini_mart_flutter/base/widget/base_details.dart';
 import 'package:mini_mart_flutter/base/navigation/base_bottom_navigation.dart';
 import 'package:mini_mart_flutter/base/responsive/base_fit_text.dart';
 import 'package:mini_mart_flutter/const/base_spacing.dart';
@@ -13,20 +16,44 @@ String saleMoney(int amount) =>
     '${ShiftCash.format(amount)} ${SalesStrings.currency}';
 String salePrice(String amount) => saleMoney(ShiftCash.fromJson(amount));
 
-TextStyle posText(
-  double size, {
-  Color color = BaseColor.loginInk,
-  FontWeight weight = FontWeight.w400,
-}) => TextStyle(
-  fontFamily: StringValue.authFont,
-  fontSize: size,
-  color: color,
-  fontWeight: weight,
-  letterSpacing: 0,
-  height: 1.35,
-);
-TextStyle posBold(double size, [Color color = BaseColor.loginInk]) =>
-    posText(size, color: color, weight: FontWeight.bold);
+Widget saleSkeleton({int rows = 1, double height = 68, bool icon = true}) {
+  final placeholder = Column(
+    mainAxisSize: MainAxisSize.min,
+    spacing: BaseSpacing.space12,
+    children: [
+      for (var i = 0; i < rows; i++)
+        SizedBox(
+          height: height,
+          child: Row(
+            spacing: BaseSpacing.space12,
+            children: [
+              if (icon) BaseSkeleton.block(width: 36, height: 36),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 8,
+                  children: [
+                    FractionallySizedBox(
+                      widthFactor: .7,
+                      child: BaseSkeleton.block(height: 14),
+                    ),
+                    FractionallySizedBox(
+                      widthFactor: .45,
+                      child: BaseSkeleton.block(height: 10),
+                    ),
+                  ],
+                ),
+              ),
+              BaseSkeleton.block(width: 60, height: 16),
+            ],
+          ),
+        ),
+    ],
+  );
+  return BaseSkeleton(placeholder: placeholder, child: placeholder);
+}
+
 Widget posIcon(String name, [double size = 20]) => Image.asset(
   '${SalesStrings.icons}$name.png',
   width: size,
@@ -150,11 +177,9 @@ Widget _posTab(
         BaseFitText(
           label,
           alignment: Alignment.center,
-          style: posText(
-            10,
-            weight: active && floating ? FontWeight.bold : FontWeight.w400,
-            color: active ? BaseColor.pos : BaseColor.posMuted,
-          ),
+          style: BaseTextStyles.tabLabel(
+            active,
+          ).copyWith(color: BaseButtonAppearance.nav.foreground(active)),
         ),
         if (active) _indicator(floating),
       ],
@@ -204,20 +229,23 @@ Widget _header(
           child: posIcon(trailing == null ? 'arrowleft' : 'backwhite', 18),
         ),
       ),
-      Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title, style: posBold(16)),
-            if (subtitle != null)
-              Text(subtitle, style: posText(11, color: BaseColor.posMuted)),
-          ],
-        ),
-      ),
+      Expanded(child: _headerTitle(title, subtitle)),
       if (trailing != null) Center(child: trailing),
     ],
   ),
 );
+
+Widget _headerTitle(String title, String? subtitle) {
+  final label = Text(title, style: BaseTextStyles.screenTitle);
+  if (subtitle == null) return label;
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      label,
+      Text(subtitle, style: BaseTextStyles.caption),
+    ],
+  );
+}
 
 Widget salePanel(Widget child, {bool active = false, double padding = 16}) =>
     Container(
@@ -238,21 +266,13 @@ Widget saleAction(
   String label,
   VoidCallback? action, {
   bool secondary = false,
-}) => BaseButton.decorated(
+}) => BaseButton.decoratedLabel(
   appearance: secondary
       ? BaseButtonAppearance.cream
-      : BaseButtonAppearance.primary,
-  width: double.infinity,
+      : BaseButtonAppearance.flatPrimary,
   height: secondary ? BaseButtonSize.secondary : BaseButtonSize.primary,
+  label: label,
   onPressed: action,
-  child: Text(
-    label,
-    textAlign: TextAlign.center,
-    style: posBold(
-      14,
-      secondary ? BaseColor.tetCrimsonText : BaseColor.tetWarmWhite,
-    ),
-  ),
 );
 
 Widget saleRow(String label, String value, {bool strong = false}) => Row(
@@ -262,7 +282,7 @@ Widget saleRow(String label, String value, {bool strong = false}) => Row(
       flex: 3,
       child: Text(
         label,
-        style: strong ? posBold(12) : posText(12, color: BaseColor.posMuted),
+        style: strong ? BaseTextStyles.itemTitle : BaseTextStyles.body,
       ),
     ),
     Expanded(
@@ -270,31 +290,29 @@ Widget saleRow(String label, String value, {bool strong = false}) => Row(
       child: Text(
         value,
         textAlign: TextAlign.end,
-        style: posBold(12, strong ? BaseColor.pos : BaseColor.loginInk),
+        style: BaseTextStyles.itemTitle.copyWith(
+          color: strong ? BaseColor.pos : BaseColor.tetInk,
+        ),
       ),
     ),
   ],
 );
 
-Widget saleChip(String label, bool selected, {VoidCallback? onTap}) => Material(
-  color: selected ? BaseColor.pos : BaseColor.posChip,
-  borderRadius: BorderRadius.circular(20),
-  child: InkWell(
-    onTap: onTap,
-    borderRadius: BorderRadius.circular(20),
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      child: Text(
-        label,
-        style: posText(
-          10,
-          weight: FontWeight.w600,
-          color: selected ? Colors.white : BaseColor.loginLabel,
-        ),
-      ),
-    ),
-  ),
-);
+Widget saleChip(String label, bool selected, {VoidCallback? onTap}) {
+  if (onTap == null) {
+    return BaseBadge(
+      label,
+      color: selected ? BaseColor.posMint : BaseColor.posChip,
+    );
+  }
+  return BaseButton.decoratedLabel(
+    appearance: BaseButtonAppearance.chip,
+    selected: selected,
+    height: BaseButtonSize.compact,
+    onPressed: onTap,
+    label: label,
+  );
+}
 
 Widget saleQuantity(int quantity, VoidCallback add, VoidCallback? remove) =>
     Row(
@@ -302,7 +320,7 @@ Widget saleQuantity(int quantity, VoidCallback add, VoidCallback? remove) =>
       children: [
         if (remove != null) ...[
           _quantityButton(false, remove),
-          Text('$quantity', style: posBold(14)),
+          Text('$quantity', style: BaseTextStyles.itemTitle),
         ],
         _quantityButton(true, add),
       ],

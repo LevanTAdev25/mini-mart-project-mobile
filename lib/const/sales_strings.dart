@@ -48,6 +48,14 @@ abstract final class SalesStrings {
       qrExpires = 'Mã còn hiệu lực',
       qrFailed = 'Chưa xác minh được trạng thái đơn.';
   static const vietQr = 'VietQR';
+  static const transferMode = 'Cách xác nhận chuyển khoản';
+  static const manualTransfer = 'Thủ công';
+  static const createQr = 'Tạo mã VietQR';
+  static const manualReceived = 'Đã nhận chuyển khoản';
+  static const manualHint =
+      'Chỉ xác nhận sau khi kiểm tra tài khoản cửa hàng đã nhận đủ tiền.';
+  static const transferQrHint =
+      'Khách quét mã VietQR. Đơn hoàn tất khi hệ thống xác nhận đã nhận tiền.';
   static const discount = 'Giảm giá (₫)';
   static const discountError = 'Nhập mức giảm từ 0 đến tổng tiền hàng.';
   static const title = 'Bán hàng';
@@ -90,6 +98,10 @@ abstract final class SalesStrings {
           'Sản phẩm hoặc đơn vị đã ngừng bán. Hãy bỏ dòng này khỏi giỏ.';
   static const lookupError = 'Không thể tra cứu mã vạch. Vui lòng thử lại.';
   static const submitError = 'Chưa xác nhận được kết quả thanh toán.';
+  static const processing = 'Đang xử lý thanh toán…';
+  static const processingHint = 'Vui lòng chờ trong giây lát';
+  static const failed = 'Không thể thanh toán';
+  static const unconfirmed = 'Chưa xác nhận được giao dịch';
   static const saveError = 'Không lưu được giao dịch. Vui lòng thử lại.';
   static const pendingTitle = 'Giao dịch đang chờ xác nhận';
   static const pendingHint =

@@ -1,3 +1,4 @@
+import 'package:mini_mart_flutter/const/base_text_styles.dart';
 import 'package:mini_mart_flutter/features/shift/view/shift_bottom_sheet.dart';
 import 'package:mini_mart_flutter/base/appbar/base_account_menu.dart';
 import 'package:flutter/material.dart';
@@ -5,6 +6,7 @@ import 'package:get/get.dart';
 import 'package:mini_mart_flutter/base/button/base_button.dart';
 import 'package:mini_mart_flutter/base/widget/base_snack_bar.dart';
 import 'package:mini_mart_flutter/base/widget/base_skeleton.dart';
+import 'package:mini_mart_flutter/base/responsive/base_fit_text.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
 import 'package:mini_mart_flutter/const/base_spacing.dart';
 import 'package:mini_mart_flutter/const/sales_strings.dart';
@@ -56,7 +58,7 @@ class SalesPageState extends State<SalesPage> {
     }
     return saleLayout(
       context,
-      subtitle: active
+      subtitle: active && !_sales.isCashier
           ? '${SalesStrings.shift}${_sales.shiftId.value} · ${SalesStrings.live}'
           : null,
       title: SalesStrings.pos,
@@ -157,7 +159,7 @@ class SalesPageState extends State<SalesPage> {
           child: TextField(
             controller: _search,
             onChanged: (value) => _sales.query.value = value,
-            style: posText(13),
+            style: BaseTextStyles.body,
             decoration: InputDecoration(
               hintText: SalesStrings.search,
               fillColor: Colors.white,
@@ -180,7 +182,7 @@ class SalesPageState extends State<SalesPage> {
     child: BaseButton.decorated(
       appearance: center
           ? BaseButtonAppearance.scan
-          : BaseButtonAppearance.primary,
+          : BaseButtonAppearance.flatPrimary,
       semanticLabel: SalesStrings.scan,
       onPressed: () => _openLookup(scanOnOpen: true),
       width: center ? 48 : 44,
@@ -230,34 +232,62 @@ class SalesPageState extends State<SalesPage> {
     final suffix = low ? ' (${SalesStrings.low})' : '';
     return Text(
       '${p.sku} · $stock$suffix',
-      style: posText(11, color: low ? Colors.deepOrange : BaseColor.posMuted),
+      style: BaseTextStyles.caption.copyWith(
+        color: low ? Colors.deepOrange : BaseColor.posMuted,
+      ),
     );
   }
 
   Widget _cartButton() {
     if (_sales.count == 0) return const SizedBox.shrink();
+    const appearance = BaseButtonAppearance.flatPrimary;
+    const height = 60.0;
+    final border =
+        appearance
+            .decoration(false, height)
+            ?.padding
+            .resolve(Directionality.of(context)) ??
+        EdgeInsets.zero;
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: BaseButton.decorated(
-        appearance: BaseButtonAppearance.primary,
+        appearance: appearance,
         width: double.infinity,
-        height: 52,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
+        height: height,
+        padding: const EdgeInsets.fromLTRB(16, 12, 14, 12) - border,
         onPressed: _openCheckout,
-        child: Row(children: [_cartTotal(), _checkoutLabel()]),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          spacing: 8,
+          children: [
+            _cartTotal(),
+            Flexible(child: _checkoutLabel()),
+          ],
+        ),
       ),
     );
   }
 
   Widget _cartTotal() => Expanded(
     child: Column(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 2,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
+        BaseFitText(
           '${_sales.count} ${SalesStrings.inCart}',
-          style: posText(11, color: BaseColor.splashGold),
+          style: BaseTextStyles.caption.copyWith(
+            color: BaseColor.splashGold,
+            height: 14 / 12,
+          ),
         ),
-        Text(saleMoney(_sales.total), style: posBold(16, Colors.white)),
+        BaseFitText(
+          saleMoney(_sales.total),
+          style: BaseTextStyles.sectionTitle.copyWith(
+            color: Colors.white,
+            height: 20 / 16,
+          ),
+        ),
       ],
     ),
   );
@@ -370,7 +400,7 @@ class SalesPageState extends State<SalesPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(p.name, style: posBold(13)),
+                Text(p.name, style: BaseTextStyles.itemTitle),
                 _stock(p),
               ],
             ),
@@ -385,15 +415,22 @@ class SalesPageState extends State<SalesPage> {
       );
 
   Widget _checkoutLabel() => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+    padding: const EdgeInsets.fromLTRB(12, 6, 10, 6),
     decoration: BoxDecoration(
       color: Colors.white,
       borderRadius: BorderRadius.circular(20),
     ),
     child: Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 4,
       children: [
-        Text(SalesStrings.checkout, style: posBold(10, BaseColor.pos)),
-        posIcon('chevronright', 14),
+        Flexible(
+          child: BaseFitText(
+            SalesStrings.checkout,
+            style: BaseTextStyles.button.copyWith(color: BaseColor.pos),
+          ),
+        ),
+        posIcon('chevronright', 13),
       ],
     ),
   );

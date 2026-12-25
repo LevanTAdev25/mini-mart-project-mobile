@@ -6,6 +6,7 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:mini_mart_flutter/base/widget/base_empty_state.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart' hide Response;
 import 'package:mini_mart_flutter/base/api/base_api.dart';
@@ -19,6 +20,7 @@ import 'package:mini_mart_flutter/core/service/session_guard.dart';
 import 'package:mini_mart_flutter/core/theme/app_theme.dart';
 import 'package:mini_mart_flutter/features/login/model/login_response.dart';
 import 'package:mini_mart_flutter/const/cashier_strings.dart';
+import 'package:mini_mart_flutter/const/base_color.dart';
 import 'package:mini_mart_flutter/const/sales_strings.dart';
 import 'package:mini_mart_flutter/features/shift/model/shift_cash.dart';
 import 'package:mini_mart_flutter/features/shift/view/shift_page.dart';
@@ -45,6 +47,32 @@ const _note = 'Thiếu 5.000 đồng khi kiểm đếm.';
 
 void main() {
   test('Cash preserves decimal values and API bounds', _testCash);
+  testWidgets(
+    'Recent orders stay in the current shift and survive missing details',
+    _testRecentOrders,
+  );
+  testWidgets('Recent orders can retry without closing the shift', (
+    tester,
+  ) async {
+    await _dashboard(tester, 'CASHIER', {
+      StringValue.apiCurrentShiftPath: [(200, _current), (200, _current)],
+      StringValue.apiOrdersPath: [(500, {}), (200, _historyPage(1, []))],
+    });
+    expect(find.text(CashierStrings.activeShift(1)), findsOneWidget);
+    expect(find.text(CashierStrings.unavailable), findsOneWidget);
+    expect(
+      tester.widget<Icon>(find.byIcon(Icons.cloud_off_outlined)).color,
+      BaseColor.returnText,
+    );
+    await _tap(tester, _button(StringValue.dashboardRetry));
+    expect(find.text(CashierStrings.noOrders), findsOneWidget);
+    expect(find.text(CashierStrings.noOrdersHint), findsOneWidget);
+    final receipt = find.descendant(
+      of: find.byType(BaseEmptyState),
+      matching: find.byIcon(Icons.receipt_long_outlined),
+    );
+    expect(tester.widget<Icon>(receipt).color, BaseColor.tetBurgundy);
+  });
   testWidgets('Admin force closes a shift with actual cash and reason', (
     tester,
   ) async {
@@ -114,6 +142,13 @@ void main() {
     expect(find.textContaining('−5.000 ₫'), findsOneWidget);
     await _tap(tester, _button(CashierStrings.submitNote));
     expect(find.text(StringValue.shiftNoteRequired), findsOneWidget);
+    expect(
+      find.widgetWithText(TextFormField, StringValue.shiftNoteRequired),
+      findsOneWidget,
+    );
+    await tester.enterText(find.byType(EditableText).last, _note);
+    await tester.pumpAndSettle();
+    expect(find.text(StringValue.shiftNoteRequired), findsNothing);
     await _dragSheet(tester);
     await tester.pumpAndSettle();
     expect(find.byType(BottomSheet), findsNothing);
@@ -183,7 +218,7 @@ Future<void> _busySheet(WidgetTester tester) async {
   expect(find.byType(BottomSheet), findsOneWidget);
   pending.complete();
   await tester.pumpAndSettle();
-  expect(find.text(StringValue.dashboardShiftOpen), findsOneWidget);
+  expect(find.text(CashierStrings.activeShift(1)), findsOneWidget);
 }
 
 void _testCash() {
@@ -194,6 +229,77 @@ void _testCash() {
   expect(ShiftCash.parseInput('-1'), isNull);
   expect(ShiftCash.parseInput('1.000,999'), isNull);
   expect(ShiftCash.format(ShiftCash.fromJson('-5000.25')), '−5.000,25');
+}
+
+Map<String, Object> _order(int id, {int shift = 1}) => {
+  'orderId': id,
+  'orderCode': 'ORD-$id',
+  'cashierId': 1,
+  'shiftId': shift,
+  'status': 'COMPLETED',
+  'createdAt': '2026-12-08T02:32:00Z',
+  'subtotal': 107000,
+  'discountTotal': 0,
+  'total': 107000,
+};
+
+Map<String, Object> _detail(int id, List<Object> payments) => {
+  ..._order(id),
+  'items': [],
+  'payments': payments,
+};
+
+Future<void> _testRecentOrders(WidgetTester tester) async {
+  final path = StringValue.apiOrdersPath;
+  final api = await _dashboard(tester, 'CASHIER', {
+    StringValue.apiCurrentShiftPath: [(200, _current)],
+    path: [
+      (
+        200,
+        _historyPage(1, [
+          _order(5, shift: 2),
+          _order(4),
+          _order(3),
+          _order(2),
+          _order(1),
+        ]),
+      ),
+    ],
+    '$path/4': [
+      (
+        200,
+        _detail(4, [
+          {'method': 'CASH', 'amount': 7000},
+          {'method': 'BANK', 'amount': 100000},
+        ]),
+      ),
+    ],
+    '$path/3': [(404, {})],
+    '$path/2': [
+      (
+        200,
+        _detail(2, [
+          {'method': 'BANK', 'amount': 107000},
+        ]),
+      ),
+    ],
+  });
+  _checkRecentOrders(api);
+}
+
+void _checkRecentOrders(_ShiftAdapter api) {
+  final requests = api.requests.where(
+    (r) => r.uri.path.startsWith(StringValue.apiOrdersPath),
+  );
+  expect(requests, hasLength(4));
+  expect(requests.first.uri.queryParameters['shiftId'], '1');
+  expect(find.text('ORD-5'), findsNothing);
+  expect(find.text('ORD-1'), findsNothing);
+  expect(find.text('ORD-3'), findsOneWidget);
+  expect(find.text('107.000 đ'), findsNWidgets(3));
+  expect(find.text('09:32 · Tiền mặt + CK'), findsOneWidget);
+  expect(find.text('09:32'), findsOneWidget);
+  expect(find.text('09:32 · Chuyển khoản'), findsOneWidget);
 }
 
 Future<void> _testBalanced(WidgetTester tester) async {
@@ -214,30 +320,106 @@ Future<void> _testBalanced(WidgetTester tester) async {
   await _tap(tester, find.text(StringValue.dashboardOpenShift));
   expect(find.text(CashierStrings.open), findsOneWidget);
   expect(find.text(StringValue.shiftPendingTitle), findsNothing);
+  await tester.enterText(find.byType(EditableText).first, '');
+  await _tap(tester, _button(CashierStrings.confirm));
+  expect(
+    find.widgetWithText(TextFormField, CashierStrings.openingRequired),
+    findsOneWidget,
+  );
   await _tap(tester, find.widgetWithText(BaseButton, '2.000.000 ₫'));
+  expect(find.text(CashierStrings.openingRequired), findsNothing);
   await _tap(tester, _button(CashierStrings.confirm));
   await _agree(tester);
   expect(api.lastBody(StringValue.apiOpenShiftPath), {'openingCash': 2000000});
+  expect(find.text(CashierStrings.noOrders), findsOneWidget);
   expect(find.byType(BottomSheet), findsNothing);
-  expect(find.text(StringValue.dashboardShiftOpen), findsOneWidget);
+  expect(find.text(CashierStrings.activeShift(1)), findsOneWidget);
   await _tap(tester, find.text(StringValue.shiftClosingTitle));
   expect(find.byType(BottomSheet), findsOneWidget);
   expect(find.byType(ShiftPage), findsNothing);
+  await _closeBalancedShift(tester, api);
+}
+
+Future<void> _closeBalancedShift(WidgetTester tester, _ShiftAdapter api) async {
   expect(find.text('100.000 ₫'), findsOneWidget);
   expect(find.text(StringValue.shiftExpectedCash), findsOneWidget);
   expect(find.text('155.000 ₫'), findsOneWidget);
   final cashField = find.byType(EditableText).first;
   expect(tester.widget<EditableText>(cashField).controller.text, isEmpty);
+  await _checkClosingErrors(tester, api);
+  await _checkCashierSizes(tester);
   await tester.enterText(cashField, '155.000');
+  await tester.pumpAndSettle();
+  expect(find.text(CashierStrings.amountLimit), findsNothing);
   await _tap(tester, _button(StringValue.shiftConfirmClose));
   await _agree(tester);
   expect(api.lastBody(StringValue.apiCloseShiftPath), {
     'shiftId': 1,
     'actualCash': 155000,
   });
-  expect(find.text(StringValue.shiftBalanced), findsOneWidget);
+  expect(find.text(CashierStrings.closedSuccessfully), findsOneWidget);
+  final check = find.byIcon(Icons.check_rounded);
+  final badge = find
+      .ancestor(of: check, matching: find.byType(DecoratedBox))
+      .first;
+  final decoration =
+      tester.widget<DecoratedBox>(badge).decoration as BoxDecoration;
+  expect(decoration.color, BaseColor.tetBurgundy);
+  expect(decoration.shape, BoxShape.circle);
+  await _checkCashierSizes(tester);
   await _tap(tester, _button(StringValue.shiftBackToDashboard));
   expect(find.text(StringValue.dashboardShiftClosed), findsOneWidget);
+  expect(find.text(CashierStrings.recentOrders), findsNothing);
+}
+
+Future<void> _checkCashierSizes(WidgetTester tester) async {
+  final original = tester.view.physicalSize;
+  for (final size in const [
+    Size(320, 568),
+    Size(360, 740),
+    Size(393, 851),
+    Size(430, 932),
+  ]) {
+    tester.view.physicalSize = size;
+    for (final scale in [1.0, 1.3]) {
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    }
+  }
+  tester.platformDispatcher.clearTextScaleFactorTestValue();
+  tester.view.physicalSize = original;
+  await tester.pumpAndSettle();
+}
+
+Future<void> _checkClosingErrors(WidgetTester tester, _ShiftAdapter api) async {
+  expect(find.text(CashierStrings.closingHint), findsOneWidget);
+  for (final (input, error) in [
+    ('', CashierStrings.closingRequired),
+    ('10,', CashierStrings.invalidAmount),
+    ('10000000000000', CashierStrings.amountLimit),
+  ]) {
+    await tester.enterText(find.byType(EditableText).first, input);
+    await tester.pumpAndSettle();
+    expect(find.text(error), findsNothing);
+    await _tap(tester, _button(StringValue.shiftConfirmClose));
+    expect(find.widgetWithText(TextFormField, error), findsOneWidget);
+    expect(find.text(StringValue.shiftInvalidCash), findsNothing);
+    expect(
+      api.requests.any((r) => r.uri.path == StringValue.apiCloseShiftPath),
+      isFalse,
+    );
+  }
+}
+
+void _expectCenteredAction(WidgetTester tester, String label) {
+  final face = find.descendant(of: _button(label), matching: find.byType(Ink));
+  final decoration = tester.widget<Ink>(face).decoration as BoxDecoration;
+  expect(decoration.boxShadow, isNull);
+  expect(
+    tester.getCenter(find.text(label)).dy,
+    closeTo(tester.getCenter(face).dy, 0.5),
+  );
 }
 
 Future<void> _testQuickAmounts(WidgetTester tester) async {
@@ -250,6 +432,8 @@ Future<void> _testQuickAmounts(WidgetTester tester) async {
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
   await tester.pumpAndSettle();
 
+  _expectCenteredAction(tester, CashierStrings.confirm);
+  _expectCenteredAction(tester, '500.000 ₫');
   final options = [
     for (final label in ['500.000 ₫', '1.000.000 ₫', '2.000.000 ₫'])
       tester.getRect(find.widgetWithText(BaseButton, label)),
@@ -281,7 +465,7 @@ Future<void> _testOpenConflict(WidgetTester tester) async {
   await _tap(tester, find.text(StringValue.dashboardOpenShift));
   await _tap(tester, _button(CashierStrings.confirm));
   await _agree(tester);
-  expect(find.text(StringValue.dashboardShiftOpen), findsOneWidget);
+  expect(find.text(CashierStrings.activeShift(1)), findsOneWidget);
   expect(find.byType(BottomSheet), findsNothing);
 }
 
@@ -416,6 +600,10 @@ Future<void> _testHistory(WidgetTester tester) async {
   expect(find.text('155.000 ₫'), findsOneWidget);
   expect(find.text('${CashierStrings.revenue}: 55.000 ₫'), findsOneWidget);
   expect(api.historyQueries.single, {'page': '1'});
+  expect(
+    find.text(CashierStrings.loaded(CashierStrings.shiftsCount(1))),
+    findsOneWidget,
+  );
   expect(find.text('Ca #01'), findsOneWidget);
   await _tap(tester, find.text('Ca #01'));
   expect(find.text('Mở ca lúc 09:00 · 08/12/2026'), findsOneWidget);
@@ -423,15 +611,25 @@ Future<void> _testHistory(WidgetTester tester) async {
   await _tap(tester, find.text('Ca #01'));
   await _tap(tester, _button(StringValue.shiftHistoryLoadMore));
   expect(api.historyQueries.last, {'page': '2'});
+  expect(find.text(CashierStrings.shiftsCount(1)), findsNWidgets(2));
   expect(find.text('Ca #01'), findsOneWidget);
   await _tap(tester, find.text('Ca #07'));
   expect(find.text('Mở ca lúc 09:00 · 07/12/2026'), findsOneWidget);
   expect(find.text('Đóng ca lúc 17:00 · 08/12/2026'), findsOneWidget);
   expect(find.text('−5.000 ₫'), findsOneWidget);
   expect(find.text(_pending['note']! as String), findsOneWidget);
-  await _tap(tester, find.text(StringValue.shiftHistoryPending));
+  await _checkEmptyHistory(tester);
   expect(api.historyQueries.last, {'page': '1', 'status': 'PENDING_APPROVAL'});
-  expect(find.text(StringValue.shiftHistoryEmpty), findsOneWidget);
+}
+
+Future<void> _checkEmptyHistory(WidgetTester tester) async {
+  await _tap(tester, _button(StringValue.shiftHistoryPending));
+  expect(find.text(CashierStrings.noMatchingShifts), findsOneWidget);
+  expect(find.text(CashierStrings.noMatchingShiftsHint), findsOneWidget);
+  expect(
+    tester.widget<Icon>(find.byIcon(Icons.event_busy_outlined)).color,
+    BaseColor.tetBurgundy,
+  );
   expect(find.text('Ca #07'), findsNothing);
 }
 
@@ -501,6 +699,7 @@ Finder _button(String label) => find.widgetWithText(BaseButton, label);
 
 Future<void> _tap(WidgetTester tester, Finder finder) async {
   await tester.ensureVisible(finder);
+  await tester.pump();
   await tester.tap(finder);
   await tester.pumpAndSettle();
   expect(tester.takeException(), isNull);
@@ -579,6 +778,7 @@ class _ShiftAdapter implements HttpClientAdapter {
     expect(options.headers['Authorization'], 'Bearer $_token');
     final path = options.uri.path;
     expect(options.method, switch (path) {
+      _ when path.startsWith(StringValue.apiOrdersPath) => 'GET',
       StringValue.apiCreateUserPath ||
       StringValue.apiCurrentShiftPath ||
       StringValue.apiPendingShiftsPath ||
@@ -588,7 +788,12 @@ class _ShiftAdapter implements HttpClientAdapter {
     final index = requests.where((request) => request.uri.path == path).length;
     requests.add(options);
     if (options.method == 'POST') await pending;
-    final (status, body) = responses[path]![index];
+    final (
+      status,
+      body,
+    ) = path == StringValue.apiOrdersPath && !responses.containsKey(path)
+        ? (200, _historyPage(1, []))
+        : responses[path]![index];
     return ResponseBody.fromString(
       jsonEncode(body),
       status,

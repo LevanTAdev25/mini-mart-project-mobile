@@ -3,6 +3,10 @@ import 'package:mini_mart_flutter/features/employee_account/view/manager_account
 import 'package:mini_mart_flutter/const/manager_account_strings.dart';
 import 'package:mini_mart_flutter/base/dialog/base_confirm_dialog.dart';
 import 'package:mini_mart_flutter/base/button/base_button.dart';
+import 'package:mini_mart_flutter/base/dialog/base_dialog.dart';
+import 'package:mini_mart_flutter/base/widget/base_skeleton.dart';
+import 'package:mini_mart_flutter/const/base_text_styles.dart';
+import 'package:mini_mart_flutter/features/dashboard/model/dashboard_access.dart';
 import 'package:mini_mart_flutter/base/widget/base_details.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
 import 'package:mini_mart_flutter/const/base_spacing.dart';
@@ -90,22 +94,38 @@ class _BaseAccountMenuState extends BaseAccountState<BaseAccountMenu> {
     child: Row(
       spacing: BaseSpacing.space12,
       children: [
-        Icon(icon, color: BaseColor.primary),
+        Icon(
+          icon,
+          color: isCashier ? BaseColor.tetBurgundy : BaseColor.primary,
+        ),
         Expanded(child: Text(label)),
       ],
     ),
   );
-  Widget _profile() => FutureBuilder<Map<String, dynamic>>(
+  Widget _profile(bool cashier) => FutureBuilder<Map<String, dynamic>>(
     future: Get.find<AuthService>().profile(),
     builder: (context, snapshot) {
       if (snapshot.hasError) {
         return const Text(StringValue.accountInfoUnavailable);
       }
-      if (!snapshot.hasData) return const LinearProgressIndicator();
+      if (!snapshot.hasData) {
+        if (!cashier) return const LinearProgressIndicator();
+        return BaseSkeleton(
+          placeholder: Row(
+            spacing: 12,
+            children: [
+              BaseSkeleton.block(width: 44, height: 44, radius: 22),
+              Expanded(child: BaseSkeleton.block(height: 16)),
+            ],
+          ),
+          child: const SizedBox(height: 44, width: double.infinity),
+        );
+      }
       final data = snapshot.data!;
       final name = (data['fullName'] as String?)?.trim() ?? '';
       final username = data['username'] as String? ?? '';
       return BaseIdentity(
+        tint: cashier ? BaseColor.tetCreamTileSurface : BaseColor.lavender,
         title: name.isEmpty ? username : name,
         subtitle: name.isEmpty ? '' : '@$username',
       );
@@ -117,39 +137,72 @@ class _BaseAccountMenuState extends BaseAccountState<BaseAccountMenu> {
     final user = Get.find<AuthService>().getToken()?.user;
     final id = user?.id;
     final role = user?.role?.trim();
+    final cashier = isCashier;
     final details = [
-      _profile(),
+      _profile(cashier),
       if (id != null) Text('${StringValue.accountUserId}: $id'),
       if (role != null && role.isNotEmpty)
         BaseBadge(
           '${StringValue.accountRole}: $role',
+          color: cashier ? BaseColor.tetCreamTileSurface : BaseColor.lavender,
           icon: Icons.badge_outlined,
         ),
     ];
 
     await showDialog<void>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: BaseColor.surface,
-        insetPadding: BaseSpacing.employeeAccountBody,
-        title: const Text(StringValue.accountInfo),
-        scrollable: true,
-        content: Column(
+      builder: (dialog) => _accountInfo(dialog, details, cashier),
+    );
+  }
+
+  Widget _accountInfo(
+    BuildContext dialogContext,
+    List<Widget> details,
+    bool cashier,
+  ) {
+    void close() => Navigator.of(dialogContext).pop();
+    if (cashier) {
+      return BaseDialog.panel(
+        child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: BaseSpacing.space12,
-          children: details,
+          children: [
+            const Text(
+              StringValue.accountInfo,
+              style: BaseTextStyles.sectionTitle,
+            ),
+            ...details,
+            BaseButton.decoratedLabel(
+              label: StringValue.accountClose,
+              onPressed: close,
+            ),
+          ],
         ),
-        actions: [
-          BaseButton.action(
-            role: BaseButtonRole.text,
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text(StringValue.accountClose),
-          ),
-        ],
-      ),
-    );
+      );
+    }
+    return _standardInfo(details, close);
   }
+
+  Widget _standardInfo(List<Widget> details, VoidCallback close) => AlertDialog(
+    backgroundColor: BaseColor.surface,
+    insetPadding: BaseSpacing.employeeAccountBody,
+    title: const Text(StringValue.accountInfo),
+    scrollable: true,
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: BaseSpacing.space12,
+      children: details,
+    ),
+    actions: [
+      BaseButton.action(
+        role: BaseButtonRole.text,
+        onPressed: close,
+        child: const Text(StringValue.accountClose),
+      ),
+    ],
+  );
 }
 
 bool get _isManager =>
@@ -159,6 +212,11 @@ bool get _isManager =>
 abstract class BaseAccountState<T extends StatefulWidget> extends State<T> {
   bool _isLoggingOut = false;
   bool get loggingOut => _isLoggingOut;
+  bool get isCashier =>
+      DashboardAccess.fromRole(
+        Get.find<AuthService>().getToken()?.user?.role,
+      ) ==
+      DashboardAccess.cashier;
 
   Future<void> changePassword() async {
     if (!Get.find<SessionGuard>().allowAction()) return;
@@ -174,7 +232,7 @@ abstract class BaseAccountState<T extends StatefulWidget> extends State<T> {
       return Get.to<bool>(() => ManagerPasswordPage(change: change));
     }
     return Get.dialog<bool>(
-      AccountDialog(change: change),
+      AccountDialog(change: change, cashier: isCashier),
       barrierDismissible: false,
     );
   }

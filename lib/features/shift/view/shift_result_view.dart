@@ -4,6 +4,7 @@ import 'package:mini_mart_flutter/const/base_color.dart';
 import 'package:mini_mart_flutter/const/base_size.dart';
 import 'package:mini_mart_flutter/const/base_spacing.dart';
 import 'package:mini_mart_flutter/const/string_value.dart';
+import 'package:mini_mart_flutter/const/cashier_strings.dart';
 import 'package:mini_mart_flutter/features/shift/model/shift.dart';
 import 'package:mini_mart_flutter/features/shift/model/shift_cash.dart';
 
@@ -11,11 +12,13 @@ List<Widget> buildShiftResult(
   BuildContext context,
   int id,
   ShiftReconciliation cash,
-  String note,
-) {
+  String note, {
+  bool cashier = false,
+}) {
+  final cashierSuccess = cashier && cash.isBalanced;
   return [
     if (cash.isBalanced)
-      _balancedCard(context, id)
+      _balancedCard(context, id, cashier)
     else ...[
       shiftHeading(
         context,
@@ -25,36 +28,39 @@ List<Widget> buildShiftResult(
       ),
       _varianceCard(context, cash.variance),
     ],
-    shiftReconciliationCard(context, cash),
+    shiftReconciliationCard(context, cash, cashierSuccess: cashierSuccess),
     if (cash.isBalanced)
-      shiftInfo(StringValue.shiftCashOnly, color: BaseColor.lime)
+      shiftInfo(
+        StringValue.shiftCashOnly,
+        color: cashierSuccess ? BaseColor.tetCreamTileSurface : BaseColor.lime,
+        iconColor: cashierSuccess ? BaseColor.tetBurgundy : BaseColor.primary,
+      )
     else
       shiftNoteCard(context, note),
   ];
 }
 
-Widget _balancedCard(BuildContext context, int id) {
+Widget _balancedCard(BuildContext context, int id, bool cashier) {
   final text = Theme.of(context).textTheme;
+  final accent = cashier ? BaseColor.tetBurgundy : BaseColor.primary;
+  final title = cashier
+      ? CashierStrings.closedSuccessfully
+      : StringValue.shiftBalanced;
   return shiftCard(
-    color: BaseColor.lavender,
+    color: cashier ? BaseColor.tetCreamTileSurface : BaseColor.lavender,
     child: Column(
       children: [
-        DecoratedBox(
-          decoration: BoxDecoration(
-            color: BaseColor.primary,
-            borderRadius: BorderRadius.circular(BaseSize.radius18),
-          ),
-          child: const Padding(
-            padding: EdgeInsets.all(BaseSpacing.space16),
-            child: Icon(Icons.check_rounded, color: BaseColor.white),
-          ),
-        ),
+        _successIcon(accent, cashier),
         const SizedBox(height: BaseSpacing.space8),
         Text(
           '${shiftCode(id).toUpperCase()} / ${StringValue.shiftClosed}',
-          style: text.labelSmall?.copyWith(color: BaseColor.primary),
+          style: text.labelSmall?.copyWith(color: accent),
         ),
-        Text(StringValue.shiftBalanced, style: BaseTextStyles.screenTitle),
+        Text(
+          title,
+          style: BaseTextStyles.screenTitle,
+          textAlign: TextAlign.center,
+        ),
         Text(
           StringValue.shiftBalancedDescription,
           textAlign: TextAlign.center,
@@ -64,6 +70,18 @@ Widget _balancedCard(BuildContext context, int id) {
     ),
   );
 }
+
+Widget _successIcon(Color accent, bool cashier) => DecoratedBox(
+  decoration: BoxDecoration(
+    color: accent,
+    shape: cashier ? BoxShape.circle : BoxShape.rectangle,
+    borderRadius: cashier ? null : BorderRadius.circular(BaseSize.radius18),
+  ),
+  child: const Padding(
+    padding: EdgeInsets.all(BaseSpacing.space16),
+    child: Icon(Icons.check_rounded, color: BaseColor.white),
+  ),
+);
 
 Widget _varianceCard(BuildContext context, int variance) {
   return shiftCard(
@@ -92,7 +110,9 @@ Widget shiftReconciliationCard(
   BuildContext context,
   ShiftReconciliation cash, {
   Widget? badge,
+  bool cashierSuccess = false,
 }) {
+  final balancedColor = cashierSuccess ? BaseColor.posGreen : BaseColor.primary;
   return shiftCard(
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -111,7 +131,7 @@ Widget shiftReconciliationCard(
           context,
           StringValue.shiftVariance,
           cash.variance,
-          amountColor: cash.isBalanced ? BaseColor.primary : BaseColor.ink,
+          amountColor: cash.isBalanced ? balancedColor : BaseColor.ink,
         ),
       ],
     ),
@@ -174,12 +194,13 @@ Widget shiftInfo(
   String message, {
   Color color = BaseColor.lavender,
   IconData icon = Icons.info_outline_rounded,
+  Color iconColor = BaseColor.primary,
 }) {
   return shiftCard(
     color: color,
     child: Row(
       children: [
-        Icon(icon, size: BaseSize.icon17, color: BaseColor.primary),
+        Icon(icon, size: BaseSize.icon17, color: iconColor),
         const SizedBox(width: BaseSpacing.space8),
         Expanded(child: Text(message)),
       ],

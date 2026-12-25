@@ -32,6 +32,9 @@ abstract final class BaseSize {
   static const loginHelpFont = 11.0;
 
   static const authHeight = 844.0;
-  static const splashLogo = 78.0;
-  static const splashProgressWidth = 140.0;
+  static const splashLogo = 104.0;
+  static const splashRadius = 26.0;
+  static const glassBorder = 1.5;
+  static const glassShadowBlur = 18.0;
+  static const glassShadowOffset = 7.0;
 }

@@ -86,16 +86,12 @@ class CatalogPage extends BaseGetWidget<ProductController> {
 
   Future<void> _detail(BuildContext context, Product product) async {
     if (!controller.hasSession) return;
-    final result =
-        await Navigator.of(
-          context,
-          rootNavigator: controller.access != DashboardAccess.cashier,
-        ).push<bool>(
-          MaterialPageRoute(
-            builder: (_) =>
-                ProductDetailPage(products: controller, product: product),
-          ),
-        );
+    final result = await Navigator.of(context, rootNavigator: true).push<bool>(
+      MaterialPageRoute(
+        builder: (_) =>
+            ProductDetailPage(products: controller, product: product),
+      ),
+    );
     if (!context.mounted) return;
     if (result != true) return;
     BaseSnackBar.success(context, ProductStrings.deactivated);

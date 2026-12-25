@@ -1,5 +1,5 @@
+import 'package:mini_mart_flutter/const/base_text_styles.dart';
 import 'package:mini_mart_flutter/base/widget/base_details.dart';
-import 'package:mini_mart_flutter/features/sales/view/sales_widgets.dart';
 import 'package:mini_mart_flutter/const/cashier_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
@@ -9,6 +9,7 @@ import 'package:mini_mart_flutter/features/shift/model/shift.dart';
 
 Widget buildShiftCurrentCard(OpenShift shift, {bool showStartTime = false}) {
   final expected = shift.expectedCash;
+  final caption = BaseTextStyles.caption.copyWith(color: BaseColor.white);
   return Container(
     padding: const EdgeInsets.all(18),
     decoration: BoxDecoration(
@@ -23,28 +24,33 @@ Widget buildShiftCurrentCard(OpenShift shift, {bool showStartTime = false}) {
         if (shift.openedAt case final openedAt? when showStartTime)
           Text(
             '${StringValue.shiftStartedAt} ${shiftTime(openedAt)}',
-            style: posText(12, color: BaseColor.white),
+            style: caption,
           ),
-        if (expected != null) ...[
-          Text(
-            StringValue.shiftExpectedCash,
-            style: posText(12, color: BaseColor.splashGold),
-          ),
-          Text(shiftMoney(expected), style: posBold(24, BaseColor.white)),
-        ],
+        if (expected != null) ..._expectedAmount(expected),
         Text(
           '${StringValue.shiftOpeningCash}: ${shiftMoney(shift.openingCash)}',
-          style: posText(12, color: BaseColor.white),
+          style: caption,
         ),
         if (expected != null)
           Text(
             '${CashierStrings.revenue}: ${shiftMoney(expected - shift.openingCash)}',
-            style: posText(12, color: BaseColor.white),
+            style: caption,
           ),
       ],
     ),
   );
 }
+
+List<Widget> _expectedAmount(int expected) => [
+  Text(
+    StringValue.shiftExpectedCash,
+    style: BaseTextStyles.caption.copyWith(color: BaseColor.splashGold),
+  ),
+  Text(
+    shiftMoney(expected),
+    style: BaseTextStyles.metric.copyWith(color: BaseColor.white),
+  ),
+];
 
 Widget _currentTitle(int id) => Wrap(
   spacing: 10,
@@ -53,7 +59,7 @@ Widget _currentTitle(int id) => Wrap(
   children: [
     Text(
       '${CashierStrings.currentShift} #$id',
-      style: posBold(15, BaseColor.white),
+      style: BaseTextStyles.itemTitle.copyWith(color: BaseColor.white),
     ),
     const BaseBadge(StringValue.shiftActiveStatus, color: BaseColor.posMint),
   ],

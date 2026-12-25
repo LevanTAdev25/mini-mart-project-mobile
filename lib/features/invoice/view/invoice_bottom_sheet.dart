@@ -1,4 +1,5 @@
 import 'package:mini_mart_flutter/features/invoice/view/manager_invoice_detail.dart';
+import 'package:mini_mart_flutter/const/base_text_styles.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:mini_mart_flutter/base/api/base_api.dart';
@@ -53,13 +54,14 @@ Widget invoiceContent(
   bool sheet = false,
 }) {
   if (controller.isShowLoading.value) {
-    return const LinearProgressIndicator(color: BaseColor.pos);
+    return saleSkeleton(rows: 4, icon: false);
   }
   final order = controller.detail.value;
   if (order == null) {
     return BaseNotice(
       controller.error.value ?? InvoiceStrings.error,
       retry: controller.retry,
+      cashier: !controller.canRefund,
     );
   }
   if (controller.canRefund) {
@@ -69,9 +71,9 @@ Widget invoiceContent(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     spacing: 12,
     children: [
-      if (sheet) Text(InvoiceStrings.detail, style: posBold(18)),
+      if (sheet) Text(InvoiceStrings.detail, style: BaseTextStyles.screenTitle),
       _invoiceSummary(order),
-      Text(CashierStrings.soldItems, style: posBold(14)),
+      Text(CashierStrings.soldItems, style: BaseTextStyles.sectionTitle),
       _items(order),
       _payment(order),
       ..._invoiceActions(context, controller, order),
@@ -91,11 +93,8 @@ List<Widget> _invoiceActions(
   InvoiceController controller,
   Invoice order,
 ) => [
-  if (order.status == 'COMPLETED')
-    Text(
-      CashierStrings.returnHelp,
-      style: posText(12, color: BaseColor.posMuted),
-    ),
+  if (!controller.canRefund && order.status == 'COMPLETED')
+    Text(CashierStrings.returnHelp, style: BaseTextStyles.caption),
   if (InvoicePdf.supported)
     saleAction(
       InvoiceStrings.save,
@@ -113,7 +112,7 @@ Widget _invoiceSummary(Invoice order) => Column(
     Row(
       spacing: 8,
       children: [
-        Expanded(child: Text(order.code, style: posBold(15))),
+        Expanded(child: Text(order.code, style: BaseTextStyles.itemTitle)),
         Flexible(
           child: BaseBadge(
             InvoiceStrings.status(order.status),
@@ -126,7 +125,7 @@ Widget _invoiceSummary(Invoice order) => Column(
     ),
     Text(
       '${InvoiceStrings.time(order.createdAt)} · ${InvoiceStrings.staff(order.cashierId, order.shiftId)}',
-      style: posText(12, color: BaseColor.posMuted),
+      style: BaseTextStyles.caption,
     ),
   ],
 );
@@ -138,10 +137,7 @@ Widget _items(Invoice order) => salePanel(
     children: [
       for (final item in order.items) ...[
         saleRow(item.product, saleMoney(item.total), strong: true),
-        Text(
-          InvoiceStrings.quantity(item),
-          style: posText(12, color: BaseColor.posMuted),
-        ),
+        Text(InvoiceStrings.quantity(item), style: BaseTextStyles.caption),
         const Divider(color: BaseColor.posLine),
       ],
       saleRow(InvoiceStrings.subtotal, saleMoney(order.subtotal)),

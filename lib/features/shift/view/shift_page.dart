@@ -126,6 +126,9 @@ class ShiftPage extends BaseGetWidget<ShiftController> {
                   error,
                   color: BaseColor.pink,
                   icon: Icons.error_outline,
+                  iconColor: shiftAccess == DashboardAccess.cashier
+                      ? BaseColor.returnText
+                      : BaseColor.primary,
                 ),
             ],
           ),
@@ -143,6 +146,7 @@ class ShiftPage extends BaseGetWidget<ShiftController> {
         controller.current!.id,
         controller.result!,
         controller.submittedNote,
+        cashier: shiftAccess == DashboardAccess.cashier,
       ),
       ShiftScreen.pending => buildPendingShifts(
         context,
@@ -236,9 +240,11 @@ class ShiftPage extends BaseGetWidget<ShiftController> {
         shape: RoundedRectangleBorder(borderRadius: radius),
         title: Text(title, style: BaseTextStyles.itemTitle),
         subtitle: Text(subtitle),
-        trailing: const Icon(
+        trailing: Icon(
           Icons.chevron_right_rounded,
-          color: BaseColor.primary,
+          color: shiftAccess == DashboardAccess.cashier
+              ? BaseColor.tetBurgundy
+              : BaseColor.primary,
         ),
         onTap: onTap,
       ),

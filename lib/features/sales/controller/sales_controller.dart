@@ -35,6 +35,11 @@ class SalesController extends BaseGetxController {
   final cart = <int, SaleLine>{}.obs;
   final shiftId = RxnInt();
   final pending = Rxn<SaleAttempt>();
+  bool _sendingNewOrder = false;
+  SaleAttempt? get checkoutPending =>
+      isCashier && isLoadingOverlay.value && _sendingNewOrder
+      ? null
+      : pending.value;
   final loadError = RxnString();
   final checkoutError = RxnString();
   final query = ''.obs;
@@ -195,7 +200,6 @@ class SalesController extends BaseGetxController {
   }
 
   Future<bool> _verifyCart(int shift) async {
-    isLoadingOverlay.value = true;
     var stage = SalesStrings.shiftError;
     try {
       final current = await _shifts.current();
@@ -213,8 +217,6 @@ class SalesController extends BaseGetxController {
     } catch (failure) {
       checkoutError.value = message(failure, stage);
       return false;
-    } finally {
-      isLoadingOverlay.value = false;
     }
   }
 
@@ -253,7 +255,24 @@ class SalesController extends BaseGetxController {
   }) async {
     if (!canAct || isLoadingOverlay.value || isShowLoading.value) return null;
     final existing = pending.value;
-    if (existing != null) return _send(existing, saved: true);
+    _sendingNewOrder = existing == null;
+    isLoadingOverlay.value = true;
+    checkoutError.value = null;
+    try {
+      if (existing != null) return await _send(existing, saved: true);
+      return await _submitNew(method, cash, discount, reason);
+    } finally {
+      _sendingNewOrder = false;
+      isLoadingOverlay.value = false;
+    }
+  }
+
+  Future<SaleReceipt?> _submitNew(
+    SalePayment method,
+    int? cash,
+    String discount,
+    String reason,
+  ) async {
     final shift = shiftId.value;
     if (shift == null || cart.isEmpty || !ShiftCash.isValidAmount(total)) {
       return null;
@@ -283,6 +302,11 @@ class SalesController extends BaseGetxController {
     return _send(attempt, saved: false);
   }
 
+  static String? validateSplitCash(int? cash, int due) {
+    if (cash == null || cash <= 0 || cash >= due) return SalesStrings.splitHint;
+    return null;
+  }
+
   String? _validate(SalePayment method, int? cash, int? due, String reason) {
     if (due == null) return SalesStrings.discountError;
     if (due < total) {
@@ -292,10 +316,7 @@ class SalesController extends BaseGetxController {
       }
     }
     if (due == 0) return null;
-    if (method == SalePayment.split &&
-        (cash == null || cash <= 0 || cash >= due)) {
-      return SalesStrings.splitHint;
-    }
+    if (method == SalePayment.split) return validateSplitCash(cash, due);
     if (method == SalePayment.vietQr && ShiftCash.toJson(due) is! int) {
       return SalesStrings.qrInvalid;
     }
@@ -322,8 +343,6 @@ class SalesController extends BaseGetxController {
   }
 
   Future<SaleReceipt?> _send(SaleAttempt attempt, {required bool saved}) async {
-    isLoadingOverlay.value = true;
-    checkoutError.value = null;
     try {
       if (!saved) await _sales.save(_accountId!, attempt);
       pending.value = attempt;
@@ -341,8 +360,6 @@ class SalesController extends BaseGetxController {
     } catch (failure) {
       await _handleCheckoutFailure(failure);
       return null;
-    } finally {
-      isLoadingOverlay.value = false;
     }
   }
 

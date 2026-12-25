@@ -1,6 +1,14 @@
+import 'package:flutter/cupertino.dart'
+    show
+        CupertinoActivityIndicator,
+        CupertinoSliverRefreshControl,
+        RefreshIndicatorMode;
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:mini_mart_flutter/base/appbar/base_account_menu.dart';
 import 'package:mini_mart_flutter/base/responsive/base_adaptive_grid.dart';
+import 'package:mini_mart_flutter/base/responsive/base_adaptive_row.dart';
+import 'package:mini_mart_flutter/base/responsive/base_content.dart';
+import 'package:mini_mart_flutter/const/base_text_styles.dart';
 import 'package:mini_mart_flutter/const/manager_home_strings.dart';
 import 'package:mini_mart_flutter/const/cashier_strings.dart';
 import 'package:mini_mart_flutter/base/responsive/base_fit_text.dart';
@@ -15,6 +23,8 @@ import 'package:get/get.dart';
 import 'package:mini_mart_flutter/base/appbar/base_app_bar.dart';
 import 'package:mini_mart_flutter/base/navigation/base_bottom_navigation.dart';
 import 'package:mini_mart_flutter/base/widget/base_snack_bar.dart';
+import 'package:mini_mart_flutter/base/widget/base_details.dart';
+import 'package:mini_mart_flutter/base/widget/base_empty_state.dart';
 import 'package:mini_mart_flutter/base/widget/base_widget.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
 import 'package:mini_mart_flutter/const/base_size.dart';
@@ -31,6 +41,7 @@ import 'package:mini_mart_flutter/src/string_icon.dart';
 
 import 'package:mini_mart_flutter/features/invoice/binding/invoice_binding.dart';
 import 'package:mini_mart_flutter/features/invoice/controller/invoice_controller.dart';
+import 'package:mini_mart_flutter/features/invoice/model/invoice.dart';
 import 'package:mini_mart_flutter/features/invoice/view/invoice_history_page.dart';
 import 'package:mini_mart_flutter/features/sales/binding/sales_binding.dart';
 import 'package:mini_mart_flutter/features/sales/controller/sales_controller.dart';

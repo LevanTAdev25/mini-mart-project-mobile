@@ -1,6 +1,8 @@
-import 'package:mini_mart_flutter/base/dialog/base_confirm_dialog.dart';
+import 'package:mini_mart_flutter/const/base_text_styles.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:mini_mart_flutter/base/dialog/base_confirm_dialog.dart';
+import 'package:mini_mart_flutter/base/dialog/base_dialog.dart';
 import 'package:get/get.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
 import 'package:mini_mart_flutter/const/sales_strings.dart';
@@ -54,17 +56,40 @@ class _VietQrPageState extends State<VietQrPage> {
 
   Future<void> _cancel() async {
     _confirming = true;
-    final yes = await showBaseConfirm(
-      context,
-      title: SalesStrings.qrCancelAsk,
-      icon: Icons.qr_code_2_outlined,
-      cancelLabel: SalesStrings.qrKeep,
-      confirmLabel: SalesStrings.cancel,
-      danger: true,
-    );
+    final yes = widget.sales.isCashier
+        ? await showDialog<bool>(context: context, builder: _cashierCancel) ==
+              true
+        : await showBaseConfirm(
+            context,
+            title: SalesStrings.qrCancelAsk,
+            icon: Icons.qr_code_2_outlined,
+            cancelLabel: SalesStrings.qrKeep,
+            confirmLabel: SalesStrings.cancel,
+            danger: true,
+          );
     _confirming = false;
     if (mounted && yes) await _check(cancel: true);
   }
+
+  Widget _cashierCancel(BuildContext dialog) => BaseDialog.panel(
+    child: Column(
+      spacing: 12,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Text(
+          SalesStrings.qrCancelAsk,
+          textAlign: TextAlign.center,
+          style: BaseTextStyles.sectionTitle,
+        ),
+        saleAction(SalesStrings.cancel, () => Navigator.pop(dialog, true)),
+        saleAction(
+          SalesStrings.qrKeep,
+          () => Navigator.pop(dialog, false),
+          secondary: true,
+        ),
+      ],
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -82,14 +107,17 @@ class _VietQrPageState extends State<VietQrPage> {
     return saleLayout(
       context,
       title: SalesStrings.qrTitle,
-      subtitle: qr.code,
+      subtitle: widget.sales.isCashier ? null : qr.code,
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: salePanel(
           Column(
             spacing: 14,
             children: [
-              Text(saleMoney(qr.bankAmount), style: posBold(24, BaseColor.pos)),
+              Text(
+                saleMoney(qr.bankAmount),
+                style: BaseTextStyles.metric.copyWith(color: BaseColor.pos),
+              ),
               if (!remaining.isNegative)
                 Image.network(
                   qr.url,
@@ -120,7 +148,10 @@ class _VietQrPageState extends State<VietQrPage> {
       spacing: 12,
       children: [
         if (error != null)
-          Text(error, style: posText(12, color: BaseColor.pos)),
+          Text(
+            error,
+            style: BaseTextStyles.caption.copyWith(color: BaseColor.pos),
+          ),
         if (busy) const LinearProgressIndicator(),
         saleAction(
           SalesStrings.qrReload,

@@ -1,3 +1,4 @@
+import 'package:mini_mart_flutter/const/base_text_styles.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:mini_mart_flutter/base/appbar/base_account_menu.dart';
@@ -32,7 +33,6 @@ class _ProfilePageState extends BaseAccountState<ProfilePage> {
       child: saleLayout(
         context,
         title: CashierStrings.profile,
-        subtitle: CashierStrings.info,
         onBack: widget.onBack,
         body: ListView(
           padding: const EdgeInsets.symmetric(horizontal: 18),
@@ -55,7 +55,7 @@ class _ProfilePageState extends BaseAccountState<ProfilePage> {
   );
 
   Widget _identity(ProfileController c) {
-    if (c.isShowLoading.value) return const LinearProgressIndicator();
+    if (c.isShowLoading.value) return salePanel(saleSkeleton());
     if (c.failed.value) {
       return salePanel(
         Column(
@@ -82,27 +82,42 @@ class _ProfilePageState extends BaseAccountState<ProfilePage> {
     child: Row(
       spacing: 14,
       children: [
-        CircleAvatar(
-          radius: 26,
-          backgroundColor: BaseColor.splashCream,
-          child: Text(c.initials, style: posBold(18, BaseColor.pos)),
-        ),
+        _avatar(c.initials),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: 4,
             children: [
-              Text(c.name, style: posBold(17, BaseColor.white)),
+              Text(
+                c.name,
+                style: BaseTextStyles.sectionTitle.copyWith(
+                  color: BaseColor.white,
+                ),
+              ),
               if (c.username.isNotEmpty)
                 Text(
                   '@${c.username}',
-                  style: posText(13, color: BaseColor.white),
+                  style: BaseTextStyles.body.copyWith(color: BaseColor.white),
                 ),
-              Text(c.role, style: posBold(10, BaseColor.splashGold)),
+              Text(
+                c.role,
+                style: BaseTextStyles.caption.copyWith(
+                  color: BaseColor.splashGold,
+                ),
+              ),
             ],
           ),
         ),
       ],
+    ),
+  );
+
+  Widget _avatar(String initials) => CircleAvatar(
+    radius: 26,
+    backgroundColor: BaseColor.splashCream,
+    child: Text(
+      initials,
+      style: BaseTextStyles.screenTitle.copyWith(color: BaseColor.pos),
     ),
   );
 
@@ -172,8 +187,11 @@ class _ProfilePageState extends BaseAccountState<ProfilePage> {
         backgroundColor: BaseColor.loginCanvas,
         child: Icon(icon, size: 20, color: BaseColor.pos),
       ),
-      title: Text(title, style: posBold(14, titleColor)),
-      subtitle: Text(subtitle, style: posText(11, color: BaseColor.posMuted)),
+      title: Text(
+        title,
+        style: BaseTextStyles.itemTitle.copyWith(color: titleColor),
+      ),
+      subtitle: Text(subtitle, style: BaseTextStyles.caption),
       trailing: const Icon(
         Icons.chevron_right,
         color: BaseColor.posMuted,
