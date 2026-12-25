@@ -110,6 +110,10 @@ class ShiftHistoryController extends BaseGetxController {
     await _reset();
   }
 
+  Future<void> refreshHistory() async {
+    await Future.wait([loadStaff(), reload()]);
+  }
+
   Future<void> reload() async {
     final role = Get.find<AuthService>().getToken()?.user?.role;
     await Future.wait([

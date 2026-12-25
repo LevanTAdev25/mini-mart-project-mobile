@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:mini_mart_flutter/base/widget/base_liquid_fill.dart';
+import 'package:mini_mart_flutter/base/widget/base_liquid_drain.dart';
 import 'package:mini_mart_flutter/features/inventory/inventory_binding.dart';
 import 'package:mini_mart_flutter/features/inventory/view/inventory_page.dart';
 import 'package:get/get.dart';
@@ -8,6 +8,7 @@ import 'package:mini_mart_flutter/features/role/view/role_page.dart';
 import 'package:mini_mart_flutter/core/routes/app_pages.dart';
 import 'package:mini_mart_flutter/core/routes/session_middleware.dart';
 import 'package:mini_mart_flutter/features/dashboard/binding/dashboard_binding.dart';
+import 'package:mini_mart_flutter/features/dashboard/controller/dashboard_controller.dart';
 import 'package:mini_mart_flutter/features/dashboard/view/dashboard.dart';
 import 'package:mini_mart_flutter/features/employee_account/binding/employee_account_binding.dart';
 import 'package:mini_mart_flutter/features/employee_account/view/staff_page.dart';
@@ -31,6 +32,8 @@ import 'package:mini_mart_flutter/features/splash/view/splash_page.dart';
 
 class AppRoutes {
   static final String initial = AppPages.initial;
+  static Future<void> _dashboardReady() =>
+      Get.find<DashboardController>().initialLoad;
   static final pages = [
     GetPage(
       name: AppPages.initial,
@@ -47,7 +50,10 @@ class AppRoutes {
       name: AppPages.dashboard,
       page: () => const DashboardPage(),
       binding: DashboardBinding(),
-      middlewares: [SessionMiddleware(), _SplashMiddleware()],
+      middlewares: [
+        SessionMiddleware(),
+        _SplashMiddleware(ready: _dashboardReady),
+      ],
     ),
     GetPage(
       name: AppPages.roles,
@@ -125,38 +131,25 @@ class AppRoutes {
 }
 
 class _SplashMiddleware extends GetMiddleware {
+  _SplashMiddleware({this.ready});
+
+  final Future<void> Function()? ready;
+
   @override
   GetPage? onPageCalled(GetPage? page) {
     if (Get.currentRoute != AppPages.initial) return page;
     return page?.copy(
-      customTransition: _SplashReveal(),
-      transitionDuration: _SplashReveal.duration,
+      customTransition: _SplashReveal(ready),
+      transitionDuration: Duration.zero,
     );
   }
 }
 
+/// The page appears at once under the splash water, which drains on its own.
 class _SplashReveal extends CustomTransition {
-  static const _holdMs = 200;
-  static const _drainMs = 1200;
-  static const duration = Duration(milliseconds: _holdMs + _drainMs);
-  static const _drain = Interval(
-    _holdMs / (_holdMs + _drainMs),
-    1,
-    curve: Cubic(0.28, 0.18, 0.72, 0.82),
-  );
+  _SplashReveal(this.ready);
 
-  Animation<double>? _routeAnimation;
-  late Widget _overlay;
-
-  Widget _wave(Animation<double> animation) {
-    if (identical(animation, _routeAnimation)) return _overlay;
-    _routeAnimation = animation;
-    final level = ReverseAnimation(animation.drive(CurveTween(curve: _drain)));
-    return _overlay = ClipPath(
-      clipper: BaseLiquidFill(level, draining: true),
-      child: const RepaintBoundary(child: SplashPage.background),
-    );
-  }
+  final Future<void> Function()? ready;
 
   @override
   Widget buildTransition(
@@ -171,7 +164,7 @@ class _SplashReveal extends CustomTransition {
       fit: StackFit.expand,
       children: [
         RepaintBoundary(child: child),
-        if (!animation.isCompleted) _wave(animation),
+        BaseLiquidDrain(ready: ready, child: SplashPage.background),
       ],
     );
   }

@@ -98,6 +98,18 @@ class ShiftController extends BaseGetxController {
     openingCash.text = ShiftCash.format(amount);
   }
 
+  Future<void> refreshScreen() async {
+    if (busy || isClosed) return;
+    switch (screen.value) {
+      case ShiftScreen.pending:
+        await showPending();
+      case ShiftScreen.active || ShiftScreen.loadError || ShiftScreen.opening:
+        await loadCurrent();
+      default:
+        return;
+    }
+  }
+
   Future<void> loadCurrent() async {
     screen.value = ShiftScreen.loading;
     error.value = null;

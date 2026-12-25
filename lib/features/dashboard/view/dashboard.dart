@@ -1,15 +1,10 @@
-import 'package:flutter/cupertino.dart'
-    show
-        CupertinoActivityIndicator,
-        CupertinoSliverRefreshControl,
-        RefreshIndicatorMode;
+import 'package:mini_mart_flutter/base/widget/base_hero_greeting.dart';
+import 'package:mini_mart_flutter/base/widget/base_hero_page.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:mini_mart_flutter/base/appbar/base_account_menu.dart';
 import 'package:mini_mart_flutter/base/responsive/base_adaptive_grid.dart';
 import 'package:mini_mart_flutter/base/responsive/base_adaptive_row.dart';
-import 'package:mini_mart_flutter/base/responsive/base_content.dart';
 import 'package:mini_mart_flutter/const/base_text_styles.dart';
-import 'package:mini_mart_flutter/const/manager_home_strings.dart';
 import 'package:mini_mart_flutter/const/cashier_strings.dart';
 import 'package:mini_mart_flutter/base/responsive/base_fit_text.dart';
 import 'package:mini_mart_flutter/features/sales/view/sales_widgets.dart';
@@ -17,6 +12,7 @@ import 'package:mini_mart_flutter/const/sales_strings.dart';
 import 'package:mini_mart_flutter/features/dashboard/view/profile_page.dart';
 import 'package:mini_mart_flutter/features/shift/view/shift_bottom_sheet.dart';
 import 'package:mini_mart_flutter/const/inventory_strings.dart';
+import 'package:mini_mart_flutter/base/widget/base_network_refresh.dart';
 import 'package:flutter/material.dart';
 import 'package:mini_mart_flutter/base/button/base_button.dart';
 import 'package:get/get.dart';

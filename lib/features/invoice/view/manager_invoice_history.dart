@@ -53,6 +53,7 @@ class ManagerInvoiceHistory extends StatelessWidget {
   );
 
   Widget _history() => RefreshIndicator(
+    color: BaseColor.tetBurgundy,
     onRefresh: controller.reload,
     child: NotificationListener<ScrollNotification>(
       onNotification: (event) {

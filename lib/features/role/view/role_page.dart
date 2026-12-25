@@ -19,9 +19,13 @@ class RolePage extends BaseGetWidget<RoleController> {
   const RolePage({super.key});
 
   @override
+  RefreshCallback? get networkRefresh => controller.load;
+
+  @override
   Widget buildWidgets() => buildLoadingOverlay(
     () => Builder(
       builder: (context) => RefreshIndicator(
+        color: BaseColor.tetBurgundy,
         onRefresh: controller.load,
         child: ScrollConfiguration(
           behavior: ScrollConfiguration.of(

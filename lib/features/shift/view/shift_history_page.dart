@@ -25,6 +25,9 @@ class ShiftHistoryPage extends BaseGetWidget<ShiftHistoryController> {
   const ShiftHistoryPage({super.key});
 
   @override
+  RefreshCallback? get networkRefresh => controller.refreshHistory;
+
+  @override
   Widget buildWidgets() => Builder(
     builder: (context) {
       if (shiftAccess == DashboardAccess.manager) {
@@ -52,6 +55,7 @@ class ShiftHistoryPage extends BaseGetWidget<ShiftHistoryController> {
     final header = _listHeader();
     final footer = _listFooter(entries.isEmpty);
     return RefreshIndicator(
+      color: BaseColor.tetBurgundy,
       onRefresh: controller.reload,
       child: ListView.separated(
         physics: const AlwaysScrollableScrollPhysics(),

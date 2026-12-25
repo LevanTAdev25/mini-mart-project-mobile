@@ -49,6 +49,12 @@ class SalesReportPage extends BaseGetWidget<SalesReportController> {
   SalesReportController get controller => tabController ?? super.controller;
 
   @override
+  RefreshCallback? get networkRefresh => controller.refreshTab;
+
+  @override
+  bool get networkBusy => controller.tabLoading;
+
+  @override
   Widget buildWidgets() => Builder(
     builder: (context) => ManagerPageLayout(
       title: ReportStrings.title,

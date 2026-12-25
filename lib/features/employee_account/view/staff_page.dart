@@ -25,8 +25,12 @@ class StaffPage extends BaseGetWidget<EmployeeAccountController> {
   const StaffPage({super.key});
 
   @override
+  RefreshCallback? get networkRefresh => controller.loadStaff;
+
+  @override
   Widget buildWidgets() => Builder(
     builder: (context) => RefreshIndicator(
+      color: BaseColor.tetBurgundy,
       onRefresh: controller.loadStaff,
       child: ScrollConfiguration(
         behavior: ScrollConfiguration.of(

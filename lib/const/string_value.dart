@@ -1,6 +1,14 @@
 import 'package:mini_mart_flutter/const/base_font.dart';
 
 abstract final class StringValue {
+  static const connectionLostTitle = 'Mất kết nối mạng';
+  static const serverNotReadyTitle = 'Máy chủ chưa sẵn sàng';
+  static const serverNotReadyMessage =
+      'Hệ thống đang khởi động hoặc đang bận. Vui lòng thử lại sau giây lát.';
+  static const rateLimitTitle = 'Vui lòng chờ một chút';
+  static const networkOffline = 'Không có kết nối Internet';
+  static const networkUnavailable = 'Chưa kết nối được với máy chủ Mini Mart';
+  static const networkRestored = 'Đã kết nối lại';
   static String forceClosePath(int id) => '/api/shifts/$id/force-close';
   static const apiRoles = '/api/roles';
   static const apiVietQr = '/api/payments/vietqr';

@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:mini_mart_flutter/core/service/network_status_service.dart';
 import 'package:flutter/material.dart';
 import 'package:mini_mart_flutter/base/api/base_api.dart';
 import 'package:get/get.dart';
@@ -85,6 +86,10 @@ class SessionGuard extends GetxService with WidgetsBindingObserver {
     while (!isClosed &&
         generation == _authService.generation &&
         !isExpiring(token)) {
+      final recovery = Get.isRegistered<NetworkStatusService>()
+          ? Get.find<NetworkStatusService>().recovery
+          : null;
+      final attempt = recovery?.value;
       checking.value = true;
       try {
         await refreshOrSignIn(BaseApi().dio, token);
@@ -102,7 +107,7 @@ class SessionGuard extends GetxService with WidgetsBindingObserver {
           return false;
         }
         checking.value = false;
-        if (!await _retry(error)) return false;
+        if (!await _retry(error, recovery, attempt)) return false;
       } finally {
         checking.value = false;
       }
@@ -114,27 +119,72 @@ class SessionGuard extends GetxService with WidgetsBindingObserver {
       DashboardAccess.fromRole(_authService.getToken()?.user?.role) ==
       DashboardAccess.cashier;
 
-  Future<bool> _retry(Object error) async {
+  /// A timeout means a slow server; only a failed connection means offline.
+  (String, String, IconData) _problem(Object error) {
+    final dio = error is DioException ? error : null;
+    if (dio?.response?.statusCode == 429) {
+      return (
+        StringValue.rateLimitTitle,
+        StringValue.apiRateLimit,
+        Icons.hourglass_top_rounded,
+      );
+    }
+    if (dio?.type == DioExceptionType.connectionError) {
+      return (
+        StringValue.connectionLostTitle,
+        StringValue.loginConnectionError,
+        Icons.wifi_off_rounded,
+      );
+    }
+    return (
+      StringValue.serverNotReadyTitle,
+      StringValue.serverNotReadyMessage,
+      Icons.cloud_off_rounded,
+    );
+  }
+
+  Future<bool> _retry(
+    Object error,
+    ValueNotifier<int>? recovery,
+    int? attempt,
+  ) async {
     final status = error is DioException ? error.response?.statusCode : null;
+    final (title, message, icon) = _problem(error);
+    final dialog = PopScope<bool>(
+      canPop: false,
+      child: BaseDialog(
+        cashier: true,
+        title: title,
+        message: message,
+        icon: icon,
+        actionLabel: StringValue.dashboardRetry,
+        onAction: () => Get.back(result: true),
+      ),
+    );
+    if (status != null || recovery == null) {
+      return await Get.dialog<bool>(dialog, barrierDismissible: false) ?? false;
+    }
+    if (attempt != recovery.value) return true;
     return await Get.dialog<bool>(
-          PopScope(
-            canPop: false,
-            child: BaseDialog(
-              cashier: _isCashier,
-              title: StringValue.apiClientError,
-              message: switch (status) {
-                429 => StringValue.apiRateLimit,
-                null => StringValue.loginConnectionError,
-                _ => StringValue.apiServerError,
-              },
-              icon: Icons.sync_problem,
-              actionLabel: StringValue.dashboardRetry,
-              onAction: () => Get.back(result: true),
-            ),
+          ValueListenableBuilder<int>(
+            valueListenable: recovery,
+            child: dialog,
+            builder: (context, current, child) {
+              if (attempt != current) _resumeRetry(context);
+              return child!;
+            },
           ),
           barrierDismissible: false,
         ) ??
         false;
+  }
+
+  void _resumeRetry(BuildContext context) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (context.mounted && ModalRoute.of(context)?.isCurrent == true) {
+        Navigator.of(context).pop(true);
+      }
+    });
   }
 
   Future<void> refreshOrSignIn(Dio dio, String token) async {

@@ -1,5 +1,6 @@
 import 'package:mini_mart_flutter/base/dialog/base_confirm_dialog.dart';
 import 'package:mini_mart_flutter/const/confirm_strings.dart';
+import 'package:mini_mart_flutter/base/widget/base_network_refresh.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -47,7 +48,12 @@ class _ManagerBatchDetailPageState extends State<ManagerBatchDetailPage> {
       : widget.controller.batchMovements(row.id!);
 
   @override
-  Widget build(BuildContext context) => ManagerProductScaffold(
+  Widget build(BuildContext context) => BaseNetworkRefresh(
+    refresh: () async => setState(() => _movements = _loadMovements()),
+    child: _details(context),
+  );
+
+  Widget _details(BuildContext context) => ManagerProductScaffold(
     title: _isExpired
         ? StockStrings.expiredBatchTitle
         : StockStrings.batchDetailTitle,
@@ -720,7 +726,15 @@ class _ManagerBatchPickerPageState extends State<ManagerBatchPickerPage> {
   bool get _canLeave => _productId == null || widget.initialBatch != null;
 
   @override
-  Widget build(BuildContext context) => PopScope<Object?>(
+  Widget build(BuildContext context) =>
+      BaseNetworkRefresh(refresh: _recover, child: _picker());
+
+  Future<void> _recover() async {
+    if (_productId == null) return _products.load();
+    setState(() => _batches = _loadBatches());
+  }
+
+  Widget _picker() => PopScope<Object?>(
     canPop: _canLeave,
     onPopInvokedWithResult: (didPop, _) {
       if (!didPop) _clearProduct();

@@ -24,6 +24,9 @@ class InvoiceHistoryPage extends BaseGetWidget<InvoiceController> {
   const InvoiceHistoryPage({super.key});
 
   @override
+  RefreshCallback? get networkRefresh => controller.reload;
+
+  @override
   Widget buildWidgets() => Builder(
     builder: (context) {
       if (!controller.isCashierHistory) {
@@ -43,6 +46,7 @@ class InvoiceHistoryPage extends BaseGetWidget<InvoiceController> {
       Obx(_statusFilters),
       Expanded(
         child: RefreshIndicator(
+          color: BaseColor.tetBurgundy,
           onRefresh: controller.reload,
           child: NotificationListener<ScrollNotification>(
             onNotification: (event) {

@@ -1,4 +1,7 @@
 abstract final class BaseSize {
+  static const double loading = 52;
+  static const double loadingInset = 10;
+  static const double loadingDot = 8;
   static const contentMaxWidth = 560.0;
   static const dashboardFooterMaxWidth = 600.0;
   static const loginContentMaxWidth = 420.0;

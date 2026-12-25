@@ -1,6 +1,7 @@
 import 'package:mini_mart_flutter/base/dialog/base_confirm_dialog.dart';
 import 'package:mini_mart_flutter/const/confirm_strings.dart';
 import 'package:mini_mart_flutter/const/base_text_styles.dart';
+import 'package:mini_mart_flutter/base/widget/base_network_refresh.dart';
 import 'package:flutter/material.dart';
 import 'package:mini_mart_flutter/base/button/base_button.dart';
 import 'package:mini_mart_flutter/base/form/base_money_input_formatter.dart';
@@ -47,19 +48,24 @@ Future<void> showShiftSheet(BuildContext context, {int? closingId}) =>
       (context) => GetBuilder<ShiftSheetController>(
         global: false,
         init: ShiftSheetController(ShiftRepository(BaseApi().dio)),
-        builder: (controller) => Obx(() {
-          final screen = controller.screen.value;
-          if (closingId != null &&
-              (screen == ShiftScreen.opening ||
-                  screen == ShiftScreen.closing &&
-                      controller.current?.id != closingId)) {
-            return saleAction(
-              StringValue.dashboardRetry,
-              () => Navigator.pop(context),
-            );
-          }
-          return _content(context, controller);
-        }),
+        builder: (controller) => BaseNetworkRefresh(
+          controller: controller,
+          busy: () => controller.screen.value == ShiftScreen.loading,
+          refresh: controller.refreshScreen,
+          child: Obx(() {
+            final screen = controller.screen.value;
+            if (closingId != null &&
+                (screen == ShiftScreen.opening ||
+                    screen == ShiftScreen.closing &&
+                        controller.current?.id != closingId)) {
+              return saleAction(
+                StringValue.dashboardRetry,
+                () => Navigator.pop(context),
+              );
+            }
+            return _content(context, controller);
+          }),
+        ),
       ),
       dismissible: true,
     );

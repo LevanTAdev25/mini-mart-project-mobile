@@ -1,6 +1,7 @@
 import 'package:mini_mart_flutter/base/form/base_dropdown.dart';
 import 'package:mini_mart_flutter/base/dialog/base_confirm_dialog.dart';
 import 'package:mini_mart_flutter/const/confirm_strings.dart';
+import 'package:mini_mart_flutter/base/widget/base_network_refresh.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:mini_mart_flutter/base/api/base_error_response.dart';
@@ -84,7 +85,11 @@ class _InventoryImportPageState extends BaseProductForm<InventoryImportPage> {
   });
 
   @override
-  Widget build(BuildContext context) => Obx(_buildPage);
+  Widget build(BuildContext context) => BaseNetworkRefresh(
+    controller: products,
+    refresh: products.load,
+    child: Obx(_buildPage),
+  );
 
   Widget _buildPage() {
     final loading = products.isShowLoading.value;

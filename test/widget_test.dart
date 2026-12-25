@@ -5,6 +5,10 @@ import 'package:mini_mart_flutter/features/product/view/manager_product_ui.dart'
 import 'package:mini_mart_flutter/features/inventory/view/manager_inventory_view.dart';
 import 'package:mini_mart_flutter/features/inventory/view/manager_batch_pages.dart';
 import 'dart:async';
+import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:mini_mart_flutter/base/widget/base_network_banner.dart';
+import 'package:mini_mart_flutter/base/widget/base_network_refresh.dart';
+import 'package:mini_mart_flutter/core/service/network_status_service.dart';
 import 'package:mini_mart_flutter/features/inventory/model/stock.dart';
 import 'package:mini_mart_flutter/features/invoice/controller/invoice_controller.dart';
 import 'package:mini_mart_flutter/const/cashier_strings.dart';
@@ -14,9 +18,8 @@ import 'dart:ui' as ui show ImageByteFormat;
 import 'package:flutter/foundation.dart' show listEquals;
 
 import 'package:dio/dio.dart';
-import 'package:flutter/cupertino.dart'
-    show CupertinoActivityIndicator, CupertinoSliverRefreshControl;
 import 'package:flutter/material.dart';
+import 'package:mini_mart_flutter/base/widget/base_hero_page.dart';
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -76,8 +79,10 @@ import 'package:mini_mart_flutter/main.dart';
 import 'package:mini_mart_flutter/src/string_icon.dart';
 
 part 'responsive_cases.dart';
+part 'network_cases.dart';
 
 void main() {
+  _networkCases();
   for (final size in _screenSizes) {
     for (final scale in _textScales) {
       for (final (label, status) in [
@@ -262,6 +267,11 @@ void main() {
     _testRejectedRotation,
   );
   testWidgets('Resume retries transient refresh errors', _testRefreshResume);
+  testWidgets(
+    'Splash water drains only after home data',
+    _testWaterWaitsForData,
+  );
+  testWidgets('Splash water stops waiting after 3s', _testWaterStopsWaiting);
   testWidgets(
     'Expired session on startup requires sign-in',
     _testExpiredStartup,
@@ -487,6 +497,8 @@ void main() {
   );
   testWidgets('Account menu shows the user and signs out', _testAccountMenu);
   testWidgets('Cashier sees sales and shifts, with no import', _testCashier);
+  testWidgets('Home hero scrolls with its first card', _heroScrollsWithCard);
+  testWidgets('Status icons follow the content', _statusIconsFollowContent);
   testWidgets(
     'Cashier refresh needs a deliberate pull and stays visible',
     _shortPull,
@@ -2337,78 +2349,88 @@ Future<void> _shortPull(WidgetTester tester) async {
   tester.view.padding = const FakeViewPadding(top: 44);
   addTearDown(tester.view.resetPadding);
   await tester.pumpAndSettle();
-  final scroll = find.descendant(
-    of: find.byType(CashierHomeView),
-    matching: find.byType(CustomScrollView),
-  );
+  final scroll = _cashierScroll;
   await tester.drag(scroll, const Offset(0, 40));
   await tester.pumpAndSettle();
   expect(api.shiftCalls, 1);
-  final gesture = await tester.startGesture(tester.getCenter(scroll));
-  await gesture.moveBy(const Offset(0, 25));
-  await gesture.moveBy(const Offset(0, 60));
-  await tester.pump();
-  await gesture.up();
-  await tester.pump();
+  await tester.fling(scroll, const Offset(0, 320), 1000);
   for (var frame = 0; frame < 11; frame++) {
     await tester.pump(const Duration(milliseconds: 100));
   }
-  final spinner = find.byType(CupertinoActivityIndicator);
+  final spinner = find.byType(RefreshProgressIndicator);
   expect(api.shiftCalls, 2);
   expect(tester.getTopLeft(spinner).dy, greaterThanOrEqualTo(44));
   await tester.pumpAndSettle();
   expect(spinner, findsNothing);
 }
 
+Finder get _cashierScroll => find
+    .descendant(
+      of: find.byType(CashierHomeView),
+      matching: find.byType(SingleChildScrollView),
+    )
+    .first;
+
+/// The spinner floats over the page, so the hero stays where it was.
 Future<void> _pullCashierHome(WidgetTester tester) async {
-  final home = find.byType(CashierHomeView);
-  final scroll = find.descendant(
-    of: home,
-    matching: find.byType(CustomScrollView),
-  );
-  final backdrop = find.descendant(
-    of: home,
-    matching: find.byWidgetPredicate((widget) {
-      if (widget is! Container) return false;
-      final decoration = widget.decoration;
-      if (decoration is! BoxDecoration) return false;
-      return decoration.gradient?.colors.first == BaseColor.tetHeroStart;
-    }),
-  );
+  final backdrop = find.byKey(BaseHeroPage.backdropKey);
   final initial = tester.getRect(backdrop);
-  final body = find.descendant(
-    of: scroll,
-    matching: find.byType(SliverToBoxAdapter),
-  );
-  expect(
-    find.byType(CupertinoSliverRefreshControl, skipOffstage: false),
-    findsOneWidget,
-  );
-  final gesture = await tester.startGesture(tester.getCenter(scroll));
-  await gesture.moveBy(const Offset(0, 60));
-  await gesture.moveBy(const Offset(0, 290));
-  await tester.pump();
-  expect(tester.getRect(backdrop), initial);
-  final content = tester.widget<SliverToBoxAdapter>(body).child!;
-  final pull =
-      tester.getTopLeft(find.byWidget(content)).dy -
-      tester.getTopLeft(scroll).dy;
-  expect(pull, inInclusiveRange(48.0, 64.01));
-  await gesture.up();
+  await tester.fling(_cashierScroll, const Offset(0, 320), 1000);
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 500));
+  await tester.pump(const Duration(milliseconds: 200));
   expect(tester.getRect(backdrop), initial);
-  _expectCashierSpinner(tester, initial);
+  final spinner = find.byType(RefreshProgressIndicator);
+  expect(spinner, findsOneWidget);
+  expect(tester.getCenter(spinner).dx, closeTo(initial.center.dx, 0.5));
 }
 
-void _expectCashierSpinner(WidgetTester tester, Rect background) {
-  final spinner = find.byType(CupertinoActivityIndicator);
-  final indicator = tester.widget<CupertinoActivityIndicator>(spinner);
-  expect(indicator.animating, isTrue);
-  expect(indicator.color, BaseColor.white);
-  expect(indicator.radius, 14);
-  expect(tester.getCenter(spinner).dx, closeTo(background.center.dx, 0.5));
-  expect(background.contains(tester.getCenter(spinner)), isTrue);
+Future<void> _statusIconsFollowContent(WidgetTester tester) async {
+  await _openDashboard(tester, 'MANAGER');
+  tester.view.padding = const FakeViewPadding(top: 44);
+  addTearDown(tester.view.resetPadding);
+  await tester.pumpAndSettle();
+  final page = find.byType(BaseHeroPage);
+  final scroll = tester.widget<SingleChildScrollView>(
+    find
+        .descendant(of: page, matching: find.byType(SingleChildScrollView))
+        .first,
+  );
+  final region = find.descendant(
+    of: page,
+    matching: find.byType(AnnotatedRegion<SystemUiOverlayStyle>),
+  );
+  for (final offset in [0.0, 120.0, 0.0]) {
+    scroll.controller!.jumpTo(offset);
+    await tester.pump();
+    final style = tester
+        .widget<AnnotatedRegion<SystemUiOverlayStyle>>(region.first)
+        .value;
+    expect(
+      style.statusBarIconBrightness,
+      offset > 0 ? Brightness.dark : Brightness.light,
+    );
+  }
+}
+
+Future<void> _heroScrollsWithCard(WidgetTester tester) async {
+  await _openDashboard(tester, 'CASHIER');
+  tester.view.padding = const FakeViewPadding(top: 44);
+  addTearDown(tester.view.resetPadding);
+  for (final size in _screenSizes) {
+    tester.view.physicalSize = size;
+    await tester.pumpAndSettle();
+    final backdrop = find.byKey(BaseHeroPage.backdropKey);
+    final card = find.text(StringValue.dashboardShiftClosed);
+    final gap = tester.getTopLeft(card).dy - tester.getTopLeft(backdrop).dy;
+    await tester.drag(_cashierScroll, const Offset(0, -60));
+    await tester.pumpAndSettle();
+    final moved = tester.getTopLeft(card).dy - tester.getTopLeft(backdrop).dy;
+    expect(moved, closeTo(gap, 0.01));
+    await tester.drag(_cashierScroll, const Offset(0, 60));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  }
 }
 
 Future<void> _cashierRecovery(WidgetTester tester) async {
@@ -2431,7 +2453,7 @@ Future<void> _cashierRecovery(WidgetTester tester) async {
   await _pullCashierHome(tester);
   await tester.pump(const Duration(seconds: 1));
   expect(find.byType(BaseSkeleton), findsWidgets);
-  expect(find.byType(CupertinoActivityIndicator), findsOneWidget);
+  expect(find.byType(RefreshProgressIndicator), findsOneWidget);
   await _pullCashierHome(tester);
   orders.complete();
   await tester.pumpAndSettle();
@@ -2441,7 +2463,7 @@ Future<void> _cashierRecovery(WidgetTester tester) async {
   expect(find.text('Mai Anh'), findsOneWidget);
   expect(find.text('ORD42'), findsOneWidget);
   expect(find.text(StringValue.dashboardRetry), findsNothing);
-  expect(find.byType(CupertinoActivityIndicator), findsNothing);
+  expect(find.byType(RefreshProgressIndicator), findsNothing);
 }
 
 Future<void> _cashierRefreshSizes(WidgetTester tester) async {
@@ -3195,6 +3217,59 @@ Future<void> _checkSplashSizes(WidgetTester tester) async {
   }
 }
 
+Future<void> _testWaterWaitsForData(WidgetTester tester) async {
+  final response = Completer<ResponseBody>();
+  final wave = await _openSplashToManager(tester, response.future);
+  await tester.pump(const Duration(seconds: 2));
+  expect(wave.level.value, 1);
+
+  response.complete(_LoginAdapter()._jsonResponse(200, '[]'));
+  await _finishTransition(tester);
+  await _finishTransition(tester);
+  await _finishTransition(tester);
+  expect(_waves, findsNothing);
+}
+
+Future<void> _testWaterStopsWaiting(WidgetTester tester) async {
+  final response = Completer<ResponseBody>();
+  final wave = await _openSplashToManager(tester, response.future);
+  await tester.pump(const Duration(milliseconds: 2500));
+  expect(wave.level.value, 1);
+
+  for (var i = 0; i < 4; i++) {
+    await _finishTransition(tester);
+  }
+  expect(_waves, findsNothing);
+  expect(find.byType(DashboardPage), findsOneWidget);
+}
+
+/// Starts a signed-in manager and stops once the water covers the dashboard.
+Future<BaseLiquidFill> _openSplashToManager(
+  WidgetTester tester,
+  Future<ResponseBody> lowStock,
+) async {
+  _registerAuth(
+    _TestAuthService()
+      ..saved = LoginResponse(
+        accessToken: _testAccessToken,
+        user: User(id: 1, role: 'MANAGER'),
+      )
+      ..isLoggedIn = true,
+  );
+  final dio = BaseApi().dio;
+  final original = dio.httpClientAdapter;
+  dio.httpClientAdapter = _LoginAdapter()..lowStockResponse = lowStock;
+  addTearDown(() => dio.httpClientAdapter = original);
+  await tester.pumpWidget(const MyApp());
+  await tester.pump();
+  await tester.pump(SplashController.progressDuration);
+  await tester.pump(const Duration(milliseconds: 16));
+  await tester.pump(const Duration(milliseconds: 16));
+  final wave = tester.widget<ClipPath>(_waves.last).clipper! as BaseLiquidFill;
+  expect(wave.draining, isTrue);
+  return wave;
+}
+
 Finder get _waves => find.byWidgetPredicate(
   (widget) => widget is ClipPath && widget.clipper is BaseLiquidFill,
 );
@@ -3235,14 +3310,19 @@ Future<void> _checkSplashDrain(WidgetTester tester) async {
   final wave = tester.widget<ClipPath>(_waves.last).clipper! as BaseLiquidFill;
   expect(wave.draining, isTrue);
   _expectSplashBackground(tester);
-  await tester.pump(const Duration(milliseconds: 200));
+  await tester.pump(const Duration(milliseconds: 300));
+  // One frame paints the loaded data, the next one starts the drain.
+  await tester.pump();
+  await tester.pump();
   expect(wave.level.value, closeTo(1, 0.001));
   for (var ms = 20; ms <= 1200; ms += 20) {
     final before = wave.level.value;
     await tester.pump(const Duration(milliseconds: 20));
+    // Ease in and out: barely moves at both ends, never jumps in between.
+    final isEdge = ms == 20 || ms == 1200;
     expect(
       before - wave.level.value,
-      inInclusiveRange(0.008, 0.023),
+      inInclusiveRange(0, isEdge ? 0.004 : 0.032),
       reason: 'Drain step at ${ms}ms',
     );
     if (ms != 600) continue;
@@ -3288,6 +3368,7 @@ class _LoginAdapter implements HttpClientAdapter {
   bool offline = false;
   Future<void>? ordersReady;
   int profileCalls = 0;
+  int batchCalls = 0;
 
   final List<(int, String)> shiftResponses;
   final employeeRequests = <Object?>[];
@@ -3376,6 +3457,7 @@ class _LoginAdapter implements HttpClientAdapter {
       );
     }
     if (options.uri.path == '/api/inventory/batches') {
+      if (!options.queryParameters.containsKey('expiringInDays')) batchCalls++;
       const alternate =
           '{"id":2,"productId":1,"batchCode":"LO-002","productName":"Water","remainingQty":12,"baseUnit":"chai"}';
       final additional = options.uri.queryParameters['productId'] == '1'

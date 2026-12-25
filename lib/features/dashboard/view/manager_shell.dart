@@ -1,3 +1,4 @@
+import 'package:mini_mart_flutter/base/widget/base_network_refresh.dart';
 import 'package:flutter/material.dart';
 import 'package:mini_mart_flutter/features/invoice/binding/invoice_binding.dart';
 import 'package:mini_mart_flutter/features/invoice/controller/invoice_controller.dart';
@@ -179,21 +180,27 @@ class _ManagerShellState extends State<ManagerShell> {
         index: showingProducts ? 1 : 0,
         children: [
           if (_inventory case final inventory?)
-            InventoryPage(
-              tabController: inventory,
-              onBack: _back,
-              onOpenProducts: _openCatalog,
-              onImport: () => _openImport(context),
-              onImportProduct: (id) => _openImport(context, productId: id),
-              onStockDestination: _showStockDestination,
+            TickerMode(
+              enabled: !showingProducts,
+              child: InventoryPage(
+                tabController: inventory,
+                onBack: _back,
+                onOpenProducts: _openCatalog,
+                onImport: () => _openImport(context),
+                onImportProduct: (id) => _openImport(context, productId: id),
+                onStockDestination: _showStockDestination,
+              ),
             )
           else
             const SizedBox.shrink(),
           if (_products case final products?)
-            CatalogPage(
-              tabController: products,
-              onTabBack: _back,
-              onTabStock: (tab) => _openInventory(tab, fromProducts: true),
+            TickerMode(
+              enabled: showingProducts,
+              child: CatalogPage(
+                tabController: products,
+                onTabBack: _back,
+                onTabStock: (tab) => _openInventory(tab, fromProducts: true),
+              ),
             )
           else
             const SizedBox.shrink(),
@@ -220,7 +227,11 @@ class _ManagerShellState extends State<ManagerShell> {
     _shiftKey.currentState?.push<void>(
       MaterialPageRoute(
         settings: const RouteSettings(name: AppPages.invoices),
-        builder: (_) => ManagerInvoiceHistory(controller: invoices),
+        builder: (_) => BaseNetworkRefresh(
+          controller: invoices,
+          refresh: invoices.reload,
+          child: ManagerInvoiceHistory(controller: invoices),
+        ),
       ),
     );
   }

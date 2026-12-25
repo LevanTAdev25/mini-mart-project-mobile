@@ -21,6 +21,9 @@ abstract final class AppTheme {
       labelMedium: BaseTextStyles.tab,
       labelSmall: BaseTextStyles.caption,
     ),
+    progressIndicatorTheme: const ProgressIndicatorThemeData(
+      color: BaseColor.tetBurgundy,
+    ),
     popupMenuTheme: PopupMenuThemeData(
       color: BaseColor.white,
       surfaceTintColor: BaseColor.transparent,

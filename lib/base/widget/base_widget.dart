@@ -1,3 +1,5 @@
+import 'package:mini_mart_flutter/base/widget/base_loading.dart';
+import 'package:mini_mart_flutter/base/widget/base_network_refresh.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:mini_mart_flutter/base/controller/base_getx_controller.dart';
@@ -8,8 +10,21 @@ abstract class BaseGetWidget<T extends BaseGetxController> extends GetView<T> {
 
   Widget buildWidgets();
 
+  RefreshCallback? get networkRefresh => null;
+
+  bool get networkBusy => controller.isShowLoading.value;
+
   @override
-  Widget build(BuildContext context) => buildWidgets();
+  Widget build(BuildContext context) {
+    final refresh = networkRefresh;
+    if (refresh == null) return buildWidgets();
+    return BaseNetworkRefresh(
+      controller: controller,
+      refresh: refresh,
+      busy: () => networkBusy,
+      child: buildWidgets(),
+    );
+  }
 
   Widget buildLoadingOverlay(
     Widget Function() child, {
@@ -96,7 +111,7 @@ class BaseWidget extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        CircularProgressIndicator(color: colorIcon),
+        BaseLoading(color: colorIcon),
         if (textLoading != null && textLoading.isNotEmpty) ...[
           const SizedBox(height: 12),
           Text(textLoading),

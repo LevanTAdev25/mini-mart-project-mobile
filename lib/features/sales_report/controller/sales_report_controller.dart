@@ -81,8 +81,31 @@ class SalesReportController extends BaseGetxController {
     await load();
   }
 
+  bool get tabLoading => switch (tab.value) {
+    ReportTab.business => isShowLoading.value,
+    ReportTab.product => productLoading.value,
+    ReportTab.inventory => stockLoading.value,
+  };
+
+  bool _businessStale = false;
+
+  Future<void> refreshTab() {
+    _businessStale = tab.value != ReportTab.business;
+    if (tab.value != ReportTab.product) products.value = null;
+    if (tab.value != ReportTab.inventory) stock.value = null;
+    return switch (tab.value) {
+      ReportTab.business => load(),
+      ReportTab.product => loadProducts(),
+      ReportTab.inventory => loadStock(),
+    };
+  }
+
   Future<void> selectTab(ReportTab next) async {
     tab.value = next;
+    if (next == ReportTab.business && _businessStale) {
+      _businessStale = false;
+      return load();
+    }
     if (next == ReportTab.product && products.value == null) {
       return loadProducts();
     }

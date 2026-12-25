@@ -41,6 +41,9 @@ class InventoryPage extends BaseGetWidget<InventoryController> {
   InventoryController get controller => tabController ?? super.controller;
 
   @override
+  RefreshCallback? get networkRefresh => controller.load;
+
+  @override
   Widget buildWidgets() {
     final admin =
         Get.isRegistered<AuthService>() &&

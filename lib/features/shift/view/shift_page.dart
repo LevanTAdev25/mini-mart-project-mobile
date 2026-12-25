@@ -40,6 +40,15 @@ class ShiftPage extends BaseGetWidget<ShiftController> {
   String? get tag => approvalOnly ? AppPages.shiftApproval : null;
 
   @override
+  RefreshCallback? get networkRefresh =>
+      approvalOnly && shiftAccess == DashboardAccess.manager
+      ? null
+      : controller.refreshScreen;
+
+  @override
+  bool get networkBusy => controller.screen.value == ShiftScreen.loading;
+
+  @override
   Widget buildWidgets() =>
       Builder(builder: (context) => Obx(() => _buildPage(context)));
 

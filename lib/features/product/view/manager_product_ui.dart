@@ -274,7 +274,11 @@ class ManagerProductScaffold extends StatelessWidget {
     );
     final refresh = onRefresh;
     if (refresh == null) return scroll;
-    return RefreshIndicator(onRefresh: refresh, child: scroll);
+    return RefreshIndicator(
+      color: BaseColor.tetBurgundy,
+      onRefresh: refresh,
+      child: scroll,
+    );
   }
 }
 

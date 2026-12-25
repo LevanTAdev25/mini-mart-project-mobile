@@ -47,7 +47,8 @@ class DashboardController extends BaseGetxController {
   Future<void>? _recentLoad;
   Future<void>? _cashierNameLoad;
   bool _cashierRefreshing = false;
-  bool get cashierRefreshing => _cashierRefreshing;
+  bool get cashierLoading =>
+      _cashierRefreshing || _shiftLoad != null || _cashierNameLoad != null;
   bool _loadedSixMonths = false;
   String shiftError = StringValue.dashboardShiftError;
 
@@ -80,12 +81,17 @@ class DashboardController extends BaseGetxController {
     }
   }
 
+  /// Completes once the home screen has the data of its first load.
+  late final Future<void> initialLoad;
+
   @override
   void onInit() {
     super.onInit();
-    loadShift();
-    if (access == DashboardAccess.cashier) _loadCashierName();
-    if (access == DashboardAccess.manager) loadManagerHome();
+    initialLoad = Future.wait<void>([
+      loadShift().then((_) => _recentLoad),
+      if (access == DashboardAccess.cashier) _loadCashierName(),
+      if (access == DashboardAccess.manager) loadManagerHome(),
+    ]);
   }
 
   Future<void> refreshCashierHome() async {

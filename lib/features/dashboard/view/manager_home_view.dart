@@ -1,10 +1,10 @@
+import 'package:mini_mart_flutter/base/widget/base_hero_greeting.dart';
+import 'package:mini_mart_flutter/base/widget/base_hero_page.dart';
+import 'package:mini_mart_flutter/base/widget/base_network_refresh.dart';
 import 'package:flutter/material.dart';
 import 'package:mini_mart_flutter/base/button/base_button.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:get/get.dart';
 import 'package:mini_mart_flutter/base/appbar/base_account_menu.dart';
-import 'package:mini_mart_flutter/base/responsive/base_content.dart';
 import 'package:mini_mart_flutter/base/responsive/base_fit_text.dart';
 import 'package:mini_mart_flutter/base/widget/base_skeleton.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
@@ -33,96 +33,52 @@ class ManagerHomeView extends GetView<DashboardController> {
   final VoidCallback onOpenStocktake;
 
   @override
-  Widget build(BuildContext context) {
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light.copyWith(
-        statusBarColor: BaseColor.transparent,
-        systemNavigationBarColor: BaseColor.transparent,
-        systemNavigationBarDividerColor: BaseColor.transparent,
-        systemNavigationBarIconBrightness: Brightness.dark,
-        systemNavigationBarContrastEnforced: false,
-      ),
-      child: ScrollConfiguration(
-        behavior: ScrollConfiguration.of(context).copyWith(overscroll: false),
-        child: _buildScrollBody(context),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => BaseNetworkRefresh(
+    controller: controller,
+    busy: () =>
+        controller.managerLoading.value ||
+        controller.chartLoading.value ||
+        controller.managerRefreshing,
+    refresh: controller.refreshManagerHome,
+    child: _content(context),
+  );
 
-  Widget _buildScrollBody(BuildContext context) {
-    return RefreshIndicator(
-      color: BaseColor.tetBurgundy,
-      edgeOffset: MediaQuery.paddingOf(context).top + 12,
+  Widget _content(BuildContext context) => Obx(() {
+    final summary = controller.managerSummary.value;
+    final refreshing = controller.managerRefreshing;
+    return BaseHeroPage(
       onRefresh: controller.refreshManagerHome,
-      child: SingleChildScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.paddingOf(context).bottom + 12,
-        ),
-        child: Obx(() {
-          final summary = controller.managerSummary.value;
-          final refreshing = controller.managerRefreshing;
-          return Column(
-            children: [
-              _buildHeaderWithRevenue(context, summary, refreshing: refreshing),
-              const SizedBox(height: 12),
-              BaseContent(
-                child: Column(
-                  children: [
-                    _UrgentCard(
-                      summary: summary,
-                      refreshing: refreshing,
-                      onApproveShift: onOpenApproval,
-                      onOpenInventory: () =>
-                          onOpenDestination(DashboardDestination.inventory),
-                    ),
-                    const SizedBox(height: 12),
-                    ManagerOperationsCard(items: _operationItems()),
-                    const SizedBox(height: 12),
-                    ManagerRevenueChart(
-                      range: controller.chartRange.value,
-                      bars: controller.activeChartBars.toList(growable: false),
-                      selectedIndex: controller.selectedChartIndex.value,
-                      loading: controller.chartLoading.value,
-                      refreshing: refreshing,
-                      onRangeChanged: controller.selectChartRange,
-                      onSelectBar: controller.selectChartBar,
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          );
-        }),
+      header: _ManagerGreeting(
+        summary: summary,
+        onBellTap: () => _showNotifications(context, summary),
       ),
+      lead: _TodayRevenueCard(
+        metrics: summary.metrics,
+        refreshing: refreshing,
+        onOpenReport: () => onOpenDestination(DashboardDestination.reports),
+      ),
+      children: _sections(summary, refreshing),
     );
-  }
+  });
 
-  Widget _buildHeaderWithRevenue(
-    BuildContext context,
-    ManagerHomeSummary summary, {
-    required bool refreshing,
-  }) {
-    return Stack(
-      children: [
-        _ManagerHeroHeader(
-          summary: summary,
-          onBellTap: () => _showNotifications(context, summary),
-        ),
-        Padding(
-          padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top + 68),
-          child: BaseContent(
-            child: _TodayRevenueCard(
-              metrics: summary.metrics,
-              refreshing: refreshing,
-              onOpenReport: () =>
-                  onOpenDestination(DashboardDestination.reports),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
+  List<Widget> _sections(ManagerHomeSummary summary, bool refreshing) => [
+    _UrgentCard(
+      summary: summary,
+      refreshing: refreshing,
+      onApproveShift: onOpenApproval,
+      onOpenInventory: () => onOpenDestination(DashboardDestination.inventory),
+    ),
+    ManagerOperationsCard(items: _operationItems()),
+    ManagerRevenueChart(
+      range: controller.chartRange.value,
+      bars: controller.activeChartBars.toList(growable: false),
+      selectedIndex: controller.selectedChartIndex.value,
+      loading: controller.chartLoading.value,
+      refreshing: refreshing,
+      onRangeChanged: controller.selectChartRange,
+      onSelectBar: controller.selectChartBar,
+    ),
+  ];
 
   List<ManagerOpItem> _operationItems() => [
     (
@@ -189,153 +145,24 @@ class ManagerHomeView extends GetView<DashboardController> {
   }
 }
 
-class _ManagerHeroHeader extends StatelessWidget {
-  const _ManagerHeroHeader({required this.summary, required this.onBellTap});
+class _ManagerGreeting extends StatelessWidget {
+  const _ManagerGreeting({required this.summary, required this.onBellTap});
 
   final ManagerHomeSummary summary;
   final VoidCallback onBellTap;
 
   @override
-  Widget build(BuildContext context) {
-    final topPad = MediaQuery.paddingOf(context).top;
-    return ClipRRect(
-      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(28)),
-      child: Container(
-        height: topPad + 194,
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment(-0.2, -1),
-            end: Alignment(0.3, 1),
-            colors: [
-              BaseColor.tetHeroStart,
-              BaseColor.tetHeroMid,
-              BaseColor.tetHeroEnd,
-            ],
-            stops: [0.08, 0.5, 0.88],
-          ),
-        ),
-        child: Stack(
-          children: [
-            _buildGlow(right: -90, top: -90, size: 260, opacity: 0.08),
-            _buildGlow(right: -50, top: -50, size: 180, opacity: 0.07),
-            _buildGlow(left: -60, bottom: -100, size: 240, opacity: 0.08),
-            Positioned(
-              right: 8,
-              top: topPad - 12,
-              child: SvgPicture.asset(
-                StringIcon.managerDecoTet,
-                width: 152,
-                height: 95,
-                excludeFromSemantics: true,
-              ),
-            ),
-            Padding(
-              padding: EdgeInsets.fromLTRB(20, topPad + 8, 20, 0),
-              child: _buildGreetingRow(),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildGlow({
-    double? left,
-    double? right,
-    double? top,
-    double? bottom,
-    required double size,
-    required double opacity,
-  }) {
-    return Positioned(
-      left: left,
-      right: right,
-      top: top,
-      bottom: bottom,
-      child: Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: BaseColor.white.withValues(alpha: opacity),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildGreetingRow() {
-    final name = summary.displayName.isEmpty
-        ? ManagerHomeStrings.defaultManagerName
-        : summary.displayName;
-    final initials = summary.initials.isEmpty
+  Widget build(BuildContext context) => BaseHeroGreeting(
+    initials: summary.initials.isEmpty
         ? ManagerHomeStrings.defaultInitials
-        : summary.initials;
-    return Row(
-      children: [
-        _buildAvatar(initials),
-        const SizedBox(width: 12),
-        Expanded(child: _buildUserIdentity(name)),
-        const SizedBox(width: 8),
-        _buildBellButton(),
-      ],
-    );
-  }
-
-  Widget _buildAvatar(String initials) {
-    return Stack(
-      alignment: Alignment.center,
-      children: [
-        Container(
-          width: 44,
-          height: 44,
-          decoration: BoxDecoration(
-            color: BaseColor.tetGlassOverlay,
-            shape: BoxShape.circle,
-            border: Border.all(color: BaseColor.tetGlassBorder, width: 1.5),
-          ),
-          alignment: Alignment.center,
-          child: Text(initials, style: ManagerHomeTextStyles.avatar),
-        ),
-        const Opacity(opacity: 0, child: BaseAccountMenu()),
-      ],
-    );
-  }
-
-  Widget _buildUserIdentity(String name) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          ManagerHomeStrings.greeting,
-          style: ManagerHomeTextStyles.greeting,
-        ),
-        const SizedBox(height: 2),
-        Row(
-          children: [
-            Flexible(
-              child: BaseFitText(
-                name,
-                style: ManagerHomeTextStyles.managerName,
-              ),
-            ),
-            const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: BaseColor.tetGlassOverlay,
-                borderRadius: BorderRadius.circular(999),
-              ),
-              child: const Text(
-                ManagerHomeStrings.roleBadge,
-                style: ManagerHomeTextStyles.roleBadge,
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
+        : summary.initials,
+    name: summary.displayName.isEmpty
+        ? ManagerHomeStrings.defaultManagerName
+        : summary.displayName,
+    badge: ManagerHomeStrings.roleBadge,
+    avatarOverlay: const Opacity(opacity: 0, child: BaseAccountMenu()),
+    trailing: _buildBellButton(),
+  );
 
   Widget _buildBellButton() => Tooltip(
     message: ManagerHomeStrings.notificationsTooltip,

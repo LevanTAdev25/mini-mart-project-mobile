@@ -1,5 +1,6 @@
 import 'package:mini_mart_flutter/features/invoice/view/manager_invoice_detail.dart';
 import 'package:mini_mart_flutter/const/base_text_styles.dart';
+import 'package:mini_mart_flutter/base/widget/base_network_refresh.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:mini_mart_flutter/base/api/base_api.dart';
@@ -38,10 +39,14 @@ Future<void> showInvoiceSheet(
             Get.find<AuthService>().getToken()?.user?.role,
           ).canSupervise,
     ),
-    builder: (controller) => Obx(
-      () => PopScope(
-        canPop: !controller.isLoadingOverlay.value,
-        child: invoiceContent(context, controller, sheet: true),
+    builder: (controller) => BaseNetworkRefresh(
+      controller: controller,
+      refresh: controller.reload,
+      child: Obx(
+        () => PopScope(
+          canPop: !controller.isLoadingOverlay.value,
+          child: invoiceContent(context, controller, sheet: true),
+        ),
       ),
     ),
   ),

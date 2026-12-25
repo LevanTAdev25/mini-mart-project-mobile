@@ -1,4 +1,5 @@
 import 'package:mini_mart_flutter/const/base_text_styles.dart';
+import 'package:mini_mart_flutter/base/widget/base_network_refresh.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:mini_mart_flutter/base/appbar/base_account_menu.dart';
@@ -40,7 +41,11 @@ class _ProfilePageState extends BaseAccountState<ProfilePage> {
             GetBuilder<ProfileController>(
               global: false,
               init: ProfileController(),
-              builder: (controller) => Obx(() => _identity(controller)),
+              builder: (controller) => BaseNetworkRefresh(
+                controller: controller,
+                refresh: controller.load,
+                child: Obx(() => _identity(controller)),
+              ),
             ),
             const SizedBox(height: 16),
             _links(),

@@ -14,6 +14,9 @@ class InvoiceDetailPage extends BaseGetWidget<InvoiceController> {
   String get tag => AppPages.invoiceDetail;
 
   @override
+  RefreshCallback? get networkRefresh => controller.reload;
+
+  @override
   Widget buildWidgets() => Builder(builder: _page);
 
   Widget _page(BuildContext context) {

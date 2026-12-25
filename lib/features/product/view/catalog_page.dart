@@ -33,6 +33,9 @@ class CatalogPage extends BaseGetWidget<ProductController> {
   ProductController get controller => tabController ?? super.controller;
 
   @override
+  RefreshCallback? get networkRefresh => controller.load;
+
+  @override
   Widget buildWidgets() => Builder(
     builder: (context) => buildLoadingOverlay(
       () => SharedCatalogView(

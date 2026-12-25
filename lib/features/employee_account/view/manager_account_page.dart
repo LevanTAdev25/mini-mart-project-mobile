@@ -1,3 +1,4 @@
+import 'package:mini_mart_flutter/base/widget/base_network_refresh.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:mini_mart_flutter/base/appbar/base_account_menu.dart';
@@ -31,7 +32,11 @@ class _ManagerAccountPageState extends BaseAccountState<ManagerAccountPage> {
           GetBuilder<ProfileController>(
             global: false,
             init: ProfileController(),
-            builder: (controller) => Obx(() => _identity(controller)),
+            builder: (controller) => BaseNetworkRefresh(
+              controller: controller,
+              refresh: controller.load,
+              child: Obx(() => _identity(controller)),
+            ),
           ),
           _links(),
           if (loggingOut) const LinearProgressIndicator(),

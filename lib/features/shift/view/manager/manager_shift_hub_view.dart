@@ -1,3 +1,4 @@
+import 'package:mini_mart_flutter/base/widget/base_network_refresh.dart';
 import 'package:flutter/material.dart';
 import 'package:mini_mart_flutter/base/responsive/base_responsive.dart';
 import 'package:mini_mart_flutter/src/string_icon.dart';
@@ -82,7 +83,14 @@ class _ManagerShiftHubViewState extends State<ManagerShiftHubView> {
   }
 
   @override
-  Widget build(BuildContext context) => Obx(() {
+  Widget build(BuildContext context) => BaseNetworkRefresh(
+    controller: _shifts,
+    refresh: _recover,
+    busy: () => _history?.loading == true,
+    child: _bodyWithStatus(context),
+  );
+
+  Widget _bodyWithStatus(BuildContext context) => Obx(() {
     _shifts.screen.value;
     return ManagerProductScaffold(
       title: ManagerShiftStrings.hubTitle,
@@ -92,6 +100,11 @@ class _ManagerShiftHubViewState extends State<ManagerShiftHubView> {
       children: [_sections(), _filters(), ..._content(), _mine()],
     );
   });
+
+  Future<void> _recover() async {
+    if (_filter == _Filter.pending) return _shifts.refreshScreen();
+    await _history?.refreshHistory();
+  }
 
   Future<void> _refresh() async {
     if (_filter == _Filter.pending) {

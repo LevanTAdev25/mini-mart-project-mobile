@@ -1,39 +1,5 @@
 part of 'dashboard.dart';
 
-const _refreshExtent = 48.0;
-const _maxPull = 64.0;
-
-class _CashierScrollPhysics extends BouncingScrollPhysics {
-  const _CashierScrollPhysics(this.refreshing, {super.parent});
-
-  final ValueGetter<bool> refreshing;
-
-  @override
-  _CashierScrollPhysics applyTo(ScrollPhysics? ancestor) =>
-      _CashierScrollPhysics(refreshing, parent: buildParent(ancestor));
-
-  @override
-  double applyPhysicsToUserOffset(ScrollMetrics position, double offset) {
-    if (offset <= 0 || position.pixels > position.maxScrollExtent) {
-      return super.applyPhysicsToUserOffset(position, offset);
-    }
-    final limit = refreshing() ? _maxPull - _refreshExtent : _maxPull;
-    final available = position.pixels - position.minScrollExtent + limit;
-    return available.clamp(0.0, offset).toDouble();
-  }
-
-  @override
-  Simulation? createBallisticSimulation(
-    ScrollMetrics position,
-    double velocity,
-  ) {
-    if (velocity < 0 && position.pixels <= position.minScrollExtent) {
-      return super.createBallisticSimulation(position, 0);
-    }
-    return super.createBallisticSimulation(position, velocity);
-  }
-}
-
 class CashierHomeView extends GetView<DashboardController> {
   const CashierHomeView({
     super.key,
@@ -50,69 +16,23 @@ class CashierHomeView extends GetView<DashboardController> {
   final RefreshCallback onRefresh;
 
   @override
-  Widget build(BuildContext context) => BaseWidget(
-    safeTop: false,
-    backgroundColor: BaseColor.loginFill,
-    body: Stack(
-      children: [
-        _cashierBackdrop(context),
-        SafeArea(
-          bottom: false,
-          child: CustomScrollView(
-            physics: _CashierScrollPhysics(
-              () => controller.cashierRefreshing,
-              parent: const AlwaysScrollableScrollPhysics(),
-            ),
-            slivers: [
-              CupertinoSliverRefreshControl(
-                refreshIndicatorExtent: _refreshExtent,
-                refreshTriggerPullDistance: 56,
-                builder: _indicator,
-                onRefresh: onRefresh,
-              ),
-              SliverToBoxAdapter(child: _home()),
-            ],
-          ),
-        ),
-      ],
-    ),
+  Widget build(BuildContext context) => BaseNetworkRefresh(
+    controller: controller,
+    busy: () => controller.cashierLoading,
+    refresh: onRefresh,
+    child: _content(context),
   );
 
-  Widget _indicator(
-    BuildContext context,
-    RefreshIndicatorMode mode,
-    double pulled,
-    double trigger,
-    double extent,
-  ) {
-    if (mode == RefreshIndicatorMode.inactive) return const SizedBox.shrink();
-    return Center(
-      child: mode == RefreshIndicatorMode.drag
-          ? CupertinoActivityIndicator.partiallyRevealed(
-              color: BaseColor.white,
-              radius: 14,
-              progress: (pulled / trigger).clamp(0.0, 1.0),
-            )
-          : const CupertinoActivityIndicator(
-              color: BaseColor.white,
-              radius: 14,
-            ),
-    );
-  }
-
-  Widget _home() => BaseContent(
-    child: Padding(
-      padding: const EdgeInsets.symmetric(vertical: 18),
-      child: _homeContent(),
+  Widget _content(BuildContext context) => BaseHeroPage(
+    onRefresh: onRefresh,
+    header: Obx(
+      () => BaseHeroGreeting(
+        initials: controller.cashierInitials,
+        name: controller.cashierName,
+      ),
     ),
-  );
-
-  Widget _homeContent() => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    spacing: 14,
+    lead: Obx(() => _buildShiftHero(controller.shiftStatus)),
     children: [
-      Obx(_cashierGreeting),
-      Obx(() => _buildShiftHero(controller.shiftStatus)),
       _CashierShortcuts(open: onOpen, scan: onScan, history: onHistory),
       Obx(_recentOrders),
     ],
@@ -228,64 +148,6 @@ class CashierHomeView extends GetView<DashboardController> {
       ],
     );
   }
-
-  Widget _cashierBackdrop(BuildContext context) => Container(
-    height: MediaQuery.paddingOf(context).top + 194,
-    alignment: Alignment.topRight,
-    decoration: const BoxDecoration(
-      borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
-      gradient: LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [
-          BaseColor.tetHeroStart,
-          BaseColor.tetHeroMid,
-          BaseColor.tetHeroEnd,
-        ],
-      ),
-    ),
-    child: SafeArea(
-      bottom: false,
-      child: SvgPicture.asset(
-        StringIcon.managerDecoTet,
-        width: 130,
-        excludeFromSemantics: true,
-      ),
-    ),
-  );
-
-  Widget _cashierGreeting() => Row(
-    spacing: 12,
-    children: [
-      CircleAvatar(
-        backgroundColor: BaseColor.tetGlassOverlay,
-        child: BaseFitText(
-          controller.cashierInitials,
-          alignment: Alignment.center,
-          style: BaseTextStyles.itemTitle.copyWith(color: BaseColor.white),
-        ),
-      ),
-      Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              ManagerHomeStrings.greeting,
-              style: BaseTextStyles.caption.copyWith(
-                color: BaseColor.tetGreeting,
-              ),
-            ),
-            Text(
-              controller.cashierName,
-              style: BaseTextStyles.screenTitle.copyWith(
-                color: BaseColor.white,
-              ),
-            ),
-          ],
-        ),
-      ),
-    ],
-  );
 
   Widget _buildShiftHero(DashboardShiftStatus status) {
     final (badge, description, label, action) = switch (status) {

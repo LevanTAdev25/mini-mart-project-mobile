@@ -1,6 +1,7 @@
 import 'package:mini_mart_flutter/const/base_text_styles.dart';
 import 'package:mini_mart_flutter/features/shift/view/shift_bottom_sheet.dart';
 import 'package:mini_mart_flutter/base/appbar/base_account_menu.dart';
+import 'package:mini_mart_flutter/base/widget/base_network_refresh.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:mini_mart_flutter/base/button/base_button.dart';
@@ -40,7 +41,14 @@ class SalesPageState extends State<SalesPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Obx(() {
+  Widget build(BuildContext context) => BaseNetworkRefresh(
+    controller: _sales,
+    refresh: _sales.load,
+
+    child: _bodyWithStatus(context),
+  );
+
+  Widget _bodyWithStatus(BuildContext context) => Obx(() {
     final loading = _sales.isShowLoading.value;
     final pending = _sales.pending.value;
     final error = _sales.loadError.value;
@@ -109,6 +117,7 @@ class SalesPageState extends State<SalesPage> {
     final visible = _sales.visibleProducts;
     final count = visible.length;
     return RefreshIndicator(
+      color: BaseColor.tetBurgundy,
       onRefresh: _sales.load,
       child: ListView.builder(
         physics: const AlwaysScrollableScrollPhysics(),

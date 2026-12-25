@@ -1,3 +1,4 @@
+import 'package:mini_mart_flutter/base/widget/base_loading.dart';
 import 'package:flutter/material.dart';
 import 'package:mini_mart_flutter/base/button/base_button.dart';
 import 'package:mini_mart_flutter/const/base_color.dart';
@@ -43,18 +44,7 @@ class BaseDialog extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       spacing: BaseSpacing.space12,
       children: [
-        const CircleAvatar(
-          radius: BaseSize.radius24,
-          backgroundColor: BaseColor.tetCreamTileSurface,
-          child: SizedBox.square(
-            dimension: BaseSize.icon22,
-            child: CircularProgressIndicator(
-              color: BaseColor.tetBurgundy,
-              backgroundColor: BaseColor.tetGoldBorder,
-              strokeWidth: 3,
-            ),
-          ),
-        ),
+        const BaseLoading(),
         Text(
           title,
           style: BaseTextStyles.sectionTitle,
